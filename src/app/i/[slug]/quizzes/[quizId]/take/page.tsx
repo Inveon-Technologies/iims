@@ -11,7 +11,7 @@ import { isFinished, loadPaper, loadQuizzes } from "@/lib/quizzes";
 
 export const metadata: Metadata = { title: "Quiz" };
 
-const secondsUntil = (moment: Date) => Math.max(0, Math.round((moment.getTime() - Date.now()) / 1000));
+const secondsUntil = (moment: Date) => Math.max(0, Math.ceil((moment.getTime() - Date.now()) / 1000));
 
 export default async function TakeQuizPage({ params }: PageProps<"/i/[slug]/quizzes/[quizId]/take">) {
   const { slug, quizId } = await params;

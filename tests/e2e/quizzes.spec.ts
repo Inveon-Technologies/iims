@@ -249,7 +249,6 @@ test("time runs out by itself, and results with right answers come out when the 
   await expect(student.getByText("Saved", { exact: true })).toBeVisible();
   // Nobody presses anything. The page hands in, and the right answer shows once the quiz has closed.
   await expect(student).toHaveURL(owner.url(), { timeout: 130_000 });
-  await student.reload();
   await expect(student.getByText("1 of 1 marks").first()).toBeVisible();
   await expect(student.getByText("Six sevens.")).toBeVisible();
 });
