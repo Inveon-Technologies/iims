@@ -44,15 +44,23 @@ export function Notice({ tone, children }: { tone: "error" | "success" | "info";
   );
 }
 
-export function Badge({ children, muted = false }: { children: ReactNode; muted?: boolean }) {
+const badgeStyles = {
+  normal: "bg-teal-100 text-teal-900",
+  muted: "bg-stone-200 text-stone-700",
+  alert: "bg-red-100 text-red-900",
+};
+
+export function Badge({
+  children,
+  muted = false,
+  tone = muted ? "muted" : "normal",
+}: {
+  children: ReactNode;
+  muted?: boolean;
+  tone?: keyof typeof badgeStyles;
+}) {
   return (
-    <span
-      className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-medium ${
-        muted ? "bg-stone-200 text-stone-700" : "bg-teal-100 text-teal-900"
-      }`}
-    >
-      {children}
-    </span>
+    <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-medium ${badgeStyles[tone]}`}>{children}</span>
   );
 }
 

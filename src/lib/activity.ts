@@ -1,5 +1,6 @@
 import type { CallOutcome, EntityType, MemberRole } from "@/db/schema";
 import { outcomeLabels } from "./enquiries";
+import { formatMoney } from "./money";
 import { roleLabels } from "./roles";
 
 type Entry = {
@@ -38,6 +39,13 @@ const fieldLabels: Record<string, string> = {
   guardian_phone: "parent's phone",
 };
 
+const feeLabels: Record<string, string> = {
+  total_paise: "total fees",
+  discount_paise: "discount",
+  discount_reason: "discount",
+  instalments: "instalments",
+};
+
 const newValue = (change: unknown) => (change as { to?: unknown } | undefined)?.to;
 const roleName = (role: unknown) => (roleLabels[role as MemberRole] ?? "member").toLowerCase();
 
@@ -74,6 +82,10 @@ export function describeChange({ action, entityType, changes, subject, context }
         return `added the enquiry form ${subject}.`;
       case "admission":
         return `admitted ${subject} as ${changes.admission_no}.`;
+      case "fee_plan":
+        return `set the fees of ${subject} to ${formatMoney(Number(changes.total_paise) - Number(changes.discount_paise))}.`;
+      case "payment":
+        return `took ${formatMoney(Number(changes.amount_paise))} from ${subject}, receipt ${changes.receipt_no}.`;
       case "batch_note":
         return `shared the note ${changes.title} with the batch ${context}.`;
     }
@@ -103,6 +115,11 @@ export function describeChange({ action, entityType, changes, subject, context }
     const status = newValue(changes.status);
     if (status === "open") return `reopened the enquiry from ${subject}.`;
     return `closed the enquiry from ${subject} as ${status === "admitted" ? "admitted" : "not joining"}.`;
+  }
+  if (entityType === "payment") return `cancelled a receipt of ${subject}. Reason: ${newValue(changes.cancel_reason)}`;
+  if (entityType === "fee_plan") {
+    const parts = Object.keys(changes).map((key) => feeLabels[key] ?? key);
+    return `changed the ${new Intl.ListFormat("en").format([...new Set(parts)])} of ${subject}.`;
   }
   if (entityType === "admission" && "membership_id" in changes) return `connected a login to ${subject}'s admission.`;
   const fields = [...new Set(Object.keys(changes).map((key) => fieldLabels[key] ?? key))];

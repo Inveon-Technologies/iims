@@ -346,13 +346,68 @@ export const admissions = pgTable("admissions", {
   updatedAt: updatedAt(),
 });
 
+// Fees ------------------------------------------------------------------------------
+
+export const paymentMethod = pgEnum("payment_method", ["cash", "upi", "card", "bank_transfer", "cheque"]);
+export type PaymentMethod = (typeof paymentMethod.enumValues)[number];
+
+const paise = (name: string) => bigint(name, { mode: "number" });
+
+/** What one admission costs. The instalments add up to the total less the discount. */
+export const feePlans = pgTable("fee_plans", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  instituteId: uuid("institute_id").notNull(),
+  branchId: uuid("branch_id").notNull(),
+  admissionId: uuid("admission_id").notNull(),
+  totalPaise: paise("total_paise").notNull(),
+  discountPaise: paise("discount_paise").notNull().default(0),
+  discountReason: text("discount_reason"),
+  instalments: jsonb("instalments").$type<{ due_on: string; amount: number }[]>().notNull(),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+/** A receipt. The database fills in the fields with a default here, and never lets them change. */
+export const payments = pgTable("payments", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  instituteId: uuid("institute_id").notNull(),
+  branchId: uuid("branch_id").notNull(),
+  admissionId: uuid("admission_id").notNull(),
+  amountPaise: paise("amount_paise").notNull(),
+  method: paymentMethod("method").notNull(),
+  reference: text("reference"),
+  paidOn: date("paid_on").notNull(),
+  number: integer("number").notNull().default(0),
+  receiptNo: text("receipt_no").notNull().default(""),
+  studentName: text("student_name").notNull().default(""),
+  courseName: text("course_name").notNull().default(""),
+  balancePaise: paise("balance_paise").notNull().default(0),
+  receivedBy: text("received_by").notNull().default(""),
+  receivedByName: text("received_by_name").notNull().default(""),
+  cancelReason: text("cancel_reason"),
+  cancelledBy: text("cancelled_by"),
+  cancelledAt: time("cancelled_at"),
+  createdAt: createdAt(),
+});
+
+export const feeInstalments = pgView("fee_instalments", {
+  instituteId: uuid("institute_id").notNull(),
+  branchId: uuid("branch_id").notNull(),
+  admissionId: uuid("admission_id").notNull(),
+  position: integer("position").notNull(),
+  dueOn: date("due_on").notNull(),
+  amountPaise: paise("amount_paise").notNull(),
+  paidPaise: paise("paid_paise").notNull(),
+}).existing();
+
 // Change record --------------------------------------------------------------------
 
 export type EntityType =
   | "institute" | "branch" | "member" | "invitation"
   | "course" | "subject" | "course_subject" | "chapter" | "topic"
   | "batch" | "batch_member" | "topic_progress" | "batch_note"
-  | "enquiry" | "enquiry_call" | "enquiry_form" | "admission";
+  | "enquiry" | "enquiry_call" | "enquiry_form" | "admission"
+  | "fee_plan" | "payment";
 
 export const auditEntries = pgView("audit_entries", {
   id: bigint("id", { mode: "number" }).notNull(),

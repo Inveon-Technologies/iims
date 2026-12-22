@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { manualSources } from "./enquiries";
+import { formatMoney, methods, parseMoney } from "./money";
 
 export type FormState = {
   /** Shown above the form. */
@@ -196,4 +197,56 @@ export const admissionForm = studentForm.extend({
   courseId: z.uuid("Choose a course."),
   batchId: optionalId,
   admittedOn: day,
+});
+
+const rupees = z
+  .string("Enter an amount in rupees.")
+  .refine((value) => parseMoney(value) !== null, "Enter an amount in rupees.")
+  .transform((value) => parseMoney(value)!);
+
+/** The instalments arrive as two lists, one of dates and one of amounts. */
+export const feePlanForm = z
+  .object({
+    total: rupees.refine((value) => value > 0, "Enter more than zero."),
+    discount: z.string().default("").transform((value) => value.trim() || "0").pipe(rupees),
+    discountReason: optionalText(200),
+    dueOn: z.array(z.string()),
+    amount: z.array(z.string()),
+  })
+  .transform((plan, context) => {
+    const problem = (path: string, message: string) => context.addIssue({ code: "custom", path: [path], message });
+    const net = plan.total - plan.discount;
+    if (net < 0) problem("discount", "The discount is more than the fees.");
+    if (plan.discount > 0 && (plan.discountReason?.length ?? 0) < 2) problem("discountReason", "Say why there is a discount.");
+    const instalments = plan.dueOn.map((due_on, index) => ({ due_on, amount: parseMoney(plan.amount[index] ?? "") ?? 0 }));
+    if (instalments.length > 36) problem("instalments", "Use at most 36 instalments.");
+    else if (instalments.some((item) => item.amount === 0 || !day.safeParse(item.due_on).success)) {
+      problem("instalments", "Give every instalment a date and an amount.");
+    } else if (instalments.some((item, index) => index > 0 && item.due_on <= instalments[index - 1].due_on)) {
+      problem("instalments", "Put the instalments in date order, one per day.");
+    } else if (net >= 0 && instalments.reduce((sum, item) => sum + item.amount, 0) !== net) {
+      problem("instalments", `The instalments must add up to ${formatMoney(net)}.`);
+    }
+    return {
+      totalPaise: plan.total,
+      discountPaise: plan.discount,
+      discountReason: plan.discount > 0 ? plan.discountReason : null,
+      instalments,
+    };
+  });
+
+export const paymentForm = z
+  .object({
+    amount: rupees.refine((value) => value > 0, "Enter more than zero."),
+    method: z.enum(methods, "Choose how it was paid."),
+    reference: optionalText(100),
+    paidOn: day,
+  })
+  .refine((payment) => payment.method === "cash" || payment.reference, {
+    message: "Enter the reference or cheque number.",
+    path: ["reference"],
+  });
+
+export const cancelForm = z.object({
+  reason: z.string().trim().min(2, "Say why.").max(200, "Use at most 200 characters."),
 });

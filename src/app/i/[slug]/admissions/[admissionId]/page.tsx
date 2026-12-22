@@ -4,10 +4,12 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ActionForm } from "@/components/action-form";
 import { StudentFields } from "@/components/student-fields";
-import { Card, PageTitle } from "@/components/ui";
+import { ButtonLink, Card, PageTitle } from "@/components/ui";
 import { asUser } from "@/db";
 import { admissions, batches, branches, courses } from "@/db/schema";
 import { requireId, requireManager } from "@/lib/access";
+import { loadFees } from "@/lib/fees";
+import { formatMoney } from "@/lib/money";
 import { formatDay } from "@/lib/teaching";
 import { inviteStudent, updateAdmission } from "../actions";
 
@@ -17,15 +19,16 @@ export default async function AdmissionPage({ params }: PageProps<"/i/[slug]/adm
   const { slug, admissionId } = await params;
   const { user, institute } = await requireManager(slug);
   requireId(admissionId);
-  const [found] = await asUser(user.id, (tx) =>
-    tx
+  const { found, fees } = await asUser(user.id, async (tx) => ({
+    fees: await loadFees(tx, admissionId),
+    found: (await tx
       .select({ admission: admissions, course: courses.name, branch: branches.name, batch: batches.name })
       .from(admissions)
       .innerJoin(courses, eq(courses.id, admissions.courseId))
       .innerJoin(branches, eq(branches.id, admissions.branchId))
       .leftJoin(batches, eq(batches.id, admissions.batchId))
-      .where(and(eq(admissions.id, admissionId), eq(admissions.instituteId, institute.id))),
-  );
+      .where(and(eq(admissions.id, admissionId), eq(admissions.instituteId, institute.id))))[0],
+  }));
   if (!found) notFound();
   const { admission, course, branch, batch } = found;
   const joined = admission.membershipId !== null;
@@ -59,6 +62,19 @@ export default async function AdmissionPage({ params }: PageProps<"/i/[slug]/adm
                 </div>
               ))}
             </dl>
+          </Card>
+          <Card>
+            <h2 className="mb-2 font-semibold">Fees</h2>
+            <p className="mb-4 text-stone-700">
+              {!fees
+                ? "No fees are set for this student yet."
+                : fees.balance === 0
+                  ? `All ${formatMoney(fees.net)} is paid.`
+                  : `${formatMoney(fees.balance)} of ${formatMoney(fees.net)} is still to pay.`}
+            </p>
+            <ButtonLink href={`/i/${slug}/admissions/${admission.id}/fees`} variant={fees ? "secondary" : "primary"}>
+              {fees ? "Fees and payments" : "Set the fees"}
+            </ButtonLink>
           </Card>
           <Card>
             <h2 className="mb-2 font-semibold">Student login</h2>

@@ -10,6 +10,9 @@ Built so far:
   batches with a timetable, teachers and students, topic progress, and notes shared as links.
 - **Enquiries and admission:** walk-ins, public forms with a link and QR code, follow-up
   calls, and admission that carries the details over and invites the student.
+- **Fees:** discounts and instalments, payments by cash, UPI, card, bank or cheque, printable
+  receipts that can be cancelled but never edited, a list of who has to pay, and a
+  collection report by day and month.
 
 ## Run it on your computer
 
@@ -41,6 +44,7 @@ Open http://localhost:3000. Without `SMTP_URL`, emails are not sent. They are sa
 | Put people in a batch | Yes | From their own branch | Students they already teach | No |
 | Mark topics, share notes | Yes | In their own branch | In their own batches | No |
 | Enquiries, forms and admissions | All | Their own branch | No | Their own admission |
+| Fees, payments and receipts | All | Their own branch | No | See their own |
 | See the activity record | All | Their own branch | No | No |
 | Change institute settings | Yes | No | No | No |
 

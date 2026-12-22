@@ -5,6 +5,8 @@ import { asUser } from "@/db";
 import { branches, enquiries, memberships } from "@/db/schema";
 import { requireInstitute } from "@/lib/access";
 import { loadBatches } from "@/lib/batch-list";
+import { loadDue } from "@/lib/fees";
+import { formatMoney } from "@/lib/money";
 import { roleLabels } from "@/lib/roles";
 import { hasClassOn, today } from "@/lib/teaching";
 
@@ -13,7 +15,7 @@ export default async function OverviewPage({ params }: PageProps<"/i/[slug]">) {
   const { user, institute, roles, isOwner, isStaff, canManagePeople } = await requireInstitute(slug);
 
   const now = today(institute.timezone);
-  const { people, branchCount, callCount, list, roster } = await asUser(user.id, async (tx) => ({
+  const { people, branchCount, callCount, fees, list, roster } = await asUser(user.id, async (tx) => ({
     people: await tx
       .select({ role: memberships.role, total: count() })
       .from(memberships)
@@ -26,6 +28,8 @@ export default async function OverviewPage({ params }: PageProps<"/i/[slug]">) {
           and(eq(enquiries.instituteId, institute.id), eq(enquiries.status, "open"), lte(enquiries.nextCallOn, now.date)),
         )
       : 0,
+    // Staff see what their branches are owed, and a student sees their own.
+    fees: await loadDue(tx, institute.id, now.date),
     ...(await loadBatches(tx, institute.id)),
   }));
   const total = (role: string) => people.find((row) => row.role === role)?.total ?? 0;
@@ -77,6 +81,18 @@ export default async function OverviewPage({ params }: PageProps<"/i/[slug]">) {
           </p>
           <ButtonLink href={`/i/${slug}/enquiries`} variant="secondary">
             See who to call
+          </ButtonLink>
+        </Card>
+      )}
+      {fees.due > 0 && (
+        <Card className="mt-6 flex flex-wrap items-center justify-between gap-3">
+          <p>
+            {canManagePeople
+              ? `${fees.students === 1 ? "1 student has" : `${fees.students} students have`} ${formatMoney(fees.due)} of fees due.`
+              : `You have ${formatMoney(fees.due)} of fees to pay.`}
+          </p>
+          <ButtonLink href={`/i/${slug}/fees`} variant="secondary">
+            {canManagePeople ? "See who has to pay" : "See my fees"}
           </ButtonLink>
         </Card>
       )}

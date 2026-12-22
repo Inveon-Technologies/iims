@@ -119,7 +119,7 @@ export default async function EnquiryPage({ params }: PageProps<"/i/[slug]/enqui
           {enquiry.status === "open" && (
             <Card>
               <details>
-                <summary className="flex min-h-11 cursor-pointer items-center font-semibold">Correct the details</summary>
+                <summary className="cursor-pointer py-2.5 font-semibold">Correct the details</summary>
                 <div className="mt-2">
                   <ActionForm action={updateEnquiry.bind(null, slug, enquiry.id)} submit="Save details">
                     <EnquiryFields courses={courseList} enquiry={enquiry} messageLabel="Notes" />
