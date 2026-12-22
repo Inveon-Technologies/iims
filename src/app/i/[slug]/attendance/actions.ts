@@ -154,7 +154,6 @@ export async function openClass(slug: string, batchId: string): Promise<FormStat
         .from(batches)
         .where(and(eq(batches.id, batchId), eq(batches.instituteId, institute.id)));
       if (!batch) return;
-      await tx.execute(sql`select clear_old_selfies()`);
       const [session] = await tx
         .insert(classSessions)
         .values({ instituteId: institute.id, branchId: batch.branchId, batchId })

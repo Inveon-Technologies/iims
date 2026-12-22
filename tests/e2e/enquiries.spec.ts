@@ -94,7 +94,7 @@ test("an enquiry from a QR code is called, admitted and joins its batch", async 
   await owner.getByRole("button", { name: "Admit student" }).click();
   await expect(owner.getByText("PUNE-0001")).toBeVisible();
   await expect(owner.getByText("Add an email below to invite the student.")).toBeVisible();
-  await owner.getByLabel("Email").fill(mail("kiran"));
+  await owner.getByLabel("Email", { exact: true }).fill(mail("kiran"));
   await owner.getByRole("button", { name: "Save details" }).click();
   await owner.getByRole("button", { name: "Send invitation" }).click();
   await expect(owner.getByText(`Invitation sent to ${mail("kiran")}`)).toBeVisible();
@@ -117,7 +117,7 @@ test("an enquiry from a QR code is called, admitted and joins its batch", async 
   await owner.getByRole("link", { name: "Admit a student" }).click();
   await owner.getByLabel("Student name").fill("Kiran Visitor");
   await owner.getByLabel("Phone", { exact: true }).fill("9876543210");
-  await owner.getByLabel("Email").fill(mail("kiran"));
+  await owner.getByLabel("Email", { exact: true }).fill(mail("kiran"));
   await owner.getByRole("button", { name: "Admit student" }).click();
   await expect(owner.getByText("PUNE-0002")).toBeVisible();
   await expect(owner.getByText("The student has joined and can sign in.")).toBeVisible();

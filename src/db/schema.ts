@@ -341,6 +341,8 @@ export const admissions = pgTable("admissions", {
   email: text("email"),
   guardianName: text("guardian_name"),
   guardianPhone: text("guardian_phone"),
+  emailOk: boolean("email_ok").notNull().default(true),
+  whatsappOk: boolean("whatsapp_ok").notNull().default(false),
   admittedOn: date("admitted_on").notNull(),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
@@ -491,13 +493,63 @@ export const staffPunches = pgTable("staff_punches", {
 
 // Change record --------------------------------------------------------------------
 
+// Messages --------------------------------------------------------------------------
+
+export const messageKind = pgEnum("message_kind", ["fee_due", "missed_class", "call_list", "test"]);
+export type MessageKind = (typeof messageKind.enumValues)[number];
+export const messageChannel = pgEnum("message_channel", ["email", "whatsapp"]);
+export type MessageChannel = (typeof messageChannel.enumValues)[number];
+export const messageStatus = pgEnum("message_status", ["queued", "sending", "sent", "failed"]);
+
+export const messageSettings = pgTable("message_settings", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  instituteId: uuid("institute_id").notNull(),
+  feeDays: smallint("fee_days").array().notNull().default([]),
+  missedClass: boolean("missed_class").notNull().default(false),
+  callList: boolean("call_list").notNull().default(false),
+  sendAt: clockTime("send_at").notNull().default("09:00"),
+  whatsappPhoneId: text("whatsapp_phone_id"),
+  whatsappLanguage: text("whatsapp_language").notNull().default("en"),
+  dailyOn: date("daily_on"),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+/** The token itself can be saved but never read here. Only the sender receives it. */
+export const whatsappTokens = pgTable("whatsapp_tokens", {
+  instituteId: uuid("institute_id").primaryKey(),
+  sealed: text("sealed").notNull(),
+  updatedAt: updatedAt(),
+});
+
+export const messages = pgTable("messages", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  instituteId: uuid("institute_id").notNull(),
+  branchId: uuid("branch_id"),
+  admissionId: uuid("admission_id"),
+  kind: messageKind("kind").notNull(),
+  channel: messageChannel("channel").notNull(),
+  recipient: text("recipient").notNull(),
+  name: text("name").notNull(),
+  details: jsonb("details").$type<Record<string, unknown>>().notNull(),
+  dedupeKey: text("dedupe_key").notNull(),
+  status: messageStatus("status").notNull(),
+  attempts: integer("attempts").notNull(),
+  nextTryAt: time("next_try_at").notNull(),
+  problem: text("problem"),
+  providerId: text("provider_id"),
+  createdAt: createdAt(),
+  sentAt: time("sent_at"),
+});
+
 export type EntityType =
   | "institute" | "branch" | "member" | "invitation"
   | "course" | "subject" | "course_subject" | "chapter" | "topic"
   | "batch" | "batch_member" | "topic_progress" | "batch_note"
   | "enquiry" | "enquiry_call" | "enquiry_form" | "admission"
   | "fee_plan" | "payment"
-  | "class_session" | "attendance" | "staff_punch" | "member_phone";
+  | "class_session" | "attendance" | "staff_punch" | "member_phone"
+  | "message_settings";
 
 export const auditEntries = pgView("audit_entries", {
   id: bigint("id", { mode: "number" }).notNull(),

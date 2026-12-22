@@ -1,4 +1,4 @@
-import { FormField } from "./action-form";
+import { FormCheckbox, FormField } from "./action-form";
 
 type Values = {
   name: string;
@@ -6,6 +6,8 @@ type Values = {
   email: string | null;
   guardianName?: string | null;
   guardianPhone?: string | null;
+  emailOk?: boolean;
+  whatsappOk?: boolean;
 };
 
 export function StudentFields({ student, emailLocked = false }: { student?: Values; emailLocked?: boolean }) {
@@ -30,6 +32,16 @@ export function StudentFields({ student, emailLocked = false }: { student?: Valu
         maxLength={20}
         defaultValue={student?.guardianPhone ?? ""}
       />
+      <fieldset className="sm:col-span-2">
+        <legend className="text-sm font-medium">Reminders about fees and missed classes</legend>
+        <FormCheckbox label="Send them by email" name="emailOk" defaultChecked={student?.emailOk ?? true} />
+        <FormCheckbox
+          label="They agreed to WhatsApp messages from the institute"
+          name="whatsappOk"
+          defaultChecked={student?.whatsappOk ?? false}
+        />
+        <p className="text-sm text-stone-600">WhatsApp messages go to the parent&apos;s phone if you entered one.</p>
+      </fieldset>
     </div>
   );
 }

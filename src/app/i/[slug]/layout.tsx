@@ -18,6 +18,7 @@ export default async function InstituteLayout({ children, params }: LayoutProps<
       ? [
           { href: `${base}/enquiries`, label: "Enquiries" },
           { href: `${base}/admissions`, label: "Admissions" },
+          { href: `${base}/messages`, label: "Messages" },
           { href: `${base}/people`, label: "People" },
           { href: `${base}/activity`, label: "Activity" },
         ]

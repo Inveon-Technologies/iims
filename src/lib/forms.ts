@@ -185,13 +185,42 @@ export const callForm = z
 
 export const formLinkForm = z.object({ name, branchId: z.uuid("Choose a branch."), courseId: optionalId });
 
+const ticked = z.literal("on").optional().transform(Boolean);
+
 export const studentForm = z.object({
   name,
   phone: requiredPhone,
   email: optionalEmail,
   guardianName: optionalText(120),
   guardianPhone: z.union([z.literal(""), requiredPhone], "Enter a valid phone number.").default("").transform((value) => value || null),
+  emailOk: ticked,
+  whatsappOk: ticked,
 });
+
+/** Days from the due date on which a fee reminder can go out. */
+export const feeDayChoices = [
+  { day: -7, label: "7 days before" },
+  { day: -3, label: "3 days before" },
+  { day: 0, label: "On the due date" },
+  { day: 3, label: "3 days after" },
+  { day: 7, label: "7 days after" },
+  { day: 15, label: "15 days after" },
+];
+
+export const reminderForm = z.object({
+  feeDays: z.array(z.coerce.number().refine((value) => feeDayChoices.some(({ day }) => day === value))),
+  missedClass: ticked,
+  callList: ticked,
+  sendAt: clock.refine((value) => value >= "08:00" && value.slice(0, 5) <= "20:00", "Choose a time from 8 am to 8 pm."),
+});
+
+export const whatsappForm = z.object({
+  phoneId: z.string().trim().regex(/^\d{5,30}$/, "Enter the number's ID, which has only digits. It is not the phone number."),
+  language: z.string().trim().regex(/^[a-z]{2,3}(_[A-Z]{2})?$/, "Enter a code such as en, en_US or hi."),
+  token: z.string().trim().max(1000, "This token is too long.").default(""),
+});
+
+export const testPhoneForm = z.object({ phone: requiredPhone });
 
 export const admissionForm = studentForm.extend({
   courseId: z.uuid("Choose a course."),
