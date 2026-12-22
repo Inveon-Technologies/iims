@@ -1,14 +1,16 @@
-import { and, count, eq, lte } from "drizzle-orm";
+import { and, count, eq, lte, sql } from "drizzle-orm";
 import { BatchCard } from "@/components/batch-card";
 import { BranchFigures } from "@/components/branch-figures";
 import { Badge, ButtonLink, Card, PageTitle } from "@/components/ui";
+import { LiveClassList } from "@/components/live-class-list";
 import { asUser } from "@/db";
-import { assignments, branches, enquiries, memberships, quizzes } from "@/db/schema";
+import { assignments, branches, enquiries, liveClasses, memberships, quizzes } from "@/db/schema";
 import { requireInstitute } from "@/lib/access";
 import { isToDo } from "@/lib/assignments";
 import { loadBatches } from "@/lib/batch-list";
 import { loadBranchFigures } from "@/lib/dashboard";
 import { loadDue } from "@/lib/fees";
+import { loadLiveClasses } from "@/lib/live-classes";
 import { formatMoney } from "@/lib/money";
 import { isToMark, isToTake } from "@/lib/quizzes";
 import { roleLabels } from "@/lib/roles";
@@ -19,7 +21,7 @@ export default async function OverviewPage({ params }: PageProps<"/i/[slug]">) {
   const { user, institute, roles, isOwner, isStaff, canManagePeople } = await requireInstitute(slug);
 
   const now = today(institute.timezone);
-  const { people, toDo, quizCount, branchCount, callCount, fees, list, roster, figuresByBranch } = await asUser(user.id, async (tx) => ({
+  const { people, toDo, lessons, quizCount, branchCount, callCount, fees, list, roster, figuresByBranch } = await asUser(user.id, async (tx) => ({
     people: await tx
       .select({ role: memberships.role, total: count() })
       .from(memberships)
@@ -28,6 +30,10 @@ export default async function OverviewPage({ params }: PageProps<"/i/[slug]">) {
     toDo: await tx.$count(
       assignments,
       and(eq(assignments.instituteId, institute.id), eq(assignments.isActive, true), isToDo(user.id)),
+    ),
+    // What is on now, or starts within a day.
+    lessons: await loadLiveClasses(
+      tx, and(eq(liveClasses.instituteId, institute.id), sql`${liveClasses.startsAt} < now() + interval '1 day'`), true, 3,
     ),
     quizCount: await tx.$count(
       quizzes,
@@ -95,6 +101,12 @@ export default async function OverviewPage({ params }: PageProps<"/i/[slug]">) {
           <ButtonLink href={`/i/${slug}/enquiries`} variant="secondary">
             See who to call
           </ButtonLink>
+        </Card>
+      )}
+      {lessons.length > 0 && (
+        <Card className="mt-6">
+          <h2 className="font-semibold">Next classes</h2>
+          <LiveClassList slug={slug} rows={lessons} timezone={institute.timezone} showBatch />
         </Card>
       )}
       {toDo > 0 && (

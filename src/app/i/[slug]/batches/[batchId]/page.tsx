@@ -4,12 +4,14 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ActionForm, FormField, FormSelect } from "@/components/action-form";
 import { Badge, ButtonLink, Card, PageTitle, Progress, RowButton } from "@/components/ui";
+import { LiveClassList } from "@/components/live-class-list";
 import { QuizList } from "@/components/quiz-list";
 import { WorkBadge } from "@/components/work-badge";
 import { asUser } from "@/db";
-import { assignments, batches, batchNotes, batchRoster, branches, courses, memberDirectory, memberships, quizzes, submissions, topicProgress } from "@/db/schema";
+import { assignments, batches, batchNotes, batchRoster, branches, courses, liveClasses, memberDirectory, memberships, quizzes, submissions, topicProgress } from "@/db/schema";
 import { requireId, requireInstitute } from "@/lib/access";
 import { formatMoment } from "@/lib/assignments";
+import { loadLiveClasses } from "@/lib/live-classes";
 import { loadQuizzes } from "@/lib/quizzes";
 import { formatDay, formatDays, formatTimes, loadSyllabus } from "@/lib/teaching";
 import { addBatchMembers, addNote, removeBatchMember, removeNote, setTopicDone } from "../actions";
@@ -59,6 +61,7 @@ export default async function BatchPage({ params }: PageProps<"/i/[slug]/batches
         )
         .where(and(eq(assignments.batchId, batchId), eq(assignments.isActive, true)))
         .orderBy(desc(assignments.dueAt)),
+      lessons: await loadLiveClasses(tx, eq(liveClasses.batchId, batchId), true, 5),
       quizzes: await loadQuizzes(tx, user.id, eq(quizzes.batchId, batchId)),
       roster: await tx.select().from(batchRoster).where(eq(batchRoster.batchId, batchId)).orderBy(asc(batchRoster.name)),
       // Managers choose from the whole branch, teachers from students they already teach.
@@ -189,6 +192,14 @@ export default async function BatchPage({ params }: PageProps<"/i/[slug]/batches
         <div className="space-y-6">
           <Card>
             <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="font-semibold">Coming classes</h2>
+              {canEdit && <ButtonLink href={`/i/${slug}/batches/${batch.id}/live/new`} variant="secondary">Plan a class</ButtonLink>}
+            </div>
+            {data.lessons.length === 0 && <p className="mt-2 text-stone-600">No online or special classes planned.</p>}
+            <LiveClassList slug={slug} rows={data.lessons} timezone={institute.timezone} />
+          </Card>
+          <Card>
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 className="font-semibold">Assignments</h2>
               {canEdit && (
                 <ButtonLink href={`/i/${slug}/batches/${batch.id}/assignments/new`} variant="secondary">Give an assignment</ButtonLink>
@@ -230,7 +241,9 @@ export default async function BatchPage({ params }: PageProps<"/i/[slug]/batches
                 <ul className="divide-y divide-stone-200">
                   {people.map((person) => (
                     <li key={person.id} className="flex min-h-11 items-center justify-between gap-4">
-                      {person.name}
+                      {role === "student" ? (
+                        <Link href={`/i/${slug}/batches/${batch.id}/students/${person.membershipId}`} className="text-teal-800 underline">{person.name}</Link>
+                      ) : person.name}
                       {manages && (
                         <form action={removeBatchMember.bind(null, slug, person.id)}>
                           <RowButton aria-label={`Remove ${person.name} from this batch`}>Remove</RowButton>
@@ -239,6 +252,9 @@ export default async function BatchPage({ params }: PageProps<"/i/[slug]/batches
                     </li>
                   ))}
                 </ul>
+                {role === "student" && manages && people.length > 0 && (
+                  <ButtonLink href={`/i/${slug}/batches/${batch.id}/certificates`} variant="secondary" className="mt-3">Certificates</ButtonLink>
+                )}
                 {candidates.length > 0 && (
                   <details className="mt-2">
                     <summary className="flex min-h-11 cursor-pointer items-center text-sm font-medium text-teal-800">

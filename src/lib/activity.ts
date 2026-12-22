@@ -46,6 +46,8 @@ const fieldLabels: Record<string, string> = {
   due_at: "deadline",
   allow_late: "rule about late work",
   opens_at: "start",
+  recording_link: "recording",
+  is_online: "place",
   closes_at: "end",
   minutes: "time limit",
   paper_marks: "highest marks",
@@ -118,6 +120,10 @@ export function describeChange({ action, entityType, changes, subject, context }
         return `gave the assignment ${changes.name}.`;
       case "quiz":
         return `prepared the ${changes.mode === "paper" ? "exam" : "quiz"} ${changes.name}.`;
+      case "certificate":
+        return `gave ${changes.name} the certificate ${changes.number} for ${changes.course_name}.`;
+      case "live_class":
+        return `planned the class ${changes.name}.`;
       case "batch_note":
         return `shared the note ${changes.title} with the batch ${context}.`;
     }
@@ -135,6 +141,7 @@ export function describeChange({ action, entityType, changes, subject, context }
     if (entityType === "course" || entityType === "batch" || entityType === "enquiry_form") {
       return `${active ? "reopened" : "closed"} the ${entityType.replace("_", " ")} ${subject}.`;
     }
+    if (entityType === "live_class") return `${active ? "brought back" : "cancelled"} the class ${subject}.`;
     if (entityType === "assignment" || entityType === "quiz") return `${active ? "brought back" : "removed"} the ${entityType} ${subject}.`;
     if (entityType === "chapter" || entityType === "topic") return `removed the ${entityType} ${subject} from ${context}.`;
     return active ? `added ${subject} back to ${group}.` : `removed ${subject} from ${group}.`;
@@ -166,6 +173,7 @@ export function describeChange({ action, entityType, changes, subject, context }
     const marks = newValue(changes.marks);
     return marks === null ? `took back the marks of ${subject} to ask for the work again.` : `corrected the marks of ${subject} to ${marks}.`;
   }
+  if (entityType === "certificate") return `cancelled a certificate of ${subject}.`;
   if (entityType === "paper_result") {
     const marks = newValue(changes.marks);
     return `corrected an exam result of ${subject} to ${marks === null ? "absent" : `${marks} marks`}.`;
