@@ -18,6 +18,9 @@ Built so far:
   finish times. Camera, location and fingerprint need `https` (or `localhost`).
 - **Reminders:** fees due and missed classes by email and by WhatsApp from the institute's
   own number, and a daily email to staff about calls to make. The owner turns them on.
+- **Overview and spreadsheets:** this month's figures for each branch, downloads of students,
+  fees, receipts, attendance, staff times and enquiries, and an import of up to 500 students
+  that shows every row before it saves.
 
 ## Run it on your computer
 
@@ -52,6 +55,7 @@ Open http://localhost:3000. Without `SMTP_URL`, emails are not sent. They are sa
 | Fees, payments and receipts | All | Their own branch | No | See their own |
 | Student attendance | All | Their own branch | Their batches | Mark and see their own |
 | Staff times | All | Their own branch, not themselves | Record and see their own | No |
+| Import students, download reports | All | Their own branch | No | No |
 | See sent messages, try one again | All | Their own branch | No | No |
 | Set up reminders and WhatsApp | Yes | No | No | No |
 | See the activity record | All | Their own branch | No | No |

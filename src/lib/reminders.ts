@@ -24,6 +24,11 @@ const logError = (message: string, error: unknown) =>
 async function deliver(message: Waiting): Promise<string | null> {
   const { APP_URL, AUTH_SECRET, WHATSAPP_API_URL } = env();
   if (message.channel === "email") {
+    if (message.kind === "invitation") {
+      // The secret in the link is kept encrypted while the message waits.
+      message.details.token = unseal(AUTH_SECRET, String(message.details.sealed));
+      if (!message.details.token) throw new SendProblem("This invitation can no longer be read. Invite the student again.");
+    }
     try {
       await sendMail({
         ...emailFor(message, APP_URL), to: message.recipient, fromName: message.institute, replyTo: message.reply_to,

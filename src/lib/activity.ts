@@ -94,6 +94,8 @@ export function describeChange({ action, entityType, changes, subject, context }
         return `took ${formatMoney(Number(changes.amount_paise))} from ${subject}, receipt ${changes.receipt_no}.`;
       case "message_settings":
         return "set up the reminders.";
+      case "export":
+        return `downloaded the spreadsheet ${subject}.`;
       case "batch_note":
         return `shared the note ${changes.title} with the batch ${context}.`;
     }

@@ -1,10 +1,12 @@
 import { and, count, eq, lte } from "drizzle-orm";
 import { BatchCard } from "@/components/batch-card";
+import { BranchFigures } from "@/components/branch-figures";
 import { Badge, ButtonLink, Card, PageTitle } from "@/components/ui";
 import { asUser } from "@/db";
 import { branches, enquiries, memberships } from "@/db/schema";
 import { requireInstitute } from "@/lib/access";
 import { loadBatches } from "@/lib/batch-list";
+import { loadBranchFigures } from "@/lib/dashboard";
 import { loadDue } from "@/lib/fees";
 import { formatMoney } from "@/lib/money";
 import { roleLabels } from "@/lib/roles";
@@ -15,7 +17,7 @@ export default async function OverviewPage({ params }: PageProps<"/i/[slug]">) {
   const { user, institute, roles, isOwner, isStaff, canManagePeople } = await requireInstitute(slug);
 
   const now = today(institute.timezone);
-  const { people, branchCount, callCount, fees, list, roster } = await asUser(user.id, async (tx) => ({
+  const { people, branchCount, callCount, fees, list, roster, figuresByBranch } = await asUser(user.id, async (tx) => ({
     people: await tx
       .select({ role: memberships.role, total: count() })
       .from(memberships)
@@ -30,6 +32,7 @@ export default async function OverviewPage({ params }: PageProps<"/i/[slug]">) {
       : 0,
     // Staff see what their branches are owed, and a student sees their own.
     fees: await loadDue(tx, institute.id, now.date),
+    figuresByBranch: canManagePeople ? await loadBranchFigures(tx, institute.id, now.date) : [],
     ...(await loadBatches(tx, institute.id)),
   }));
   const total = (role: string) => people.find((row) => row.role === role)?.total ?? 0;
@@ -46,7 +49,7 @@ export default async function OverviewPage({ params }: PageProps<"/i/[slug]">) {
         ["Branches", branchCount],
         ["Branch admins", total("branch_admin")],
         ["Teachers", total("teacher")],
-        ["Students", total("student")],
+        ["Students", figuresByBranch.reduce((sum, row) => sum + row.students, 0)],
       ]
     : isStaff
       ? [
@@ -96,6 +99,7 @@ export default async function OverviewPage({ params }: PageProps<"/i/[slug]">) {
           </ButtonLink>
         </Card>
       )}
+      {figuresByBranch.length > 0 && <BranchFigures rows={figuresByBranch} batches={open} date={now.date} />}
       {!canManagePeople && open.length === 0 && (
         <Card className="mt-6">
           <p>You have joined {institute.name}. Your classes will appear here once you are added to a batch.</p>

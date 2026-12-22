@@ -20,6 +20,7 @@ export default async function InstituteLayout({ children, params }: LayoutProps<
           { href: `${base}/admissions`, label: "Admissions" },
           { href: `${base}/messages`, label: "Messages" },
           { href: `${base}/people`, label: "People" },
+          { href: `${base}/reports`, label: "Reports" },
           { href: `${base}/activity`, label: "Activity" },
         ]
       : []),

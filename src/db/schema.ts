@@ -495,7 +495,7 @@ export const staffPunches = pgTable("staff_punches", {
 
 // Messages --------------------------------------------------------------------------
 
-export const messageKind = pgEnum("message_kind", ["fee_due", "missed_class", "call_list", "test"]);
+export const messageKind = pgEnum("message_kind", ["fee_due", "missed_class", "call_list", "test", "invitation"]);
 export type MessageKind = (typeof messageKind.enumValues)[number];
 export const messageChannel = pgEnum("message_channel", ["email", "whatsapp"]);
 export type MessageChannel = (typeof messageChannel.enumValues)[number];
@@ -549,7 +549,7 @@ export type EntityType =
   | "enquiry" | "enquiry_call" | "enquiry_form" | "admission"
   | "fee_plan" | "payment"
   | "class_session" | "attendance" | "staff_punch" | "member_phone"
-  | "message_settings";
+  | "message_settings" | "export";
 
 export const auditEntries = pgView("audit_entries", {
   id: bigint("id", { mode: "number" }).notNull(),

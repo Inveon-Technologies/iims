@@ -1,6 +1,7 @@
 import type { MessageKind } from "@/db/schema";
 import { formatMoney } from "./money";
 import { formatDay } from "./dates";
+import { INVITATION_DAYS } from "./invitations";
 
 /** The texts to register with WhatsApp. It only sends texts that it has approved, word for word. */
 export const templates = {
@@ -53,6 +54,15 @@ export function emailFor({ kind, name, institute, slug, details }: Waiting, appU
         action: { label: "See who to call", url: `${base}/enquiries` },
       };
     }
+    case "invitation":
+      return {
+        subject: `${institute} has invited you`,
+        lines: [
+          `${details.sender} has invited you to join ${institute} (${details.branch}) as a student.`,
+          `The invitation works for ${INVITATION_DAYS} days, and only for this email address.`,
+        ],
+        action: { label: "Accept invitation", url: `${appUrl}/invite/${details.token}` },
+      };
     case "test":
       return {
         subject: `Test email from ${institute}`,
