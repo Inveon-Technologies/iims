@@ -4,7 +4,7 @@
  */
 import { sql } from "drizzle-orm";
 import {
-  bigint, boolean, date, doublePrecision, integer, jsonb, pgEnum, pgSchema, pgTable, pgView,
+  bigint, boolean, customType, date, doublePrecision, integer, jsonb, pgEnum, pgSchema, pgTable, pgView,
   smallint, text, time as clockTime, timestamp, uuid,
 } from "drizzle-orm/pg-core";
 
@@ -400,6 +400,95 @@ export const feeInstalments = pgView("fee_instalments", {
   paidPaise: paise("paid_paise").notNull(),
 }).existing();
 
+// Attendance ------------------------------------------------------------------------
+
+export const confirmMethod = pgEnum("confirm_method", ["selfie", "fingerprint", "manual"]);
+export const attendanceStatus = pgEnum("attendance_status", ["waiting", "present", "absent"]);
+export const punchKind = pgEnum("punch_kind", ["in", "out"]);
+export const punchStatus = pgEnum("punch_status", ["waiting", "approved", "declined"]);
+export type ConfirmMethod = (typeof confirmMethod.enumValues)[number];
+export type PunchKind = (typeof punchKind.enumValues)[number];
+
+const bytes = customType<{ data: Uint8Array<ArrayBuffer>; driverData: Buffer }>({
+  dataType: () => "bytea",
+  toDriver: (value) => Buffer.from(value),
+  fromDriver: (value) => new Uint8Array(value),
+});
+
+/** One class of a batch on one day. The database sets the day and who opened it. */
+export const classSessions = pgTable("class_sessions", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  instituteId: uuid("institute_id").notNull(),
+  branchId: uuid("branch_id").notNull(),
+  batchId: uuid("batch_id").notNull(),
+  heldOn: date("held_on").notNull().default("2000-01-01"),
+  openedBy: text("opened_by").notNull().default(""),
+  createdAt: createdAt(),
+  closedAt: time("closed_at"),
+});
+
+/** Photos are deleted after 30 days. */
+export const selfies = pgTable("selfies", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  instituteId: uuid("institute_id").notNull(),
+  branchId: uuid("branch_id").notNull(),
+  membershipId: uuid("membership_id").notNull(),
+  image: bytes("image").notNull(),
+  createdAt: createdAt(),
+});
+
+export const memberPhones = pgTable("member_phones", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  instituteId: uuid("institute_id").notNull(),
+  branchId: uuid("branch_id").notNull(),
+  membershipId: uuid("membership_id").notNull(),
+  name: text("name").notNull().default(""),
+  credentialId: text("credential_id").notNull(),
+  publicKey: bytes("public_key").notNull(),
+  counter: bigint("counter", { mode: "number" }).notNull().default(0),
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+/** How someone confirmed, and what the database found unusual about it. */
+const evidence = () => ({
+  method: confirmMethod("method").notNull(),
+  selfieId: uuid("selfie_id"),
+  latitude: doublePrecision("latitude"),
+  longitude: doublePrecision("longitude"),
+  accuracyM: integer("accuracy_m"),
+  name: text("name").notNull().default(""),
+  distanceM: integer("distance_m"),
+  flags: text("flags").array().notNull().default([]),
+  decidedBy: text("decided_by"),
+  decidedAt: time("decided_at"),
+});
+
+export const attendance = pgTable("attendance", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  instituteId: uuid("institute_id").notNull(),
+  branchId: uuid("branch_id").notNull(),
+  batchId: uuid("batch_id").notNull(),
+  sessionId: uuid("session_id").notNull(),
+  membershipId: uuid("membership_id").notNull(),
+  status: attendanceStatus("status").notNull().default("waiting"),
+  markedAt: time("marked_at").notNull().defaultNow(),
+  ...evidence(),
+});
+
+export const staffPunches = pgTable("staff_punches", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  instituteId: uuid("institute_id").notNull(),
+  branchId: uuid("branch_id").notNull(),
+  membershipId: uuid("membership_id").notNull(),
+  kind: punchKind("kind").notNull(),
+  status: punchStatus("status").notNull().default("waiting"),
+  punchedAt: time("punched_at").notNull().defaultNow(),
+  day: date("day").notNull().default("2000-01-01"),
+  ...evidence(),
+});
+
 // Change record --------------------------------------------------------------------
 
 export type EntityType =
@@ -407,7 +496,8 @@ export type EntityType =
   | "course" | "subject" | "course_subject" | "chapter" | "topic"
   | "batch" | "batch_member" | "topic_progress" | "batch_note"
   | "enquiry" | "enquiry_call" | "enquiry_form" | "admission"
-  | "fee_plan" | "payment";
+  | "fee_plan" | "payment"
+  | "class_session" | "attendance" | "staff_punch" | "member_phone";
 
 export const auditEntries = pgView("audit_entries", {
   id: bigint("id", { mode: "number" }).notNull(),

@@ -17,6 +17,8 @@
     "db:migrate": "tsx --env-file-if-exists=.env scripts/migrate.ts"
   },
   "dependencies": {
+    "@simplewebauthn/browser": "^14.2.0",
+    "@simplewebauthn/server": "^14.2.1",
     "better-auth": "^1.7.31",
     "drizzle-orm": "^0.45.4",
     "next": "^16.5.3",

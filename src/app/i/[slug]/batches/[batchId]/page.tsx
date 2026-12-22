@@ -79,9 +79,12 @@ export default async function BatchPage({ params }: PageProps<"/i/[slug]/batches
     <>
       <PageTitle title={batch.name}>
         {canEdit && (
-          <ButtonLink href={`/i/${slug}/batches/${batch.id}/edit`} variant="secondary">
-            Edit batch
-          </ButtonLink>
+          <div className="flex flex-wrap gap-3">
+            <ButtonLink href={`/i/${slug}/batches/${batch.id}/attendance`}>Attendance</ButtonLink>
+            <ButtonLink href={`/i/${slug}/batches/${batch.id}/edit`} variant="secondary">
+              Edit batch
+            </ButtonLink>
+          </div>
         )}
       </PageTitle>
       <Card className="space-y-3">

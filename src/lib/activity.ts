@@ -82,6 +82,10 @@ export function describeChange({ action, entityType, changes, subject, context }
         return `added the enquiry form ${subject}.`;
       case "admission":
         return `admitted ${subject} as ${changes.admission_no}.`;
+      case "class_session":
+        return `opened attendance for the batch ${subject}.`;
+      case "staff_punch":
+        return `added a ${changes.kind === "in" ? "start" : "finish"} time for ${subject}.`;
       case "fee_plan":
         return `set the fees of ${subject} to ${formatMoney(Number(changes.total_paise) - Number(changes.discount_paise))}.`;
       case "payment":
@@ -99,6 +103,7 @@ export function describeChange({ action, entityType, changes, subject, context }
   const group = entityType === "course_subject" ? `the course ${context}` : `the batch ${context}`;
   if ("is_active" in changes && entityType !== "branch") {
     const active = newValue(changes.is_active);
+    if (entityType === "member_phone") return `removed the phone of ${subject}.`;
     if (entityType === "course" || entityType === "batch" || entityType === "enquiry_form") {
       return `${active ? "reopened" : "closed"} the ${entityType.replace("_", " ")} ${subject}.`;
     }
@@ -116,6 +121,9 @@ export function describeChange({ action, entityType, changes, subject, context }
     if (status === "open") return `reopened the enquiry from ${subject}.`;
     return `closed the enquiry from ${subject} as ${status === "admitted" ? "admitted" : "not joining"}.`;
   }
+  if (entityType === "class_session") return `finished attendance for the batch ${subject}.`;
+  if (entityType === "attendance") return `corrected ${subject} to ${newValue(changes.status)}.`;
+  if (entityType === "staff_punch") return `${newValue(changes.status)} a time of ${subject}.`;
   if (entityType === "payment") return `cancelled a receipt of ${subject}. Reason: ${newValue(changes.cancel_reason)}`;
   if (entityType === "fee_plan") {
     const parts = Object.keys(changes).map((key) => feeLabels[key] ?? key);
