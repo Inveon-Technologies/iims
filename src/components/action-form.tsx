@@ -2,7 +2,8 @@
 
 import { createContext, useActionState, useContext, type ComponentProps, type ReactNode } from "react";
 import type { FormState } from "@/lib/forms";
-import { Button, Field, Notice, SelectField } from "./ui";
+import { weekdays } from "@/lib/roles";
+import { Button, Field, Notice, SelectField, TextAreaField } from "./ui";
 
 const StateContext = createContext<FormState>({});
 
@@ -47,4 +48,36 @@ export function FormSelect({ defaultValue, ...props }: ComponentProps<typeof Sel
 export function FieldError({ name }: { name: string }) {
   const { fields } = useContext(StateContext);
   return fields?.[name] ? <p className="mt-1.5 text-sm text-red-700">{fields[name]}</p> : null;
+}
+
+export function FormTextArea({ defaultValue, ...props }: ComponentProps<typeof TextAreaField>) {
+  const { fields, values } = useContext(StateContext);
+  return <TextAreaField {...props} defaultValue={values?.[props.name] ?? defaultValue} error={fields?.[props.name]} />;
+}
+
+/** Day checkboxes. A rejected form returns the ticked days as one comma-separated value. */
+export function FormWeekdays({ legend, name, defaultValue }: { legend: string; name: string; defaultValue: number[] }) {
+  const { values } = useContext(StateContext);
+  const kept = values?.[name];
+  const chosen = kept === undefined ? defaultValue : kept.split(",").map(Number);
+  return (
+    <fieldset key={String(chosen)}>
+      <legend className="mb-1.5 text-sm font-medium">{legend}</legend>
+      <div className="flex flex-wrap gap-x-5">
+        {weekdays.map((label, index) => (
+          <label key={label} className="flex min-h-11 items-center gap-2">
+            <input
+              type="checkbox"
+              name={name}
+              value={index + 1}
+              defaultChecked={chosen.includes(index + 1)}
+              className="size-5 accent-teal-700"
+            />
+            {label}
+          </label>
+        ))}
+      </div>
+      <FieldError name={name} />
+    </fieldset>
+  );
 }

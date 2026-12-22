@@ -3,8 +3,8 @@
  * truth; tests/db/schema.test.ts fails if the two drift apart.
  */
 import {
-  bigint, boolean, doublePrecision, integer, jsonb, pgEnum, pgSchema, pgTable, pgView,
-  smallint, text, timestamp, uuid,
+  bigint, boolean, date, doublePrecision, integer, jsonb, pgEnum, pgSchema, pgTable, pgView,
+  smallint, text, time as clockTime, timestamp, uuid,
 } from "drizzle-orm/pg-core";
 
 const time = (name: string) => timestamp(name, { withTimezone: true });
@@ -141,15 +141,142 @@ export const memberDirectory = pgView("member_directory", {
   email: text("email").notNull(),
 }).existing();
 
+// Courses and batches -------------------------------------------------------------
+
+export const courses = pgTable("courses", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  instituteId: uuid("institute_id").notNull(),
+  name: text("name").notNull(),
+  description: text("description"),
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+export const subjects = pgTable("subjects", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  instituteId: uuid("institute_id").notNull(),
+  name: text("name").notNull(),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+export const courseSubjects = pgTable("course_subjects", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  instituteId: uuid("institute_id").notNull(),
+  courseId: uuid("course_id").notNull(),
+  subjectId: uuid("subject_id").notNull(),
+  position: integer("position").notNull(),
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+export const chapters = pgTable("chapters", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  instituteId: uuid("institute_id").notNull(),
+  subjectId: uuid("subject_id").notNull(),
+  name: text("name").notNull(),
+  position: integer("position").notNull(),
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+export const topics = pgTable("topics", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  instituteId: uuid("institute_id").notNull(),
+  subjectId: uuid("subject_id").notNull(),
+  chapterId: uuid("chapter_id").notNull(),
+  name: text("name").notNull(),
+  position: integer("position").notNull(),
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+export const batches = pgTable("batches", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  instituteId: uuid("institute_id").notNull(),
+  branchId: uuid("branch_id").notNull(),
+  courseId: uuid("course_id").notNull(),
+  name: text("name").notNull(),
+  startsOn: date("starts_on").notNull(),
+  endsOn: date("ends_on"),
+  weekdays: smallint("weekdays").array().notNull(),
+  startsAt: clockTime("starts_at").notNull(),
+  endsAt: clockTime("ends_at").notNull(),
+  room: text("room"),
+  onlineLink: text("online_link"),
+  isActive: boolean("is_active").notNull().default(true),
+  createdBy: text("created_by").notNull(),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+export const batchMembers = pgTable("batch_members", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  instituteId: uuid("institute_id").notNull(),
+  branchId: uuid("branch_id").notNull(),
+  batchId: uuid("batch_id").notNull(),
+  membershipId: uuid("membership_id").notNull(),
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+export const topicProgress = pgTable("topic_progress", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  instituteId: uuid("institute_id").notNull(),
+  branchId: uuid("branch_id").notNull(),
+  batchId: uuid("batch_id").notNull(),
+  topicId: uuid("topic_id").notNull(),
+  completedOn: date("completed_on"),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+export const batchNotes = pgTable("batch_notes", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  instituteId: uuid("institute_id").notNull(),
+  branchId: uuid("branch_id").notNull(),
+  batchId: uuid("batch_id").notNull(),
+  topicId: uuid("topic_id"),
+  title: text("title").notNull(),
+  url: text("url").notNull(),
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+/** Active people of a batch, by name. Students see their teachers and themselves. */
+export const batchRoster = pgView("batch_roster", {
+  id: uuid("id").notNull(),
+  instituteId: uuid("institute_id").notNull(),
+  branchId: uuid("branch_id").notNull(),
+  batchId: uuid("batch_id").notNull(),
+  membershipId: uuid("membership_id").notNull(),
+  role: memberRole("role").notNull(),
+  name: text("name").notNull(),
+}).existing();
+
+// Change record --------------------------------------------------------------------
+
+export type EntityType =
+  | "institute" | "branch" | "member" | "invitation"
+  | "course" | "subject" | "course_subject" | "chapter" | "topic"
+  | "batch" | "batch_member" | "topic_progress" | "batch_note";
+
 export const auditEntries = pgView("audit_entries", {
   id: bigint("id", { mode: "number" }).notNull(),
   instituteId: uuid("institute_id").notNull(),
   branchId: uuid("branch_id"),
   action: text("action").$type<"created" | "updated">().notNull(),
-  entityType: text("entity_type").$type<"institute" | "branch" | "member" | "invitation">().notNull(),
+  entityType: text("entity_type").$type<EntityType>().notNull(),
   entityId: uuid("entity_id").notNull(),
   changes: jsonb("changes").$type<Record<string, unknown>>().notNull(),
   createdAt: time("created_at").notNull(),
   actorName: text("actor_name"),
   subject: text("subject"),
+  context: text("context"),
 }).existing();

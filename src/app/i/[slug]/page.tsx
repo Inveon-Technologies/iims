@@ -1,23 +1,49 @@
 import { and, count, eq } from "drizzle-orm";
+import { BatchCard } from "@/components/batch-card";
 import { Badge, ButtonLink, Card, PageTitle } from "@/components/ui";
 import { asUser } from "@/db";
 import { branches, memberships } from "@/db/schema";
 import { requireInstitute } from "@/lib/access";
+import { loadBatches } from "@/lib/batch-list";
 import { roleLabels } from "@/lib/roles";
+import { hasClassOn, today } from "@/lib/teaching";
 
 export default async function OverviewPage({ params }: PageProps<"/i/[slug]">) {
   const { slug } = await params;
-  const { user, institute, roles, isOwner, canManagePeople } = await requireInstitute(slug);
+  const { user, institute, roles, isOwner, isStaff, canManagePeople } = await requireInstitute(slug);
 
-  const { people, branchCount } = await asUser(user.id, async (tx) => ({
+  const { people, branchCount, list, roster } = await asUser(user.id, async (tx) => ({
     people: await tx
       .select({ role: memberships.role, total: count() })
       .from(memberships)
       .where(and(eq(memberships.instituteId, institute.id), eq(memberships.status, "active")))
       .groupBy(memberships.role),
     branchCount: await tx.$count(branches, and(eq(branches.instituteId, institute.id), eq(branches.isActive, true))),
+    ...(await loadBatches(tx, institute.id)),
   }));
   const total = (role: string) => people.find((row) => row.role === role)?.total ?? 0;
+
+  const now = today(institute.timezone);
+  const open = list.filter(({ batch }) => batch.isActive);
+  const classesToday = open.filter(({ batch }) => hasClassOn(batch, now));
+  // A teacher's own students, each counted once even when they are in two batches.
+  const openIds = new Set(open.map(({ batch }) => batch.id));
+  const students = new Set(
+    roster.filter((row) => row.role === "student" && openIds.has(row.batchId)).map((row) => row.membershipId),
+  );
+  const figures: [string, number][] = canManagePeople
+    ? [
+        ["Branches", branchCount],
+        ["Branch admins", total("branch_admin")],
+        ["Teachers", total("teacher")],
+        ["Students", total("student")],
+      ]
+    : isStaff
+      ? [
+          ["My batches", open.length],
+          ["My students", students.size],
+        ]
+      : [];
 
   return (
     <>
@@ -28,24 +54,38 @@ export default async function OverviewPage({ params }: PageProps<"/i/[slug]">) {
           ))}
         </span>
       </PageTitle>
-      {canManagePeople ? (
+      {figures.length > 0 && (
         <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-          {[
-            ["Branches", branchCount],
-            ["Branch admins", total("branch_admin")],
-            ["Teachers", total("teacher")],
-            ["Students", total("student")],
-          ].map(([label, value]) => (
+          {figures.map(([label, value]) => (
             <div key={label} className="rounded-lg border border-stone-200 bg-white p-4">
               <dt className="text-sm text-stone-600">{label}</dt>
               <dd className="mt-1 text-3xl font-semibold tabular-nums">{value}</dd>
             </div>
           ))}
         </dl>
-      ) : (
-        <Card>
-          <p>You have joined {institute.name}. Your classes will appear here once your institute adds them.</p>
+      )}
+      {!canManagePeople && open.length === 0 && (
+        <Card className="mt-6">
+          <p>You have joined {institute.name}. Your classes will appear here once you are added to a batch.</p>
         </Card>
+      )}
+      {(canManagePeople ? classesToday : open).length > 0 && (
+        <section className="mt-8">
+          <h2 className="mb-3 text-lg font-semibold">{canManagePeople ? "Classes today" : "My batches"}</h2>
+          <ul className="grid gap-4 sm:grid-cols-2">
+            {(canManagePeople ? classesToday : open).map(({ batch, branch, students: size, ...rest }) => (
+              <li key={batch.id}>
+                <BatchCard
+                  slug={slug}
+                  batch={batch}
+                  branch={canManagePeople ? branch : undefined}
+                  students={isStaff ? size : undefined}
+                  {...rest}
+                />
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
       {isOwner && branchCount === 0 && (
         <Card className="mt-6">

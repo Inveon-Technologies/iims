@@ -2,8 +2,12 @@
 
 A subscription platform on which an institute runs all its branches.
 
-This is Phase 0, the foundation: sign-in, institutes, branches, four roles, separate data
-for each customer, a record of every change, and backups.
+Built so far:
+
+- **Foundation:** sign-in, institutes, branches, four roles, separate data for each
+  customer, a record of every change, and backups.
+- **Teaching:** courses made of several subjects, a syllabus of chapters and topics,
+  batches with a timetable, teachers and students, topic progress, and notes shared as links.
 
 ## Run it on your computer
 
@@ -30,6 +34,10 @@ Open http://localhost:3000. Without `SMTP_URL`, emails are not sent. They are sa
 | Invite branch admins | Yes | No | No | No |
 | Invite teachers and students | Yes | To their own branch | No | No |
 | Stop or restore access | Everyone but owners | Teachers and students in their branch | No | No |
+| Change courses and the syllabus | Yes | Read only | Read only | Courses they study, read only |
+| Add a batch | Yes | In their own branch | In their own branch | No |
+| Put people in a batch | Yes | From their own branch | Students they already teach | No |
+| Mark topics, share notes | Yes | In their own branch | In their own batches | No |
 | See the activity record | All | Their own branch | No | No |
 | Change institute settings | Yes | No | No | No |
 
@@ -38,15 +46,17 @@ One person can belong to several branches or institutes with the same login.
 ## How data is kept separate
 
 PostgreSQL enforces the table above itself, using row-level security in
-`db/migrations/0002_institutes.sql`. The app uses two limited database users:
+`db/migrations`. The app uses two limited database users:
 
 - `lms_app` reads and changes institute data, and only through those rules.
 - `lms_auth` handles sign-in and cannot see institute data.
 
 Always query institute data through `asUser(userId, ...)` in `src/db`. A query made any
 other way returns nothing. When you add a table, enable row-level security on it, write its
-policies, attach the `record_change` trigger, and extend `tests/db/isolation.test.ts`. A
-test fails if a table has no row-level security.
+policies, attach the `record_change` trigger, and add tests like those in `tests/db`. Write
+read policies with a set, such as `batch_id in (select app_private.visible_batches())`, because
+a check that runs once per row is slow on large tables. A test fails if a table has no
+row-level security.
 
 ## Checks
 

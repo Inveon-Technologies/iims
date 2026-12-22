@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { and, desc, eq, lt } from "drizzle-orm";
+import { and, desc, eq, lt, sql } from "drizzle-orm";
 import { ButtonLink, Card, PageTitle } from "@/components/ui";
 import { asUser } from "@/db";
 import { auditEntries } from "@/db/schema";
@@ -22,6 +22,9 @@ export default async function ActivityPage({ params, searchParams }: PageProps<"
       .where(
         and(
           eq(auditEntries.instituteId, institute.id),
+          // Typing in a syllabus or reordering it would bury everything else. Both stay in the record.
+          sql`not (${auditEntries.entityType} = 'topic' and ${auditEntries.action} = 'created')`,
+          sql`${auditEntries.changes} - 'position' <> '{}'`,
           Number.isSafeInteger(before) && before > 0 ? lt(auditEntries.id, before) : undefined,
         ),
       )

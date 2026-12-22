@@ -5,10 +5,12 @@ import { requireInstitute } from "@/lib/access";
 
 export default async function InstituteLayout({ children, params }: LayoutProps<"/i/[slug]">) {
   const { slug } = await params;
-  const { institute, isOwner, canManagePeople, user } = await requireInstitute(slug);
+  const { institute, isOwner, isStaff, canManagePeople, user } = await requireInstitute(slug);
   const base = `/i/${slug}`;
   const links = [
     { href: base, label: "Overview" },
+    { href: `${base}/batches`, label: "Batches" },
+    ...(isStaff ? [{ href: `${base}/courses`, label: "Courses" }] : []),
     { href: `${base}/branches`, label: "Branches" },
     ...(canManagePeople
       ? [
