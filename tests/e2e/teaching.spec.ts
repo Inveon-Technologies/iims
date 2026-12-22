@@ -1,7 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { fillSignUp, invite, joinByInvitation, person } from "./people";
-
-const open = (page: Page, name: string) => page.getByRole("navigation").getByRole("link", { name, exact: true }).click();
+import { createInstitute, expectNoOverflow, invite, joinByInvitation, open, person } from "./people";
 
 test("a course is planned, taught in a batch and followed by a student", async ({ browser }, info) => {
   test.setTimeout(60_000);
@@ -13,15 +11,7 @@ test("a course is planned, taught in a batch and followed by a student", async (
   const student = await person(browser, offset + 23);
   const second = await person(browser, offset + 24);
 
-  await owner.goto("/sign-up");
-  await fillSignUp(owner, "Asha Owner", mail("owner"));
-  await owner.getByRole("link", { name: "Create an institute" }).click();
-  await owner.getByLabel("Institute name").fill(`Code School ${tag}`);
-  await owner.getByRole("button", { name: "Create institute" }).click();
-  await owner.getByLabel("Branch name").fill("Pune");
-  await owner.getByLabel("Short code").fill("PUNE");
-  await owner.getByRole("button", { name: "Add branch" }).click();
-  await expect(owner.getByRole("heading", { name: "Pune" })).toBeVisible();
+  await createInstitute(owner, `Code School ${tag}`, mail("owner"));
   await invite(owner, mail("teacher"), "Teacher");
   await joinByInvitation(teacher, "Meera Teacher", mail("teacher"));
   await invite(owner, mail("student"), "Student");
@@ -133,7 +123,7 @@ test("a course is planned, taught in a batch and followed by a student", async (
   for (const [page, url, name] of shots) {
     await page.goto(url);
     if (process.env.SCREENSHOTS) await page.screenshot({ path: `${process.env.SCREENSHOTS}/p1-${tag}-${name}.png`, fullPage: true });
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), name).toBeLessThanOrEqual(0);
+    await expectNoOverflow(page);
   }
   await coursePage();
   await owner.getByRole("link", { name: "Python", exact: true }).click();

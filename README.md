@@ -8,6 +8,8 @@ Built so far:
   customer, a record of every change, and backups.
 - **Teaching:** courses made of several subjects, a syllabus of chapters and topics,
   batches with a timetable, teachers and students, topic progress, and notes shared as links.
+- **Enquiries and admission:** walk-ins, public forms with a link and QR code, follow-up
+  calls, and admission that carries the details over and invites the student.
 
 ## Run it on your computer
 
@@ -38,6 +40,7 @@ Open http://localhost:3000. Without `SMTP_URL`, emails are not sent. They are sa
 | Add a batch | Yes | In their own branch | In their own branch | No |
 | Put people in a batch | Yes | From their own branch | Students they already teach | No |
 | Mark topics, share notes | Yes | In their own branch | In their own batches | No |
+| Enquiries, forms and admissions | All | Their own branch | No | Their own admission |
 | See the activity record | All | Their own branch | No | No |
 | Change institute settings | Yes | No | No | No |
 
@@ -50,6 +53,9 @@ PostgreSQL enforces the table above itself, using row-level security in
 
 - `lms_app` reads and changes institute data, and only through those rules.
 - `lms_auth` handles sign-in and cannot see institute data.
+
+The public enquiry form uses `asVisitor(...)`. A visitor can read no table, and reaches the
+data only through the functions `get_enquiry_form` and `submit_enquiry`.
 
 Always query institute data through `asUser(userId, ...)` in `src/db`. A query made any
 other way returns nothing. When you add a table, enable row-level security on it, write its

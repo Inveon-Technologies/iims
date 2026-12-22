@@ -1,8 +1,8 @@
-import { and, count, eq } from "drizzle-orm";
+import { and, count, eq, lte } from "drizzle-orm";
 import { BatchCard } from "@/components/batch-card";
 import { Badge, ButtonLink, Card, PageTitle } from "@/components/ui";
 import { asUser } from "@/db";
-import { branches, memberships } from "@/db/schema";
+import { branches, enquiries, memberships } from "@/db/schema";
 import { requireInstitute } from "@/lib/access";
 import { loadBatches } from "@/lib/batch-list";
 import { roleLabels } from "@/lib/roles";
@@ -12,18 +12,24 @@ export default async function OverviewPage({ params }: PageProps<"/i/[slug]">) {
   const { slug } = await params;
   const { user, institute, roles, isOwner, isStaff, canManagePeople } = await requireInstitute(slug);
 
-  const { people, branchCount, list, roster } = await asUser(user.id, async (tx) => ({
+  const now = today(institute.timezone);
+  const { people, branchCount, callCount, list, roster } = await asUser(user.id, async (tx) => ({
     people: await tx
       .select({ role: memberships.role, total: count() })
       .from(memberships)
       .where(and(eq(memberships.instituteId, institute.id), eq(memberships.status, "active")))
       .groupBy(memberships.role),
     branchCount: await tx.$count(branches, and(eq(branches.instituteId, institute.id), eq(branches.isActive, true))),
+    callCount: canManagePeople
+      ? await tx.$count(
+          enquiries,
+          and(eq(enquiries.instituteId, institute.id), eq(enquiries.status, "open"), lte(enquiries.nextCallOn, now.date)),
+        )
+      : 0,
     ...(await loadBatches(tx, institute.id)),
   }));
   const total = (role: string) => people.find((row) => row.role === role)?.total ?? 0;
 
-  const now = today(institute.timezone);
   const open = list.filter(({ batch }) => batch.isActive);
   const classesToday = open.filter(({ batch }) => hasClassOn(batch, now));
   // A teacher's own students, each counted once even when they are in two batches.
@@ -63,6 +69,16 @@ export default async function OverviewPage({ params }: PageProps<"/i/[slug]">) {
             </div>
           ))}
         </dl>
+      )}
+      {callCount > 0 && (
+        <Card className="mt-6 flex flex-wrap items-center justify-between gap-3">
+          <p>
+            {callCount === 1 ? "1 enquiry is" : `${callCount} enquiries are`} waiting for a call today.
+          </p>
+          <ButtonLink href={`/i/${slug}/enquiries`} variant="secondary">
+            See who to call
+          </ButtonLink>
+        </Card>
       )}
       {!canManagePeople && open.length === 0 && (
         <Card className="mt-6">

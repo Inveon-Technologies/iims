@@ -2,6 +2,7 @@
  * Typed description of the tables. The SQL files in db/migrations are the source of
  * truth; tests/db/schema.test.ts fails if the two drift apart.
  */
+import { sql } from "drizzle-orm";
 import {
   bigint, boolean, date, doublePrecision, integer, jsonb, pgEnum, pgSchema, pgTable, pgView,
   smallint, text, time as clockTime, timestamp, uuid,
@@ -260,12 +261,98 @@ export const batchRoster = pgView("batch_roster", {
   name: text("name").notNull(),
 }).existing();
 
+// Enquiries and admission ----------------------------------------------------------
+
+export const enquirySource = pgEnum("enquiry_source", [
+  "walk_in", "phone", "online_form", "qr_code", "referral", "other",
+]);
+export const enquiryStatus = pgEnum("enquiry_status", ["open", "admitted", "lost"]);
+export const callOutcome = pgEnum("call_outcome", ["interested", "call_later", "no_answer", "not_interested"]);
+export type EnquirySource = (typeof enquirySource.enumValues)[number];
+export type EnquiryStatus = (typeof enquiryStatus.enumValues)[number];
+export type CallOutcome = (typeof callOutcome.enumValues)[number];
+
+export const enquiryForms = pgTable("enquiry_forms", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  instituteId: uuid("institute_id").notNull(),
+  branchId: uuid("branch_id").notNull(),
+  courseId: uuid("course_id"),
+  name: text("name").notNull(),
+  code: text("code").notNull(),
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+export const enquiries = pgTable("enquiries", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  instituteId: uuid("institute_id").notNull(),
+  branchId: uuid("branch_id").notNull(),
+  courseId: uuid("course_id"),
+  formId: uuid("form_id"),
+  name: text("name").notNull(),
+  phone: text("phone").notNull(),
+  /** The last ten digits of the phone number, worked out by the database. */
+  phoneKey: text("phone_key").generatedAlwaysAs(sql`right(regexp_replace(phone, '\\D', '', 'g'), 10)`),
+  email: text("email"),
+  message: text("message"),
+  source: enquirySource("source").notNull(),
+  status: enquiryStatus("status").notNull().default("open"),
+  nextCallOn: date("next_call_on"),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+export const enquiryCalls = pgTable("enquiry_calls", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  instituteId: uuid("institute_id").notNull(),
+  branchId: uuid("branch_id").notNull(),
+  enquiryId: uuid("enquiry_id").notNull(),
+  outcome: callOutcome("outcome").notNull(),
+  note: text("note"),
+  nextCallOn: date("next_call_on"),
+  calledBy: text("called_by").notNull(),
+  createdAt: createdAt(),
+});
+
+export const enquiryCallLog = pgView("enquiry_call_log", {
+  id: uuid("id").notNull(),
+  enquiryId: uuid("enquiry_id").notNull(),
+  outcome: callOutcome("outcome").notNull(),
+  note: text("note"),
+  nextCallOn: date("next_call_on"),
+  createdAt: time("created_at").notNull(),
+  caller: text("caller").notNull(),
+}).existing();
+
+/** A student's place on a course. The database fills in the two numbers. */
+export const admissions = pgTable("admissions", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  instituteId: uuid("institute_id").notNull(),
+  branchId: uuid("branch_id").notNull(),
+  courseId: uuid("course_id").notNull(),
+  batchId: uuid("batch_id"),
+  enquiryId: uuid("enquiry_id"),
+  membershipId: uuid("membership_id"),
+  admissionNo: text("admission_no").notNull().default(""),
+  number: integer("number").notNull().default(0),
+  name: text("name").notNull(),
+  phone: text("phone").notNull(),
+  email: text("email"),
+  guardianName: text("guardian_name"),
+  guardianPhone: text("guardian_phone"),
+  admittedOn: date("admitted_on").notNull(),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
 // Change record --------------------------------------------------------------------
 
 export type EntityType =
   | "institute" | "branch" | "member" | "invitation"
   | "course" | "subject" | "course_subject" | "chapter" | "topic"
-  | "batch" | "batch_member" | "topic_progress" | "batch_note";
+  | "batch" | "batch_member" | "topic_progress" | "batch_note"
+  | "enquiry" | "enquiry_call" | "enquiry_form" | "admission";
 
 export const auditEntries = pgView("audit_entries", {
   id: bigint("id", { mode: "number" }).notNull(),

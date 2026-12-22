@@ -14,6 +14,8 @@ export default async function InstituteLayout({ children, params }: LayoutProps<
     { href: `${base}/branches`, label: "Branches" },
     ...(canManagePeople
       ? [
+          { href: `${base}/enquiries`, label: "Enquiries" },
+          { href: `${base}/admissions`, label: "Admissions" },
           { href: `${base}/people`, label: "People" },
           { href: `${base}/activity`, label: "Activity" },
         ]
@@ -23,7 +25,7 @@ export default async function InstituteLayout({ children, params }: LayoutProps<
 
   return (
     <>
-      <header className="border-b border-stone-200 bg-white">
+      <header className="print:hidden border-b border-stone-200 bg-white">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-x-6 px-4 pt-3">
           <Link href="/" className="flex min-h-11 items-center gap-3 font-semibold" title="Your institutes">
             <span

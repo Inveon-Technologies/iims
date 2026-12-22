@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { manualSources } from "./enquiries";
 
 export type FormState = {
   /** Shown above the form. */
@@ -137,4 +138,62 @@ export const noteForm = z.object({
   title: z.string().trim().min(2, "Enter at least 2 characters.").max(200, "Use at most 200 characters."),
   url: secureLink.max(1000, "This link is too long."),
   topicId: z.union([z.literal(""), z.uuid()]).default("").transform((value) => value || null),
+});
+
+const requiredPhone = z
+  .string()
+  .trim()
+  .max(20, "Use at most 20 characters.")
+  .regex(/^[+\d][\d\s-]{6,}$/, "Enter a valid phone number.")
+  .refine((value) => value.replace(/\D/g, "").length >= 7, "Enter a valid phone number.");
+const optionalEmail = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .pipe(z.union([z.literal(""), z.email("Enter a valid email address.").max(254)], "Enter a valid email address."))
+  .default("")
+  .transform((value) => value || null);
+const optionalId = z.union([z.literal(""), z.uuid()]).default("").transform((value) => value || null);
+const optionalDay = z.union([z.literal(""), day], "Enter a date.").default("").transform((value) => value || null);
+
+/** What a visitor fills in, and what staff can correct later. */
+export const enquiryForm = z.object({
+  name,
+  phone: requiredPhone,
+  email: optionalEmail,
+  courseId: optionalId,
+  message: optionalText(1000),
+});
+
+export const newEnquiryForm = enquiryForm.extend({
+  branchId: z.uuid("Choose a branch."),
+  source: z.enum(manualSources, "Choose how they reached you."),
+  nextCallOn: optionalDay,
+});
+
+export const callForm = z
+  .object({
+    outcome: z.enum(["interested", "call_later", "no_answer", "not_interested"], "Choose what happened."),
+    note: optionalText(1000),
+    nextCallOn: optionalDay,
+  })
+  .refine((call) => call.outcome === "not_interested" || call.nextCallOn, {
+    message: "Choose when to call next.",
+    path: ["nextCallOn"],
+  });
+
+export const formLinkForm = z.object({ name, branchId: z.uuid("Choose a branch."), courseId: optionalId });
+
+export const studentForm = z.object({
+  name,
+  phone: requiredPhone,
+  email: optionalEmail,
+  guardianName: optionalText(120),
+  guardianPhone: z.union([z.literal(""), requiredPhone], "Enter a valid phone number.").default("").transform((value) => value || null),
+});
+
+export const admissionForm = studentForm.extend({
+  courseId: z.uuid("Choose a course."),
+  batchId: optionalId,
+  admittedOn: day,
 });

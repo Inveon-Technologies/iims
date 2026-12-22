@@ -42,3 +42,23 @@ export async function joinByInvitation(page: Page, name: string, email: string) 
   await page.getByRole("button", { name: "Accept and join" }).click();
   await expect(page.getByRole("heading", { name: "Overview" })).toBeVisible();
 }
+
+/** Signs up an owner, and creates an institute with one branch. Ends on the branch list. */
+export async function createInstitute(owner: Page, institute: string, email: string, branch = "Pune") {
+  await owner.goto("/sign-up");
+  await fillSignUp(owner, "Asha Owner", email);
+  await owner.getByRole("link", { name: "Create an institute" }).click();
+  await owner.getByLabel("Institute name").fill(institute);
+  await owner.getByRole("button", { name: "Create institute" }).click();
+  await owner.getByLabel("Branch name").fill(branch);
+  await owner.getByLabel("Short code").fill(branch);
+  await owner.getByRole("button", { name: "Add branch" }).click();
+  await expect(owner.getByRole("heading", { name: branch })).toBeVisible();
+}
+
+export const open = (page: Page, name: string) =>
+  page.getByRole("navigation", { name: "Institute" }).getByRole("link", { name, exact: true }).click();
+
+export async function expectNoOverflow(page: Page) {
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), page.url()).toBeLessThanOrEqual(0);
+}

@@ -1,4 +1,5 @@
-import type { EntityType, MemberRole } from "@/db/schema";
+import type { CallOutcome, EntityType, MemberRole } from "@/db/schema";
+import { outcomeLabels } from "./enquiries";
 import { roleLabels } from "./roles";
 
 type Entry = {
@@ -30,6 +31,11 @@ const fieldLabels: Record<string, string> = {
   ends_at: "times",
   room: "room",
   online_link: "online link",
+  message: "message",
+  course_id: "course",
+  next_call_on: "next call date",
+  guardian_name: "parent's name",
+  guardian_phone: "parent's phone",
 };
 
 const newValue = (change: unknown) => (change as { to?: unknown } | undefined)?.to;
@@ -60,6 +66,14 @@ export function describeChange({ action, entityType, changes, subject, context }
         return `added ${subject} to the batch ${context}.`;
       case "topic_progress":
         return `completed ${subject} in the batch ${context}.`;
+      case "enquiry":
+        return `added an enquiry from ${subject}.`;
+      case "enquiry_call":
+        return `called ${subject}: ${(outcomeLabels[changes.outcome as CallOutcome] ?? "").toLowerCase()}.`;
+      case "enquiry_form":
+        return `added the enquiry form ${subject}.`;
+      case "admission":
+        return `admitted ${subject} as ${changes.admission_no}.`;
       case "batch_note":
         return `shared the note ${changes.title} with the batch ${context}.`;
     }
@@ -73,8 +87,8 @@ export function describeChange({ action, entityType, changes, subject, context }
   const group = entityType === "course_subject" ? `the course ${context}` : `the batch ${context}`;
   if ("is_active" in changes && entityType !== "branch") {
     const active = newValue(changes.is_active);
-    if (entityType === "course" || entityType === "batch") {
-      return `${active ? "reopened" : "closed"} the ${entityType} ${subject}.`;
+    if (entityType === "course" || entityType === "batch" || entityType === "enquiry_form") {
+      return `${active ? "reopened" : "closed"} the ${entityType.replace("_", " ")} ${subject}.`;
     }
     if (entityType === "chapter" || entityType === "topic") return `removed the ${entityType} ${subject} from ${context}.`;
     return active ? `added ${subject} back to ${group}.` : `removed ${subject} from ${group}.`;
@@ -85,6 +99,12 @@ export function describeChange({ action, entityType, changes, subject, context }
   if (entityType === "topic_progress") {
     return `marked ${subject} as ${newValue(changes.completed_on) ? "completed" : "not completed"} in the batch ${context}.`;
   }
+  if (entityType === "enquiry" && "status" in changes) {
+    const status = newValue(changes.status);
+    if (status === "open") return `reopened the enquiry from ${subject}.`;
+    return `closed the enquiry from ${subject} as ${status === "admitted" ? "admitted" : "not joining"}.`;
+  }
+  if (entityType === "admission" && "membership_id" in changes) return `connected a login to ${subject}'s admission.`;
   const fields = [...new Set(Object.keys(changes).map((key) => fieldLabels[key] ?? key))];
   const owner = entityType === "institute" ? "institute" : `${subject} ${entityType.replace("_", " ")}`;
   return `changed the ${owner}'s ${new Intl.ListFormat("en").format(fields)}.`;
