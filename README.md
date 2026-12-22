@@ -21,6 +21,10 @@ Built so far:
 - **Overview and spreadsheets:** this month's figures for each branch, downloads of students,
   fees, receipts, attendance, staff times and enquiries, and an import of up to 500 students
   that shows every row before it saves.
+- **Online payment:** students pay fees by UPI, card or net banking through the institute's own
+  Razorpay account, staff send a payment link to a parent, and the receipt writes itself.
+- **Subscriptions:** a free trial, plans with a limit on students, and payment to Inveon. An
+  institute that runs out keeps its data and daily work, and only cannot add students.
 
 ## Run it on your computer
 
@@ -61,6 +65,14 @@ Open http://localhost:3000. Without `SMTP_URL`, emails are not sent. They are sa
 | See the activity record | All | Their own branch | No | No |
 | Change institute settings | Yes | No | No | No |
 
+| Turn on online payment, choose a plan | Yes | No | No | No |
+| Pay fees online, or make a payment link | Make links | Make links in their own branch | No | Pay their own |
+
+Inveon's own staff have separate screens at `/inveon`, for plans, trials and subscriptions. They
+see an institute's contact details and numbers but none of its students, and each visit shows in
+the institute's activity record. Add someone who has signed up with
+`npm run inveon:staff -- add person@example.com`.
+
 One person can belong to several branches or institutes with the same login.
 
 ## How data is kept separate
@@ -73,7 +85,19 @@ PostgreSQL enforces the table above itself, using row-level security in
 
 The public enquiry form uses `asVisitor(...)`. A visitor can read no table, and reaches the
 data only through the functions `get_enquiry_form` and `submit_enquiry`. The reminder sender
-works the same way, through `queue_messages`, `claim_messages` and `finish_message`.
+works the same way, through `queue_messages`, `claim_messages` and `finish_message`, and so do
+online payments, through `claim_online_payments` and `settle_online_payment`.
+
+## How online payments are confirmed
+
+The app never trusts the browser that comes back from Razorpay. It asks Razorpay itself, when the
+person returns and also every minute from its timer, so a receipt comes even when they close the
+window. Institutes need no webhook. Each student has one open link at a time. When fees are paid
+another way, the open link is cancelled, and money that still comes in late is listed on the Fees
+page for staff to refund or record. `src/lib/razorpay.ts` is the only file that knows Razorpay.
+
+To try it without real money, use Razorpay's test keys. Students do not see the button until the
+institute saves live keys.
 
 Always query institute data through `asUser(userId, ...)` in `src/db`. A query made any
 other way returns nothing. When you add a table, enable row-level security on it, write its
@@ -101,11 +125,13 @@ tests need `npx playwright install chromium` once. All of this runs on every pul
 3. Build and run the `migrate` image, then the `app` image, from the `Dockerfile`.
 4. Put the app behind a proxy that sets `X-Forwarded-For` itself. Sign-in limits depend on it.
 5. Point an uptime monitor at `/api/health`, and set `ERROR_WEBHOOK_URL` for error alerts.
-6. Keep the app running all the time, because it looks for reminders to send every minute.
-   Several copies can run at once: each message is taken by one of them.
-7. Keep `AUTH_SECRET` the same. It also protects the saved WhatsApp tokens, so after a change
-   each institute has to enter its token again.
-8. Run `scripts/backup.sh` every day and copy the file to storage somewhere else.
+6. Keep the app running all the time, because it looks for reminders to send and payments to
+   check every minute. Several copies can run at once: each takes different ones.
+7. Keep `AUTH_SECRET` the same. It also protects the saved WhatsApp tokens and Razorpay
+   secrets, so after a change each institute has to enter them again.
+8. Set Inveon's own Razorpay keys, add yourself with `inveon:staff`, and open the first plan at
+   `/inveon/plans`. No limits apply to any institute before that.
+9. Run `scripts/backup.sh` every day and copy the file to storage somewhere else.
 
 Never edit a migration that has already run on a live database. Add a new file instead.
 

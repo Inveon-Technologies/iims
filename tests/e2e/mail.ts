@@ -7,7 +7,7 @@ export const MAIL_DIR = path.resolve("test-results-mail");
 export async function mailLink(to: string, subject: RegExp): Promise<string> {
   for (let attempt = 0; attempt < 50; attempt++) {
     const files = (await readdir(MAIL_DIR).catch(() => [])).sort().reverse();
-    for (const file of files) {
+    for (const file of files.filter((name) => name.endsWith(".json"))) {
       const mail = JSON.parse(await readFile(path.join(MAIL_DIR, file), "utf8").catch(() => "{}") || "{}");
       if (mail.to === to && subject.test(mail.subject)) return mail.url;
     }

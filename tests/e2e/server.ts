@@ -6,6 +6,7 @@ import { createServer } from "node:http";
 import path from "node:path";
 import { createTestDatabase } from "../test-database";
 import { MAIL_DIR } from "./mail";
+import { startRazorpay } from "./razorpay";
 
 const port = process.env.PORT ?? "3100";
 const { urls, drop } = await createTestDatabase();
@@ -25,6 +26,12 @@ createServer(async (request, response) => {
   response.end(JSON.stringify(refused ? { error: { code: 131026 } } : { messages: [{ id: "wamid.test" }] }));
 }).listen(whatsappPort, "127.0.0.1");
 
+const razorpayPort = Number(port) + 2;
+startRazorpay(razorpayPort);
+// Lets a test run the script that adds Inveon's staff.
+await mkdir(MAIL_DIR, { recursive: true });
+await writeFile(path.join(MAIL_DIR, "database-url"), urls.owner);
+
 const server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "--port", port], {
   stdio: "inherit",
   env: {
@@ -37,6 +44,9 @@ const server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "star
     SMTP_URL: "",
     MAIL_DIR,
     WHATSAPP_API_URL: `http://127.0.0.1:${whatsappPort}`,
+    RAZORPAY_API_URL: `http://127.0.0.1:${razorpayPort}`,
+    RAZORPAY_KEY_ID: "rzp_live_inveon123",
+    RAZORPAY_KEY_SECRET: "right-secret",
     REMINDER_SECONDS: "1",
   },
 });

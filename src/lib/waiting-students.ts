@@ -6,6 +6,7 @@ import { admissions } from "@/db/schema";
 /** Students with an email who have no login and no invitation that still works. */
 export const needsInvitation = and(
   isNull(admissions.membershipId),
+  isNull(admissions.leftOn),
   isNotNull(admissions.email),
   sql`not exists (
     select 1 from invitations i where i.branch_id = ${admissions.branchId} and i.email = ${admissions.email}

@@ -63,6 +63,19 @@ export function emailFor({ kind, name, institute, slug, details }: Waiting, appU
         ],
         action: { label: "Accept invitation", url: `${appUrl}/invite/${details.token}` },
       };
+    case "subscription": {
+      const date = formatDay(String(details.until));
+      const what = details.trial ? "free trial" : "subscription";
+      return {
+        subject: details.ended ? `Your ${what} has ended` : `Your ${what} ends on ${date}`,
+        lines: [
+          details.ended
+            ? `The ${what} of ${institute} ended on ${date}. Your data is safe and daily work goes on, but you cannot add students.`
+            : `The ${what} of ${institute} ends on ${date}. After that you cannot add students until you choose a plan.`,
+        ],
+        action: { label: "See the plans", url: `${base}/subscription` },
+      };
+    }
     case "test":
       return {
         subject: `Test email from ${institute}`,

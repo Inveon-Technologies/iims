@@ -1,16 +1,19 @@
 import type { Metadata } from "next";
-import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { ActionForm } from "@/components/action-form";
 import { FeeSummary } from "@/components/fee-summary";
 import { PAGE_SIZE, Pages, readPage } from "@/components/list-tools";
+import { PayOnline } from "@/components/pay-online";
 import { Badge, Card, PageTitle } from "@/components/ui";
 import { asUser } from "@/db";
-import { admissions, batches, branches, courses } from "@/db/schema";
+import { admissions, batches, branches, courses, onlinePayments } from "@/db/schema";
 import { requireInstitute } from "@/lib/access";
 import { loadFees } from "@/lib/fees";
 import { formatMoney } from "@/lib/money";
 import { formatDay, today } from "@/lib/teaching";
+import { payFees, sortPayment } from "./online";
 import { FeeTabs, Filters } from "./tabs";
 
 export const metadata: Metadata = { title: "Fees" };
@@ -40,7 +43,7 @@ export default async function FeesPage({ params, searchParams }: PageProps<"/i/[
   const query = await searchParams;
   const view = views.find((item) => item.id === query.view)?.id ?? "now";
   const page = readPage(query.page);
-  const { rows, branchList, batchList, branchId, batchId } = await asUser(user.id, async (tx) => {
+  const { rows, branchList, batchList, branchId, batchId, problems } = await asUser(user.id, async (tx) => {
     const branchList = (
       await tx.select({ id: branches.id, name: branches.name }).from(branches)
         .where(eq(branches.instituteId, institute.id)).orderBy(asc(branches.name))
@@ -82,13 +85,43 @@ export default async function FeesPage({ params, searchParams }: PageProps<"/i/[
               group by a.id, c.name, b.name
               order by min(i.due_on), a.name, a.id ${paging}`,
     );
-    return { rows, branchList, batchList, branchId, batchId };
+    const problems = await tx
+      .select({ payment: onlinePayments, name: admissions.name })
+      .from(onlinePayments)
+      .innerJoin(admissions, eq(admissions.id, onlinePayments.admissionId))
+      .where(and(eq(onlinePayments.instituteId, institute.id), isNotNull(onlinePayments.problem), isNull(onlinePayments.sortedAt)))
+      .orderBy(desc(onlinePayments.createdAt))
+      .limit(PAGE_SIZE);
+    return { rows, branchList, batchList, branchId, batchId, problems };
   });
 
   return (
     <>
       <PageTitle title="Fees" />
       <FeeTabs slug={slug} current="due" />
+      {problems.length > 0 && (
+        <Card className="mb-4 border-red-300">
+          <h2 className="font-semibold">Online payments to sort out</h2>
+          <ul className="divide-y divide-stone-200">
+            {problems.map(({ payment, name }) => (
+              <li key={payment.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3">
+                <div className="max-w-xl">
+                  <p>
+                    <Link href={`/i/${slug}/admissions/${payment.admissionId}/fees`} className="font-medium underline">{name}</Link>,{" "}
+                    <span className="tabular-nums">{formatMoney(payment.amountPaise)}</span>
+                  </p>
+                  <p className="text-sm text-stone-700">
+                    {payment.status === "paid"
+                      ? `This was paid online, but the fees no longer had room for it, so there is no receipt. Refund it in Razorpay, or change the fees and record it. Razorpay's number is ${payment.reference}.`
+                      : `We could not find out whether this was paid. Look for the link ${payment.linkId} in Razorpay. If it was paid, record the payment yourself.`}
+                  </p>
+                </div>
+                <ActionForm action={sortPayment.bind(null, slug, payment.id)} submit="Done" />
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
       <Filters
         filters={[
           { label: "Show", name: "view", value: view, options: views },
@@ -133,7 +166,7 @@ export default async function FeesPage({ params, searchParams }: PageProps<"/i/[
 
 /** What a student sees: their own courses, instalments and receipts. */
 async function OwnFees({ slug, userId, instituteId, date }: { slug: string; userId: string; instituteId: string; date: string }) {
-  const list = await asUser(userId, async (tx) => {
+  const { list, online } = await asUser(userId, async (tx) => {
     const own = await tx
       .select({ id: admissions.id, course: courses.name })
       .from(admissions)
@@ -142,7 +175,8 @@ async function OwnFees({ slug, userId, instituteId, date }: { slug: string; user
       .orderBy(desc(admissions.admittedOn));
     const result = [];
     for (const admission of own) result.push({ ...admission, fees: await loadFees(tx, admission.id) });
-    return result;
+    const { rows } = await tx.execute<{ online: boolean }>(sql`select takes_online_payments(${instituteId}) as online`);
+    return { list: result, online: rows[0].online };
   });
   return (
     <>
@@ -152,6 +186,13 @@ async function OwnFees({ slug, userId, instituteId, date }: { slug: string; user
         {list.map(({ id, course, fees }) => fees && (
           <section key={id}>
             <h2 className="mb-3 text-lg font-semibold">{course}</h2>
+            {online && fees.balance > 0 && (
+              <Card className="mb-6">
+                <h3 className="mb-1 font-semibold">Pay online</h3>
+                <p className="mb-4 text-stone-700">Pay by UPI, card or net banking. Your receipt appears here right after.</p>
+                <PayOnline fees={fees} today={date} action={payFees.bind(null, slug, id)} verb="Pay" />
+              </Card>
+            )}
             <FeeSummary slug={slug} fees={fees} today={date} />
           </section>
         ))}

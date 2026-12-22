@@ -3,8 +3,10 @@ import { sql } from "drizzle-orm";
 import { asVisitor } from "@/db";
 import type { MessageChannel, MessageKind } from "@/db/schema";
 import { env } from "./env";
+import { logError } from "./log-error";
 import { sendMail } from "./mail";
 import { emailFor, whatsappFor } from "./message-text";
+import { checkOpenPayments } from "./online-payments";
 import { unseal } from "./seal";
 import { SendProblem, sendWhatsapp, whatsappNumber } from "./whatsapp";
 
@@ -16,10 +18,6 @@ type Waiting = {
   details: Record<string, unknown>; attempts: number; institute: string; slug: string; reply_to: string | null;
   phone_id: string | null; language: string | null; sealed: string | null;
 };
-
-const logError = (message: string, error: unknown) =>
-  // Database errors list the values used in the query, which can be personal data.
-  console.error(JSON.stringify({ level: "error", message, cause: String(error).split("\nparams:")[0] }));
 
 async function deliver(message: Waiting): Promise<string | null> {
   const { APP_URL, AUTH_SECRET, WHATSAPP_API_URL } = env();
@@ -74,7 +72,7 @@ async function send(message: Waiting) {
 
 /** Writes down what is due, then sends everything that is waiting. */
 async function runReminders() {
-  await asVisitor((tx) => tx.execute(sql`select queue_messages(), clear_old_selfies()`));
+  await asVisitor((tx) => tx.execute(sql`select queue_messages(), queue_subscription_notices(), clear_old_selfies()`));
   for (;;) {
     const { rows } = await asVisitor((tx) => tx.execute<Waiting>(sql`select * from claim_messages(${AT_ONCE})`));
     await Promise.all(rows.map(send));
@@ -89,11 +87,11 @@ export function startReminders() {
   if (store.lmsReminders) return;
   store.lmsReminders = true;
   const tick = async () => {
-    try {
-      await runReminders();
-    } catch (error) {
-      logError("Reminders could not run", error);
-    }
+    // Side by side, so that neither waits for the other or stops with it.
+    await Promise.all([
+      runReminders().catch((error) => logError("Reminders could not run", error)),
+      checkOpenPayments().catch((error) => logError("Payments could not be checked", error)),
+    ]);
     setTimeout(tick, env().REMINDER_SECONDS * 1000).unref();
   };
   void tick();

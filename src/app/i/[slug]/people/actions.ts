@@ -7,6 +7,7 @@ import { databaseError } from "@/db/as-user";
 import { branches, invitations, memberDirectory, memberships } from "@/db/schema";
 import { requireManager } from "@/lib/access";
 import { formValues, invalid, invitationForm, type FormState } from "@/lib/forms";
+import { rejected } from "@/lib/rejected";
 import { createInvitation, mailInvitation } from "@/lib/send-invitation";
 
 const PERMISSION_DENIED = "42501";
@@ -38,7 +39,7 @@ export async function invitePerson(slug: string, _state: FormState, form: FormDa
     if (problem?.constraint === "invitations_one_open_idx") {
       return { error: "Someone else has just invited this person.", values };
     }
-    throw error;
+    return rejected(error, values);
   }
   if (!sent) return { error: "This person is already in this branch.", values };
 
@@ -63,13 +64,18 @@ export async function cancelInvitation(slug: string, invitationId: string) {
   revalidatePath(`/i/${slug}`, "layout");
 }
 
-export async function setMemberStatus(slug: string, membershipId: string, status: "active" | "suspended") {
+export async function setMemberStatus(slug: string, membershipId: string, status: "active" | "suspended"): Promise<FormState> {
   const { user, institute } = await requireManager(slug);
-  await asUser(user.id, (tx) =>
-    tx
-      .update(memberships)
-      .set({ status, updatedAt: new Date() })
-      .where(and(eq(memberships.id, membershipId), eq(memberships.instituteId, institute.id))),
-  );
+  try {
+    await asUser(user.id, (tx) =>
+      tx
+        .update(memberships)
+        .set({ status, updatedAt: new Date() })
+        .where(and(eq(memberships.id, membershipId), eq(memberships.instituteId, institute.id))),
+    );
+  } catch (error) {
+    return rejected(error, {});
+  }
   revalidatePath(`/i/${slug}`, "layout");
+  return {};
 }

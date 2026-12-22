@@ -26,7 +26,7 @@ export async function loadBranchFigures(tx: Transaction, instituteId: string, da
         where institute_id = ${instituteId} and role = 'student' and status = 'active' group by 1
         union all
         select branch_id, count(distinct (lower(name), right(regexp_replace(phone, '\\D', '', 'g'), 10))) from admissions
-        where institute_id = ${instituteId} and membership_id is null group by 1
+        where institute_id = ${instituteId} and membership_id is null and left_on is null group by 1
       ) x group by 1
     ) s on s.branch_id = b.id
     left join (

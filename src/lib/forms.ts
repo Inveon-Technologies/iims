@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { manualSources } from "./enquiries";
-import { formatMoney, methods, parseMoney } from "./money";
+import { formatMoney, parseMoney, staffMethods } from "./money";
 
 export type FormState = {
   /** Shown above the form. */
@@ -267,7 +267,7 @@ export const feePlanForm = z
 export const paymentForm = z
   .object({
     amount: rupees.refine((value) => value > 0, "Enter more than zero."),
-    method: z.enum(methods, "Choose how it was paid."),
+    method: z.enum(staffMethods, "Choose how it was paid."),
     reference: optionalText(100),
     paidOn: day,
   })
@@ -285,4 +285,31 @@ export const punchForm = z.object({
   kind: z.enum(["in", "out"], "Choose start or finish."),
   day,
   time: clock,
+});
+
+export const gatewayForm = z.object({
+  keyId: z.string().trim().regex(/^rzp_(test|live)_[A-Za-z0-9]{6,40}$/, "Copy the key ID from Razorpay. It starts with rzp_live_."),
+  secret: z.string().trim().max(200, "This is too long for a key secret.").default(""),
+});
+
+const students = z.coerce.number("Enter a number.").int("Enter a whole number.").min(1, "Enter at least 1.").max(1_000_000, "This is too many.");
+const price = rupees.refine((value) => value >= 100, "Enter at least ₹1.");
+
+export const planForm = z.object({
+  name: z.string().trim().min(2, "Enter at least 2 characters.").max(60, "Use at most 60 characters."),
+  studentLimit: students,
+  monthlyPaise: price,
+  yearlyPaise: z.union([z.literal("").transform(() => null), price]).default(null),
+});
+
+export const trialForm = z.object({
+  days: z.coerce.number("Enter a number.").int("Enter a whole number.").min(1, "Enter at least 1.").max(365, "Use at most 365 days."),
+  studentLimit: students,
+});
+
+export const subscriptionForm = z.object({
+  planId: z.union([z.literal("").transform(() => null), z.uuid("Choose a plan.")]),
+  studentLimit: students,
+  until: day,
+  note: optionalText(200),
 });

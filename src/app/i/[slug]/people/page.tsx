@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { and, eq, gt, isNull } from "drizzle-orm";
-import { ActionForm, FormField, FormSelect } from "@/components/action-form";
+import { ActionForm, FormField, FormSelect, RowForm } from "@/components/action-form";
 import { Badge, Card, Notice, PageTitle } from "@/components/ui";
 import { asUser } from "@/db";
 import { branches, invitations, memberDirectory, memberPhones, type MemberRole } from "@/db/schema";
@@ -146,21 +146,11 @@ export default async function PeoplePage({ params }: PageProps<"/i/[slug]/people
                       </button>
                     </form>
                   )}
-                  <form
-                    action={setMemberStatus.bind(
-                      null,
-                      slug,
-                      person.id,
-                      person.status === "active" ? "suspended" : "active",
-                    )}
-                  >
-                    <button
-                      className={rowButton}
-                      aria-label={`${person.status === "active" ? "Stop" : "Restore"} access for ${person.name}`}
-                    >
-                      {person.status === "active" ? "Stop access" : "Restore access"}
-                    </button>
-                  </form>
+                  <RowForm
+                    action={setMemberStatus.bind(null, slug, person.id, person.status === "active" ? "suspended" : "active")}
+                    submit={person.status === "active" ? "Stop access" : "Restore access"}
+                    label={`${person.status === "active" ? "Stop" : "Restore"} access for ${person.name}`}
+                  />
                 </div>
               )}
             </li>

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { SignOutButton } from "@/components/auth-forms";
 import { InstituteNav } from "@/components/institute-nav";
+import { SubscriptionNotice } from "@/components/subscription-notice";
 import { requireInstitute } from "@/lib/access";
 
 export default async function InstituteLayout({ children, params }: LayoutProps<"/i/[slug]">) {
@@ -24,7 +25,7 @@ export default async function InstituteLayout({ children, params }: LayoutProps<
           { href: `${base}/activity`, label: "Activity" },
         ]
       : []),
-    ...(isOwner ? [{ href: `${base}/settings`, label: "Settings" }] : []),
+    ...(isOwner ? [{ href: `${base}/subscription`, label: "Subscription" }, { href: `${base}/settings`, label: "Settings" }] : []),
   ];
 
   return (
@@ -48,7 +49,10 @@ export default async function InstituteLayout({ children, params }: LayoutProps<
           <InstituteNav links={links} />
         </div>
       </header>
-      <main className="mx-auto max-w-5xl px-4 py-8">{children}</main>
+      <main className="mx-auto max-w-5xl px-4 py-8">
+        {canManagePeople && <SubscriptionNotice slug={slug} userId={user.id} institute={institute} isOwner={isOwner} />}
+        {children}
+      </main>
     </>
   );
 }

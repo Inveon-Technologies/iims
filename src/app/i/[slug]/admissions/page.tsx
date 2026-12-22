@@ -72,7 +72,7 @@ export default async function AdmissionsPage({ params, searchParams }: PageProps
               <Link href={`/i/${slug}/admissions/${admission.id}`} className="font-medium underline">
                 {admission.name}
               </Link>{" "}
-              {!admission.membershipId && <Badge muted>No login yet</Badge>}
+              {!admission.membershipId && <Badge muted>{admission.leftOn ? "Left" : "No login yet"}</Badge>}
               <p className="text-sm text-stone-600">
                 {admission.admissionNo}. {course}, {branch}. Admitted on {formatDay(admission.admittedOn)}
               </p>

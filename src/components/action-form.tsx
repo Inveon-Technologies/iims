@@ -3,7 +3,7 @@
 import { createContext, useActionState, useContext, type ComponentProps, type ReactNode } from "react";
 import type { FormState } from "@/lib/forms";
 import { weekdays } from "@/lib/roles";
-import { Button, Field, Notice, SelectField, TextAreaField } from "./ui";
+import { Button, Field, Notice, RowButton, SelectField, TextAreaField } from "./ui";
 
 const StateContext = createContext<FormState>({});
 
@@ -29,6 +29,17 @@ export function ActionForm({
       )}
       <StateContext value={state}>{children}</StateContext>
       <Button disabled={pending}>{pending ? "Please wait…" : submit}</Button>
+    </form>
+  );
+}
+
+/** A small text button inside a list row that can say why it did not work. */
+export function RowForm({ action, submit, label }: { action: () => Promise<FormState>; submit: string; label: string }) {
+  const [state, send, pending] = useActionState(action, {});
+  return (
+    <form action={send}>
+      <RowButton disabled={pending} aria-label={label}>{submit}</RowButton>
+      {state.error && <p role="alert" className="max-w-sm text-sm text-red-700">{state.error}</p>}
     </form>
   );
 }
