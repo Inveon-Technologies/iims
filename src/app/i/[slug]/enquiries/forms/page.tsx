@@ -53,7 +53,7 @@ export default async function FormsPage({ params }: PageProps<"/i/[slug]/enquiri
         </Card>
       )}
       <Card>
-        <h2 className="mb-4 font-semibold">Add a form</h2>
+        <h2 className="mb-4 text-lg font-bold">Add a form</h2>
         {branchList.length === 0 ? (
           <Notice tone="info">Add a branch first. Each form sends its enquiries to one branch.</Notice>
         ) : (

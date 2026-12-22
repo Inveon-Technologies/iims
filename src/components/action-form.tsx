@@ -11,10 +11,13 @@ const StateContext = createContext<FormState>({});
 export function ActionForm({
   action,
   submit,
+  variant,
   children,
 }: {
   action: (state: FormState, form: FormData) => Promise<FormState>;
   submit: string;
+  /** "secondary" for a form that is not the main one on its page. */
+  variant?: "primary" | "secondary";
   children?: ReactNode;
 }) {
   const [state, send, pending] = useActionState(action, {});
@@ -28,7 +31,7 @@ export function ActionForm({
         </Notice>
       )}
       <StateContext value={state}>{children}</StateContext>
-      <Button disabled={pending}>{pending ? "Please wait…" : submit}</Button>
+      <Button variant={variant} disabled={pending}>{pending ? "Please wait…" : submit}</Button>
     </form>
   );
 }

@@ -2,11 +2,11 @@ import Link from "next/link";
 import { useId, type ComponentProps, type ReactNode } from "react";
 
 const buttonStyles = {
-  primary: "bg-teal-700 text-white hover:bg-teal-800",
-  secondary: "border border-stone-300 bg-white text-stone-800 hover:bg-stone-100",
+  primary: "bg-teal-700 text-white shadow-sm hover:bg-teal-800",
+  secondary: "border border-stone-300 bg-white text-stone-800 hover:border-stone-400 hover:bg-stone-50",
 };
 const buttonBase =
-  "inline-flex min-h-11 items-center justify-center rounded-md px-4 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-60";
+  "inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60";
 
 type Variant = { variant?: keyof typeof buttonStyles };
 
@@ -19,13 +19,20 @@ export function ButtonLink({ variant = "primary", className = "", ...props }: Co
 }
 
 export function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return <section className={`rounded-lg border border-stone-200 bg-white p-5 ${className}`}>{children}</section>;
+  return (
+    // A list alone in a card starts and ends at the same distance as any other text.
+    <section
+      className={`rounded-2xl border border-stone-200 bg-white p-5 shadow-card sm:p-6 print:shadow-none [&>ul:first-child>li:first-child]:pt-0 [&>ul:last-child>li:last-child]:pb-0 ${className}`}
+    >
+      {children}
+    </section>
+  );
 }
 
 export function PageTitle({ title, children }: { title: string; children?: ReactNode }) {
   return (
     <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-      <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
+      <h1 className="text-3xl font-bold tracking-tight">{title}</h1>
       {children}
     </div>
   );
@@ -38,7 +45,7 @@ export function Notice({ tone, children }: { tone: "error" | "success" | "info";
     info: "border-stone-300 bg-stone-100 text-stone-800",
   };
   return (
-    <div role={tone === "error" ? "alert" : "status"} className={`rounded-md border px-4 py-3 text-sm ${styles[tone]}`}>
+    <div role={tone === "error" ? "alert" : "status"} className={`rounded-xl border px-4 py-3 text-sm ${styles[tone]}`}>
       {children}
     </div>
   );
@@ -60,12 +67,12 @@ export function Badge({
   tone?: keyof typeof badgeStyles;
 }) {
   return (
-    <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-medium ${badgeStyles[tone]}`}>{children}</span>
+    <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold ${badgeStyles[tone]}`}>{children}</span>
   );
 }
 
 const inputStyles =
-  "block min-h-11 w-full rounded-md border border-stone-400 bg-white px-3 py-2 text-base aria-invalid:border-red-600";
+  "block min-h-11 w-full rounded-lg border border-stone-400 bg-white px-3 py-2 text-base hover:border-stone-500 aria-invalid:border-red-600";
 
 type FieldProps = { label: string; name: string; hint?: string; error?: string };
 // A page can hold several forms with a field of the same name, so names cannot be ids.
@@ -74,7 +81,7 @@ type Frame = FieldProps & { id: string };
 function FieldFrame({ label, id, hint, error, children }: Frame & { children: ReactNode }) {
   return (
     <div>
-      <label htmlFor={id} className="mb-1.5 block text-sm font-medium">
+      <label htmlFor={id} className="mb-1.5 block text-sm font-semibold">
         {label}
       </label>
       {children}
@@ -155,8 +162,21 @@ export function Progress({ done, total }: { done: number; total: number }) {
         {percent}% complete, {done} of {total} topics
       </p>
       <div aria-hidden className="h-2 overflow-hidden rounded-full bg-stone-200">
-        <div className="h-full bg-teal-700" style={{ width: `${percent}%` }} />
+        <div className="h-full rounded-full bg-teal-700" style={{ width: `${percent}%` }} />
       </div>
     </div>
+  );
+}
+
+/** The first letter of an institute on its own colour. */
+export function Mark({ name, color, className = "size-10" }: { name: string; color: string; className?: string }) {
+  return (
+    <span
+      aria-hidden
+      className={`grid shrink-0 place-items-center rounded-xl bg-(--brand) font-bold text-white ${className}`}
+      style={{ "--brand": color } as React.CSSProperties}
+    >
+      {name.charAt(0).toUpperCase()}
+    </span>
   );
 }

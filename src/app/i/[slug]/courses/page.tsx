@@ -45,7 +45,7 @@ export default async function CoursesPage({ params }: PageProps<"/i/[slug]/cours
           return (
             <li key={course.id}>
               <Card className="h-full">
-                <h2 className="font-semibold">
+                <h2 className="text-lg font-bold">
                   <Link href={`/i/${slug}/courses/${course.id}`} className="underline">
                     {course.name}
                   </Link>{" "}
@@ -61,7 +61,7 @@ export default async function CoursesPage({ params }: PageProps<"/i/[slug]/cours
       </ul>
       {isOwner && (
         <Card className="mt-6">
-          <h2 className="mb-4 font-semibold">Add a course</h2>
+          <h2 className="mb-4 text-lg font-bold">Add a course</h2>
           <ActionForm action={createCourse.bind(null, slug)} submit="Add course">
             <FormField label="Course name" name="name" required maxLength={120} hint="For example Full Stack Python" />
             <FormTextArea label="Description" name="description" maxLength={2000} />

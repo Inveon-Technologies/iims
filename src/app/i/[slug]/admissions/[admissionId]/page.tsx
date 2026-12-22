@@ -64,7 +64,7 @@ export default async function AdmissionPage({ params }: PageProps<"/i/[slug]/adm
             </dl>
           </Card>
           <Card>
-            <h2 className="mb-2 font-semibold">Fees</h2>
+            <h2 className="mb-2 text-lg font-bold">Fees</h2>
             <p className="mb-4 text-stone-700">
               {!fees
                 ? "No fees are set for this student yet."
@@ -77,7 +77,7 @@ export default async function AdmissionPage({ params }: PageProps<"/i/[slug]/adm
             </ButtonLink>
           </Card>
           <Card>
-            <h2 className="mb-2 font-semibold">Student login</h2>
+            <h2 className="mb-2 text-lg font-bold">Student login</h2>
             {joined ? (
               <p>The student has joined and can sign in. If they leave, stop their access on the People page.</p>
             ) : admission.leftOn ? (
@@ -100,14 +100,14 @@ export default async function AdmissionPage({ params }: PageProps<"/i/[slug]/adm
                 <ActionForm
                   key={admission.leftOn}
                   action={setLeft.bind(null, slug, admission.id, !admission.leftOn)}
-                  submit={admission.leftOn ? "The student is back" : "Mark as left"}
+                  variant="secondary" submit={admission.leftOn ? "The student is back" : "Mark as left"}
                 />
               </div>
             )}
           </Card>
         </div>
         <Card>
-          <h2 className="mb-4 font-semibold">Details</h2>
+          <h2 className="mb-4 text-lg font-bold">Details</h2>
           <ActionForm action={updateAdmission.bind(null, slug, admission.id)} submit="Save details">
             <StudentFields student={admission} emailLocked={joined} />
           </ActionForm>

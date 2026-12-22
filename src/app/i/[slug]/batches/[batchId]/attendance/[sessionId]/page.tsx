@@ -90,7 +90,7 @@ export default async function ClassPage({ params }: PageProps<"/i/[slug]/batches
           </Card>
           {waiting.length > 0 && (
             <Card>
-              <h2 className="font-semibold">Waiting for you</h2>
+              <h2 className="text-lg font-bold">Waiting for you</h2>
               <ul className="divide-y divide-stone-200">
                 {waiting.map((mark) => (
                   <li key={mark.id} className="py-3">
@@ -106,7 +106,7 @@ export default async function ClassPage({ params }: PageProps<"/i/[slug]/batches
             </Card>
           )}
           <Card>
-            <h2 className="font-semibold">Students</h2>
+            <h2 className="text-lg font-bold">Students</h2>
             <ul className="divide-y divide-stone-200">
               {marks.filter((mark) => mark.status !== "waiting").map((mark) => (
                 <li key={mark.id} className="flex items-center justify-between gap-3 py-1">

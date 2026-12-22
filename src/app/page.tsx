@@ -2,6 +2,7 @@ import { and, eq, sql } from "drizzle-orm";
 import Link from "next/link";
 import { SignOutButton } from "@/components/auth-forms";
 import { AuthShell } from "@/components/auth-shell";
+import { Landing } from "@/components/landing";
 import { Badge, ButtonLink } from "@/components/ui";
 import { asUser } from "@/db";
 import { institutes, memberships, type MemberRole } from "@/db/schema";
@@ -10,18 +11,7 @@ import { roleLabels } from "@/lib/roles";
 
 export default async function HomePage() {
   const user = await getUser();
-  if (!user) {
-    return (
-      <AuthShell title="Run every branch of your institute in one place">
-        <div className="flex gap-3">
-          <ButtonLink href="/sign-up">Create an account</ButtonLink>
-          <ButtonLink href="/sign-in" variant="secondary">
-            Sign in
-          </ButtonLink>
-        </div>
-      </AuthShell>
-    );
-  }
+  if (!user) return <Landing />;
 
   const { list, staff } = await asUser(user.id, async (tx) => ({
     staff: (await tx.execute<{ staff: boolean }>(sql`select am_inveon_staff() as staff`)).rows[0].staff,
@@ -51,9 +41,9 @@ export default async function HomePage() {
             <li key={institute.id}>
               <Link
                 href={`/i/${institute.slug}`}
-                className="flex min-h-14 items-center justify-between gap-3 rounded-lg border border-stone-200 bg-white px-4 py-3 hover:border-teal-700"
+                className="flex min-h-14 items-center justify-between gap-3 rounded-2xl border border-stone-200 bg-white px-5 py-4 shadow-card hover:border-teal-700"
               >
-                <span className="font-medium">{institute.name}</span>
+                <span className="font-bold">{institute.name}</span>
                 <span className="flex flex-wrap gap-1">
                   {institute.roles.map((role) => (
                     <Badge key={role}>{roleLabels[role]}</Badge>

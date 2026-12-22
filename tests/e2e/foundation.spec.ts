@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { mailLink } from "./mail";
-import { fillSignUp, invite, joinByInvitation, PASSWORD, person } from "./people";
+import { fillSignUp, invite, joinByInvitation, open, PASSWORD, person } from "./people";
 
 test("an institute is set up from sign-up to its first teacher", async ({ browser }, info) => {
   const tag = info.project.name;
@@ -42,7 +42,7 @@ test("an institute is set up from sign-up to its first teacher", async ({ browse
   await joinByInvitation(admin, "Ravi Admin", mail("admin"));
   const base = new URL(admin.url()).pathname;
   await expect(admin.getByRole("link", { name: "Settings" })).toHaveCount(0);
-  await admin.getByRole("link", { name: "Branches" }).click();
+  await open(admin, "Branches");
   await expect(admin.getByRole("heading", { name: "Pune" })).toBeVisible();
   await expect(admin.getByRole("heading", { name: "Mumbai" })).toHaveCount(0);
   expect((await admin.goto(`${base}/settings`))?.status()).toBe(404);
@@ -50,7 +50,7 @@ test("an institute is set up from sign-up to its first teacher", async ({ browse
   await admin.goto(base);
 
   // The admin invites a teacher, who can open none of the management pages.
-  await admin.getByRole("link", { name: "People" }).click();
+  await open(admin, "People");
   await expect(admin.getByLabel("Role").getByRole("option")).toHaveText(["Teacher", "Student"]);
   await invite(admin, mail("teacher"), "Teacher");
   await joinByInvitation(teacher, "Meera Teacher", mail("teacher"));
@@ -59,19 +59,19 @@ test("an institute is set up from sign-up to its first teacher", async ({ browse
   }
 
   // The owner changes a setting, sees it all in the history, and stops the teacher's access.
-  await owner.getByRole("link", { name: "Settings" }).click();
+  await open(owner, "Settings");
   await owner.getByLabel("Sun").check();
   await owner.getByRole("button", { name: "Save settings" }).click();
   await expect(owner.getByText("Settings saved.")).toBeVisible();
   await expect(owner.getByLabel("Sun")).toBeChecked();
-  await owner.getByRole("link", { name: "Activity" }).click();
+  await open(owner, "Activity");
   await expect(owner.getByText("changed the institute's working days.")).toBeVisible();
   await expect(owner.getByText("joined as teacher.")).toBeVisible();
-  await owner.getByRole("link", { name: "People" }).click();
+  await open(owner, "People");
   await owner.getByRole("button", { name: "Stop access for Meera Teacher" }).click();
   await expect(owner.getByText("Access stopped")).toBeVisible();
   expect((await teacher.goto(base))?.status()).toBe(404);
-  await owner.getByRole("link", { name: "Activity" }).click();
+  await open(owner, "Activity");
   await expect(owner.getByText("stopped access for Meera Teacher.")).toBeVisible();
 
   if (process.env.SCREENSHOTS) {

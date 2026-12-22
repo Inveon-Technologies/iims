@@ -62,7 +62,7 @@ export default async function BatchAttendancePage({ params, searchParams }: Page
       )}
       <div className="mt-6 grid items-start gap-6 lg:grid-cols-2">
         <Card>
-          <h2 className="font-semibold">Classes</h2>
+          <h2 className="text-lg font-bold">Classes</h2>
           {sessions.length === 0 && <p className="mt-2 text-stone-700">No attendance taken yet.</p>}
           <ul className="divide-y divide-stone-200">
             {sessions.slice(0, PAGE_SIZE).map(({ session, present, total }) => (
@@ -77,7 +77,7 @@ export default async function BatchAttendancePage({ params, searchParams }: Page
           </ul>
         </Card>
         <Card>
-          <h2 className="font-semibold">Students</h2>
+          <h2 className="text-lg font-bold">Students</h2>
           {students.length === 0 && <p className="mt-2 text-stone-700">No students in this batch yet.</p>}
           <ul className="divide-y divide-stone-200">
             {students.map((student) => (

@@ -35,7 +35,7 @@ export default async function BranchPage({ params }: PageProps<"/i/[slug]/branch
       </Card>
       {isOwner && (
         <Card className="mt-6">
-          <h2 className="font-semibold">{branch.isActive ? "Close this branch" : "Reopen this branch"}</h2>
+          <h2 className="text-lg font-bold">{branch.isActive ? "Close this branch" : "Reopen this branch"}</h2>
           <p className="mt-1 mb-4 text-sm text-stone-600">
             {branch.isActive
               ? "Its records stay, but nobody new can be invited to it. You can reopen it at any time."

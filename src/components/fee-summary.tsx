@@ -31,7 +31,7 @@ export function FeeSummary({ slug, fees, today }: { slug: string; fees: Fees; to
       </Card>
       {instalments.length > 0 && (
         <Card>
-          <h2 className="font-semibold">Instalments</h2>
+          <h2 className="text-lg font-bold">Instalments</h2>
           <ul className="divide-y divide-stone-200">
             {instalments.map((item) => {
               const left = item.amountPaise - item.paidPaise;
@@ -58,7 +58,7 @@ export function FeeSummary({ slug, fees, today }: { slug: string; fees: Fees; to
         </Card>
       )}
       <Card>
-        <h2 className="font-semibold">Receipts</h2>
+        <h2 className="text-lg font-bold">Receipts</h2>
         {receipts.length === 0 && <p className="mt-2 text-stone-700">No payments yet.</p>}
         <ul className="divide-y divide-stone-200">
           {receipts.map((receipt) => (

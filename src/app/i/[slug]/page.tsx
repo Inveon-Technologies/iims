@@ -1,7 +1,10 @@
+import { CalendarDays, CircleAlert, ClipboardList, IndianRupee, ListChecks, PhoneCall, Users, UsersRound, type LucideIcon } from "lucide-react";
 import { and, count, eq, lte, sql } from "drizzle-orm";
 import { BatchCard } from "@/components/batch-card";
 import { BranchFigures } from "@/components/branch-figures";
-import { Badge, ButtonLink, Card, PageTitle } from "@/components/ui";
+import { CampusArt } from "@/components/campus-art";
+import { Stat } from "@/components/stat";
+import { ButtonLink, Card } from "@/components/ui";
 import { LiveClassList } from "@/components/live-class-list";
 import { asUser } from "@/db";
 import { assignments, branches, enquiries, liveClasses, memberships, quizzes } from "@/db/schema";
@@ -13,12 +16,11 @@ import { loadDue } from "@/lib/fees";
 import { loadLiveClasses } from "@/lib/live-classes";
 import { formatMoney } from "@/lib/money";
 import { isToMark, isToTake } from "@/lib/quizzes";
-import { roleLabels } from "@/lib/roles";
 import { hasClassOn, today } from "@/lib/teaching";
 
 export default async function OverviewPage({ params }: PageProps<"/i/[slug]">) {
   const { slug } = await params;
-  const { user, institute, roles, isOwner, isStaff, canManagePeople } = await requireInstitute(slug);
+  const { user, institute, isOwner, isStaff, canManagePeople } = await requireInstitute(slug);
 
   const now = today(institute.timezone);
   const { people, toDo, lessons, quizCount, branchCount, callCount, fees, list, roster, figuresByBranch } = await asUser(user.id, async (tx) => ({
@@ -60,88 +62,90 @@ export default async function OverviewPage({ params }: PageProps<"/i/[slug]">) {
   const students = new Set(
     roster.filter((row) => row.role === "student" && openIds.has(row.batchId)).map((row) => row.membershipId),
   );
-  const figures: [string, number][] = canManagePeople
-    ? [
-        ["Branches", branchCount],
-        ["Branch admins", total("branch_admin")],
-        ["Teachers", total("teacher")],
-        ["Students", figuresByBranch.reduce((sum, row) => sum + row.students, 0)],
-      ]
-    : isStaff
-      ? [
-          ["My batches", open.length],
-          ["My students", students.size],
-        ]
-      : [];
+  const sum = (key: "students" | "collected" | "overdue") => figuresByBranch.reduce((all, row) => all + row[key], 0);
+  const overdue = sum("overdue");
+  const base = `/i/${slug}`;
+  const many = (amount: number, one: string, more: string) => (amount === 1 ? `1 ${one}` : `${amount} ${more}`);
+
+  // Everything that waits for this person, the most urgent first.
+  const waiting: { icon: LucideIcon; text: string; href: string; action: string }[] = [
+    ...(callCount > 0
+      ? [{ icon: PhoneCall, text: `${many(callCount, "enquiry is", "enquiries are")} waiting for a call today.`, href: `${base}/enquiries`, action: "See who to call" }]
+      : []),
+    ...(quizCount > 0
+      ? [{
+          icon: ListChecks, href: `${base}/quizzes?show=todo`, action: isStaff ? "Mark the answers" : "Open quizzes",
+          text: isStaff ? `${many(quizCount, "quiz has", "quizzes have")} written answers waiting for marks.` : `${many(quizCount, "quiz is", "quizzes are")} open for you now.`,
+        }]
+      : []),
+    ...(toDo > 0
+      ? [{
+          icon: ClipboardList, href: `${base}/assignments?show=todo`, action: isStaff ? "Mark the work" : "See what to do",
+          text: isStaff ? `${many(toDo, "assignment has", "assignments have")} work waiting for marks.` : `You have ${many(toDo, "assignment", "assignments")} to hand in.`,
+        }]
+      : []),
+    ...(fees.due > 0
+      ? [{
+          icon: IndianRupee, href: `${base}/fees`, action: canManagePeople ? "See who has to pay" : "See my fees",
+          text: canManagePeople
+            ? `${many(fees.students, "student has", "students have")} ${formatMoney(fees.due)} of fees due.`
+            : `You have ${formatMoney(fees.due)} of fees to pay.`,
+        }]
+      : []),
+  ];
+  const local = (options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-IN", { timeZone: institute.timezone, ...options });
+  const hour = Number(local({ hour: "numeric", hourCycle: "h23" }).format());
+  const greeting = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
 
   return (
     <>
-      <PageTitle title="Overview">
-        <span className="flex gap-1">
-          {[...new Set(roles)].map((role) => (
-            <Badge key={role}>{roleLabels[role]}</Badge>
-          ))}
-        </span>
-      </PageTitle>
-      {figures.length > 0 && (
-        <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-          {figures.map(([label, value]) => (
-            <div key={label} className="rounded-lg border border-stone-200 bg-white p-4">
-              <dt className="text-sm text-stone-600">{label}</dt>
-              <dd className="mt-1 text-3xl font-semibold tabular-nums">{value}</dd>
-            </div>
-          ))}
+      <header className="relative isolate mb-6 overflow-hidden rounded-2xl bg-pine-900 px-5 pt-6 pb-46 text-white sm:px-8 sm:py-9">
+        <CampusArt className="absolute right-0 bottom-0 -z-10 h-46 w-full sm:h-full sm:w-92 sm:[mask-image:linear-gradient(to_right,transparent,black_40%)]" />
+        <h1 className="sr-only">Overview</h1>
+        <p className="text-sm text-pine-200">{local({ weekday: "long", day: "numeric", month: "long" }).format()}</p>
+        <p className="mt-1 max-w-md text-3xl font-bold tracking-tight text-balance sm:text-4xl">{greeting}, {user.name.split(" ")[0]}</p>
+        <p className="mt-2 max-w-xs text-stone-100 sm:max-w-sm">
+          {classesToday.length === 0 ? "No classes today" : many(classesToday.length, "class today", "classes today")}
+          {waiting.length > 0 ? `, and ${many(waiting.length, "thing", "things")} to do.` : ". Nothing is waiting for you."}
+        </p>
+      </header>
+      {canManagePeople && (
+        <dl className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+          <Stat icon={UsersRound} label="Students" value={sum("students")} />
+          <Stat icon={Users} label="Teachers" value={total("teacher")} />
+          <Stat icon={IndianRupee} label="Collected this month" value={formatMoney(sum("collected"))} />
+          <Stat icon={CircleAlert} label="Overdue fees" value={formatMoney(overdue)} alert={overdue > 0} />
         </dl>
       )}
-      {callCount > 0 && (
-        <Card className="mt-6 flex flex-wrap items-center justify-between gap-3">
-          <p>
-            {callCount === 1 ? "1 enquiry is" : `${callCount} enquiries are`} waiting for a call today.
-          </p>
-          <ButtonLink href={`/i/${slug}/enquiries`} variant="secondary">
-            See who to call
-          </ButtonLink>
-        </Card>
+      {isStaff && !canManagePeople && (
+        <dl className="grid grid-cols-2 gap-3 sm:gap-4">
+          <Stat icon={Users} label="My batches" value={open.length} />
+          <Stat icon={UsersRound} label="My students" value={students.size} />
+        </dl>
       )}
-      {lessons.length > 0 && (
-        <Card className="mt-6">
-          <h2 className="font-semibold">Next classes</h2>
-          <LiveClassList slug={slug} rows={lessons} timezone={institute.timezone} showBatch />
-        </Card>
-      )}
-      {toDo > 0 && (
-        <Card className="mt-6 flex flex-wrap items-center justify-between gap-3">
-          <p>
-            {isStaff
-              ? `${toDo === 1 ? "1 assignment has" : `${toDo} assignments have`} work waiting for marks.`
-              : `You have ${toDo === 1 ? "1 assignment" : `${toDo} assignments`} to hand in.`}
-          </p>
-          <ButtonLink href={`/i/${slug}/assignments?show=todo`} variant="secondary">
-            {isStaff ? "Mark the work" : "See what to do"}
-          </ButtonLink>
-        </Card>
-      )}
-      {quizCount > 0 && (
-        <Card className="mt-6 flex flex-wrap items-center justify-between gap-3">
-          <p>
-            {isStaff
-              ? `${quizCount === 1 ? "1 quiz has" : `${quizCount} quizzes have`} written answers waiting for marks.`
-              : `${quizCount === 1 ? "1 quiz is" : `${quizCount} quizzes are`} open for you now.`}
-          </p>
-          <ButtonLink href={`/i/${slug}/quizzes?show=todo`} variant="secondary">{isStaff ? "Mark the answers" : "Open quizzes"}</ButtonLink>
-        </Card>
-      )}
-      {fees.due > 0 && (
-        <Card className="mt-6 flex flex-wrap items-center justify-between gap-3">
-          <p>
-            {canManagePeople
-              ? `${fees.students === 1 ? "1 student has" : `${fees.students} students have`} ${formatMoney(fees.due)} of fees due.`
-              : `You have ${formatMoney(fees.due)} of fees to pay.`}
-          </p>
-          <ButtonLink href={`/i/${slug}/fees`} variant="secondary">
-            {canManagePeople ? "See who has to pay" : "See my fees"}
-          </ButtonLink>
-        </Card>
+      {(waiting.length > 0 || lessons.length > 0) && (
+        <div className={`mt-6 grid items-start gap-6 ${waiting.length > 0 && lessons.length > 0 ? "xl:grid-cols-2" : ""}`}>
+          {waiting.length > 0 && (
+            <Card>
+              <h2 className="text-lg font-bold">To do</h2>
+              <ul className="mt-1 divide-y divide-stone-200">
+                {waiting.map(({ icon: Icon, text, href, action }) => (
+                  <li key={href} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3 last:pb-0">
+                    <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-marigold-100 text-marigold-900"><Icon aria-hidden className="size-5" /></span>
+                    <p className="min-w-40 flex-1">{text}</p>
+                    <ButtonLink href={href} variant="secondary">{action}</ButtonLink>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          )}
+          {lessons.length > 0 && (
+            <Card>
+              <h2 className="flex items-center gap-2 text-lg font-bold"><CalendarDays aria-hidden className="size-5 text-teal-700" />Next classes</h2>
+              <LiveClassList slug={slug} rows={lessons} timezone={institute.timezone} showBatch />
+            </Card>
+          )}
+        </div>
       )}
       {figuresByBranch.length > 0 && <BranchFigures rows={figuresByBranch} batches={open} date={now.date} />}
       {!canManagePeople && open.length === 0 && (
@@ -151,7 +155,7 @@ export default async function OverviewPage({ params }: PageProps<"/i/[slug]">) {
       )}
       {(canManagePeople ? classesToday : open).length > 0 && (
         <section className="mt-8">
-          <h2 className="mb-3 text-lg font-semibold">{canManagePeople ? "Classes today" : "My batches"}</h2>
+          <h2 className="mb-3 text-lg font-bold">{canManagePeople ? "Classes today" : "My batches"}</h2>
           <ul className="grid gap-4 sm:grid-cols-2">
             {(canManagePeople ? classesToday : open).map(({ batch, branch, students: size, ...rest }) => (
               <li key={batch.id}>

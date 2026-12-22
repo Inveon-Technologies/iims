@@ -43,7 +43,7 @@ export default async function EditAssignmentPage({ params }: PageProps<"/i/[slug
         </ActionForm>
       </Card>
       <Card className="mt-6">
-        <h2 className="font-semibold">{assignment.isActive ? "Remove this assignment" : "Bring this assignment back"}</h2>
+        <h2 className="text-lg font-bold">{assignment.isActive ? "Remove this assignment" : "Bring this assignment back"}</h2>
         <p className="mt-1 mb-4 text-sm text-stone-600">
           {assignment.isActive
             ? "Students no longer see it. Work and marks are kept, and you can bring it back."

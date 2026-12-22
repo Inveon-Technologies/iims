@@ -30,7 +30,7 @@ export default async function BranchesPage({ params }: PageProps<"/i/[slug]/bran
           <li key={branch.id}>
             <Card className="h-full">
               <div className="flex items-start justify-between gap-3">
-                <h2 className="font-semibold">
+                <h2 className="text-lg font-bold">
                   {branch.name} <span className="font-normal text-stone-600">{branch.code}</span>
                 </h2>
                 {!branch.isActive && <Badge muted>Closed</Badge>}

@@ -46,7 +46,7 @@ export default async function PlansPage() {
         )}
         {list.map((plan) => (
           <Card key={plan.id}>
-            <h2 className="flex flex-wrap items-center gap-2 font-semibold">
+            <h2 className="flex flex-wrap items-center gap-2 text-lg font-bold">
               {plan.name} {!plan.isActive && <Badge muted>Closed</Badge>}
             </h2>
             <p className="text-stone-700">
@@ -66,13 +66,13 @@ export default async function PlansPage() {
           </Card>
         ))}
         <Card>
-          <h2 className="mb-4 font-semibold">Add a plan</h2>
+          <h2 className="mb-4 text-lg font-bold">Add a plan</h2>
           <ActionForm key={list.length} action={savePlan.bind(null, null)} submit="Add plan">
             <PlanFields />
           </ActionForm>
         </Card>
         <Card>
-          <h2 className="mb-4 font-semibold">Free trial for new institutes</h2>
+          <h2 className="mb-4 text-lg font-bold">Free trial for new institutes</h2>
           <ActionForm action={saveTrial} submit="Save trial">
             <div className="grid gap-4 sm:grid-cols-2">
               <FormField label="Days" name="days" type="number" required min={1} max={365} defaultValue={trial.days} />

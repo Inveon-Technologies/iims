@@ -92,7 +92,7 @@ export default async function LiveClassPage({ params }: PageProps<"/i/[slug]/liv
             )}
           </Card>
           <Card>
-            <h2 className="font-semibold">Questions</h2>
+            <h2 className="text-lg font-bold">Questions</h2>
             {questions.length === 0 && <p className="mt-2 text-stone-600">No questions yet.</p>}
             <ul className="divide-y divide-stone-200">
               {questions.map(({ question, asker }) => (
@@ -133,7 +133,7 @@ export default async function LiveClassPage({ params }: PageProps<"/i/[slug]/liv
           {teacher && lesson.isOnline && <Joined slug={slug} lesson={lesson} isToday={isToday} timezone={institute.timezone} {...teacher} />}
           {teacher && (
             <Card>
-              <h2 className="font-semibold">Feedback</h2>
+              <h2 className="text-lg font-bold">Feedback</h2>
               {feedback.length === 0 ? (
                 <p className="mt-2 text-stone-600">No feedback yet.</p>
               ) : (
@@ -151,7 +151,7 @@ export default async function LiveClassPage({ params }: PageProps<"/i/[slug]/liv
           )}
           {!teacher && state !== "planned" && (
             <Card>
-              <h2 className="mb-3 font-semibold">How was this class?</h2>
+              <h2 className="mb-3 text-lg font-bold">How was this class?</h2>
               <ActionForm action={giveFeedback.bind(null, slug, lesson.id)} submit={feedback.length ? "Change feedback" : "Send feedback"}>
                 <FormSelect label="Your rating" name="stars" required defaultValue={feedback[0]?.stars ?? ""}>
                   <option value="" disabled>Choose</option>
@@ -192,7 +192,7 @@ function Joined({ slug, lesson, isToday, timezone, students, joins }: {
   );
   return (
     <Card>
-      <h2 className="font-semibold">Who joined ({joins.length} of {students.length})</h2>
+      <h2 className="text-lg font-bold">Who joined ({joins.length} of {students.length})</h2>
       <p className="text-sm text-stone-600">Joining shows that a student opened the link, not that they stayed. {canRecord && "Check the ticks before you save."}</p>
       {canRecord ? <ActionForm action={recordPresent.bind(null, slug, lesson.id)} submit="Mark ticked students present">{list}</ActionForm> : list}
     </Card>

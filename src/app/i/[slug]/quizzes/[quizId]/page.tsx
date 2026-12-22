@@ -89,7 +89,7 @@ export default async function QuizPage({ params }: PageProps<"/i/[slug]/quizzes/
       )}
       {paper.length > 0 && (
         <Card>
-          <h2 className="mb-4 font-semibold">Your answers</h2>
+          <h2 className="mb-4 text-lg font-bold">Your answers</h2>
           <AnsweredQuestions rows={paper} />
         </Card>
       )}
@@ -142,7 +142,7 @@ function Questions({ slug, row: { quiz }, questions }: { slug: string; row: Quiz
   return (
     <Card>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <h2 className="font-semibold">Questions ({questions.length})</h2>
+        <h2 className="text-lg font-bold">Questions ({questions.length})</h2>
         {canEdit && <ButtonLink href={`/i/${slug}/quizzes/${quiz.id}/questions`} variant={questions.length ? "secondary" : "primary"}>Choose questions</ButtonLink>}
       </div>
       {questions.length === 0 && <p>Choose questions from the bank to go on.</p>}
@@ -176,7 +176,7 @@ function Results({ slug, row: { quiz, highest }, online, students }: { slug: str
   const average = finished.reduce((total, { marks }) => total + marks, 0) / finished.length;
   return (
     <Card>
-      <h2 className="font-semibold">Results</h2>
+      <h2 className="text-lg font-bold">Results</h2>
       <p className="text-sm text-stone-600">
         {finished.length} finished{finished.length > 0 && `, average ${Math.round(average * 100) / 100} of ${highest}`}
       </p>
@@ -206,7 +206,7 @@ function PaperMarks({ slug, row: { quiz }, paper, students }: { slug: string; ro
   const people = [...students, ...paper.filter((result) => !inBatch.has(result.membershipId))];
   return (
     <Card>
-      <h2 className="font-semibold">Marks</h2>
+      <h2 className="text-lg font-bold">Marks</h2>
       <p className="mb-4 text-sm text-stone-600">Students left empty stay without marks, so you can go on later. {!isReleased(quiz) && "Nobody sees the marks until you release them."}</p>
       {people.length === 0 ? (
         <p>No students in this batch yet.</p>

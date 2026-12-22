@@ -76,7 +76,7 @@ export default async function SubjectPage({ params }: PageProps<"/i/[slug]/cours
             <li key={chapter.id}>
               <Card>
                 <div className="flex flex-wrap items-start justify-between gap-x-4">
-                  <h2 className="py-2.5 font-semibold">
+                  <h2 className="py-2.5 text-lg font-bold">
                     {chapterIndex + 1}. {chapter.name}
                   </h2>
                   {isOwner && (
@@ -109,13 +109,13 @@ export default async function SubjectPage({ params }: PageProps<"/i/[slug]/cours
       {isOwner && (
         <>
           <Card className="mt-6">
-            <h2 className="mb-4 font-semibold">Add chapters</h2>
+            <h2 className="mb-4 text-lg font-bold">Add chapters</h2>
             <ActionForm action={addChapters.bind(null, slug, subject.id)} submit="Add chapters">
               <FormTextArea label="Chapters, one per line" name="names" required />
             </ActionForm>
           </Card>
           <Card className="mt-6">
-            <h2 className="mb-4 font-semibold">Subject name</h2>
+            <h2 className="mb-4 text-lg font-bold">Subject name</h2>
             <ActionForm action={renameSubject.bind(null, slug, subject.id)} submit="Save name">
               <FormField label="Subject name" name="name" required maxLength={120} defaultValue={subject.name} />
             </ActionForm>
