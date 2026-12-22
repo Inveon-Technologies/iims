@@ -1,11 +1,14 @@
 import type { Metadata } from "next";
-import { and, asc, desc, eq, isNotNull } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull } from "drizzle-orm";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ActionForm, FormField, FormSelect } from "@/components/action-form";
 import { Badge, ButtonLink, Card, PageTitle, Progress, RowButton } from "@/components/ui";
+import { WorkBadge } from "@/components/work-badge";
 import { asUser } from "@/db";
-import { batches, batchNotes, batchRoster, branches, courses, memberDirectory, topicProgress } from "@/db/schema";
+import { assignments, batches, batchNotes, batchRoster, branches, courses, memberDirectory, memberships, submissions, topicProgress } from "@/db/schema";
 import { requireId, requireInstitute } from "@/lib/access";
+import { formatMoment } from "@/lib/assignments";
 import { formatDay, formatDays, formatTimes, loadSyllabus } from "@/lib/teaching";
 import { addBatchMembers, addNote, removeBatchMember, removeNote, setTopicDone } from "../actions";
 
@@ -42,6 +45,18 @@ export default async function BatchPage({ params }: PageProps<"/i/[slug]/batches
         .from(batchNotes)
         .where(and(eq(batchNotes.batchId, batchId), eq(batchNotes.isActive, true)))
         .orderBy(desc(batchNotes.createdAt)),
+      work: await tx
+        .select({ assignment: assignments, own: submissions })
+        .from(assignments)
+        .leftJoin(
+          submissions,
+          and(
+            eq(submissions.assignmentId, assignments.id),
+            inArray(submissions.membershipId, tx.select({ id: memberships.id }).from(memberships).where(eq(memberships.userId, user.id))),
+          ),
+        )
+        .where(and(eq(assignments.batchId, batchId), eq(assignments.isActive, true)))
+        .orderBy(desc(assignments.dueAt)),
       roster: await tx.select().from(batchRoster).where(eq(batchRoster.batchId, batchId)).orderBy(asc(batchRoster.name)),
       // Managers choose from the whole branch, teachers from students they already teach.
       candidates: manages
@@ -169,6 +184,26 @@ export default async function BatchPage({ params }: PageProps<"/i/[slug]/batches
         </div>
 
         <div className="space-y-6">
+          <Card>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="font-semibold">Assignments</h2>
+              {canEdit && (
+                <ButtonLink href={`/i/${slug}/batches/${batch.id}/assignments/new`} variant="secondary">Give an assignment</ButtonLink>
+              )}
+            </div>
+            {data.work.length === 0 && <p className="mt-2 text-stone-600">No assignments yet.</p>}
+            <ul className="divide-y divide-stone-200">
+              {data.work.map(({ assignment, own }) => (
+                <li key={assignment.id} className="flex items-center justify-between gap-4 py-2">
+                  <div className="min-w-0">
+                    <Link href={`/i/${slug}/assignments/${assignment.id}`} className="break-words text-teal-800 underline">{assignment.name}</Link>
+                    <p className="text-sm text-stone-600">By {formatMoment(assignment.dueAt, institute.timezone)}</p>
+                  </div>
+                  {!canEdit && <WorkBadge work={own} assignment={assignment} />}
+                </li>
+              ))}
+            </ul>
+          </Card>
           {groups.map(({ role, title, people, candidates }) => (
             // A student sees only their own name here, so the list would mean nothing to them.
             (role === "teacher" || canEdit) && (

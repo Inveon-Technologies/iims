@@ -13,6 +13,9 @@ Built so far:
 - **Fees:** discounts and instalments, payments by cash, UPI, card, bank or cheque, printable
   receipts that can be cancelled but never edited, a list of who has to pay, and a
   collection report by day and month.
+- **Assignments:** a teacher gives work to a batch with files and a private marking guide.
+  Students hand in photos, a PDF or a text, and get marks and comments back, or are asked to do
+  it again. The deadline can be strict, or late work can be accepted and shown as late.
 - **Attendance:** a class code that changes every 10 seconds, confirmed by a live selfie or
   the phone's fingerprint lock, a distance warning, teacher approval, and staff start and
   finish times. Camera, location and fingerprint need `https` (or `localhost`).
@@ -57,6 +60,7 @@ Open http://localhost:3000. Without `SMTP_URL`, emails are not sent. They are sa
 | Mark topics, share notes | Yes | In their own branch | In their own batches | No |
 | Enquiries, forms and admissions | All | Their own branch | No | Their own admission |
 | Fees, payments and receipts | All | Their own branch | No | See their own |
+| Give and mark assignments | All | Their own branch | Their batches | Hand in and see their own |
 | Student attendance | All | Their own branch | Their batches | Mark and see their own |
 | Staff times | All | Their own branch, not themselves | Record and see their own | No |
 | Import students, download reports | All | Their own branch | No | No |

@@ -313,3 +313,29 @@ export const subscriptionForm = z.object({
   until: day,
   note: optionalText(200),
 });
+
+export const assignmentForm = z.object({
+  name: z.string().trim().min(2, "Enter at least 2 characters.").max(200, "Use at most 200 characters."),
+  topicId: optionalId,
+  instructions: optionalText(5000),
+  guide: optionalText(5000),
+  maxMarks: z.coerce.number("Enter a number.").int("Enter a whole number.").min(1, "Enter at least 1.").max(1000, "Use at most 1,000."),
+  dueDay: day,
+  dueTime: clock,
+  allowLate: ticked,
+});
+
+const feedback = optionalText(2000);
+
+export const markForm = z.object({
+  marks: z
+    .string()
+    .trim()
+    .regex(/^\d{1,4}(\.\d{1,2})?$/, "Enter the marks as a number.")
+    .transform(Number),
+  feedback,
+});
+
+export const redoForm = z.object({ feedback: feedback.refine((text) => text !== null, "Say what to change.") });
+
+export const answerForm = z.object({ answer: optionalText(5000) });

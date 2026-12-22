@@ -1,4 +1,4 @@
-import { readFile } from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { MAIL_DIR, mailLink } from "./mail";
@@ -71,8 +71,11 @@ test("reminders are set up, sent, and shown when they fail", async ({ browser },
     await expect(owner.getByText("Sent", { exact: true })).toHaveCount(2, { timeout: 1_000 });
   }).toPass({ timeout: 15_000 });
   await shot(owner, "list");
+  // The message can be refused again before the page shows it as waiting, so look for the second try itself.
+  const refused = path.join(MAIL_DIR, "whatsapp-919876500000.json");
+  const firstTry = (await stat(refused)).mtimeMs;
   await owner.getByRole("button", { name: "Try again" }).click();
-  await expect(owner.getByText("Waiting", { exact: true }).last()).toBeVisible();
+  await expect.poll(async () => (await stat(refused)).mtimeMs, { timeout: 10_000 }).toBeGreaterThan(firstTry);
 
   await owner.getByRole("link", { name: "Reminder settings" }).click();
   await owner.getByRole("button", { name: "Disconnect WhatsApp" }).click();
