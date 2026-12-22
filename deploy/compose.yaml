@@ -1,0 +1,88 @@
+# The whole live site on one server. See "Put it live" in the README.
+name: lms
+
+x-app-env: &app-env
+  APP_URL: https://${DOMAIN}
+  AUTH_SECRET: ${AUTH_SECRET}
+  DATABASE_APP_URL: postgres://lms_app:${DB_APP_PASSWORD}@database:5432/lms
+  DATABASE_AUTH_URL: postgres://lms_auth:${DB_AUTH_PASSWORD}@database:5432/lms
+  SMTP_URL: ${SMTP_URL}
+  MAIL_FROM: ${MAIL_FROM}
+  RAZORPAY_KEY_ID: ${RAZORPAY_KEY_ID:-}
+  RAZORPAY_KEY_SECRET: ${RAZORPAY_KEY_SECRET:-}
+  GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+  GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+  ERROR_WEBHOOK_URL: ${ERROR_WEBHOOK_URL:-}
+
+x-service: &service
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options: { max-size: 10m, max-file: "5" }
+
+services:
+  # Reachable only from the other services here, never from the internet.
+  database:
+    <<: *service
+    image: postgres:16
+    environment:
+      POSTGRES_PASSWORD: ${DB_ADMIN_PASSWORD}
+      OWNER_PASSWORD: ${DB_OWNER_PASSWORD}
+    volumes:
+      - database:/var/lib/postgresql/data
+      - ./create-database.sh:/docker-entrypoint-initdb.d/create-database.sh:ro
+    healthcheck:
+      test: [CMD, pg_isready, --username=lms_owner, --dbname=lms, --host=127.0.0.1]
+      interval: 5s
+      retries: 20
+
+  # Applies database changes, then stops. The new version starts only when this succeeds.
+  migrate:
+    build: { context: .., target: migrate }
+    environment:
+      <<: *app-env
+      DATABASE_OWNER_URL: postgres://lms_owner:${DB_OWNER_PASSWORD}@database:5432/lms
+    depends_on:
+      database: { condition: service_healthy }
+
+  app:
+    <<: *service
+    build: { context: .., target: app }
+    environment: *app-env
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  # Gets the https certificate by itself, and sets X-Forwarded-For.
+  web:
+    <<: *service
+    image: caddy:2
+    command: caddy reverse-proxy --from ${DOMAIN} --to app:3000
+    ports: ["80:80", "443:443", "443:443/udp"]
+    volumes:
+      - certificates:/data
+    depends_on:
+      app: { condition: service_healthy }
+
+  # One file a day in deploy/backups, kept for 14 days. Copy them to another place as well.
+  backup:
+    <<: *service
+    image: postgres:16
+    environment:
+      DATABASE_OWNER_URL: postgres://lms_owner:${DB_OWNER_PASSWORD}@database:5432/lms
+    volumes:
+      - ../scripts/backup.sh:/backup.sh:ro
+      - ./backups:/backups
+    command:
+      - bash
+      - -c
+      - |
+        while true; do
+          bash /backup.sh /backups && find /backups -name 'lms-*.dump' -mtime +14 -delete
+          sleep 86400
+        done
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+volumes:
+  database:
+  certificates:

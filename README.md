@@ -120,18 +120,31 @@ tests need `npx playwright install chromium` once. All of this runs on every pul
 
 ## Put it live
 
-1. On the database server, run `scripts/create-database.sql` with a strong password.
-2. Set every value in `.env.example`, with strong, different passwords and an `https` address.
-3. Build and run the `migrate` image, then the `app` image, from the `Dockerfile`.
-4. Put the app behind a proxy that sets `X-Forwarded-For` itself. Sign-in limits depend on it.
-5. Point an uptime monitor at `/api/health`, and set `ERROR_WEBHOOK_URL` for error alerts.
-6. Keep the app running all the time, because it looks for reminders to send and payments to
-   check every minute. Several copies can run at once: each takes different ones.
-7. Keep `AUTH_SECRET` the same. It also protects the saved WhatsApp tokens and Razorpay
-   secrets, so after a change each institute has to enter them again.
-8. Set Inveon's own Razorpay keys, add yourself with `inveon:staff`, and open the first plan at
-   `/inveon/plans`. No limits apply to any institute before that.
-9. Run `scripts/backup.sh` every day and copy the file to storage somewhere else.
+The whole site fits on one Linux server with Docker, 2 processors and 4 GB of memory or more. Only
+ports 22, 80 and 443 should be open to the internet.
+
+1. Point the site's address, such as `lms.example.com`, at the server's IP address.
+2. On the server, get this repository and run `deploy/setup.sh lms.example.com`. It writes
+   `deploy/.env` with new random passwords. Keep a copy of that file in a password manager.
+3. Fill in `SMTP_URL` and `MAIL_FROM` there. The Razorpay and Google keys are optional.
+4. Run `docker compose -f deploy/compose.yaml up -d --build`. It creates the database, starts the
+   site, gets the https certificate and makes a backup every day.
+5. Sign up on the site, confirm the email, then add yourself as Inveon staff:
+   `docker compose -f deploy/compose.yaml run --rm migrate npm run inveon:staff -- add you@example.com`
+6. Open the first plan at `/inveon/plans` when you want limits to start. None apply before that.
+7. Copy `deploy/backups` to storage in another place every day, and point an uptime monitor at
+   `/api/health`. Set `ERROR_WEBHOOK_URL` for error alerts.
+
+For a new version, run `git pull` and step 4 again. The database is changed first, and the old
+version keeps running if that fails.
+
+Keep these in mind on any other kind of hosting:
+
+- The app must run all the time, because it looks for reminders to send and payments to check
+  every minute. Several copies can run at once: each takes different ones.
+- The proxy in front must set `X-Forwarded-For` itself, because sign-in limits depend on it.
+- Keep `AUTH_SECRET` the same. It protects the saved WhatsApp tokens and Razorpay secrets, so after
+  a change each institute has to enter them again.
 
 Never edit a migration that has already run on a live database. Add a new file instead.
 
