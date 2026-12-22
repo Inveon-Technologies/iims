@@ -16,6 +16,9 @@ Built so far:
 - **Assignments:** a teacher gives work to a batch with files and a private marking guide.
   Students hand in photos, a PDF or a text, and get marks and comments back, or are asked to do
   it again. The deadline can be strict, or late work can be accepted and shown as late.
+- **Online classes:** a teacher plans classes with their own Zoom, Google Meet or other link, once or
+  every week. Students get the link by joining at class time, ask questions, give feedback and
+  watch the recording. The teacher sees who joined and marks attendance from that list.
 - **Quizzes and exams:** teachers share a question bank and prepare online quizzes with a time limit,
   or type in the marks of an exam on paper. Choices and numbers are marked by themselves, written
   answers by the teacher. Right answers and marks stay hidden until the results are released.
@@ -63,6 +66,7 @@ Open http://localhost:3000. Without `SMTP_URL`, emails are not sent. They are sa
 | Mark topics, share notes | Yes | In their own branch | In their own batches | No |
 | Enquiries, forms and admissions | All | Their own branch | No | Their own admission |
 | Fees, payments and receipts | All | Their own branch | No | See their own |
+| Plan online classes, answer questions | All | Their own branch | Their batches | Join, ask and give feedback |
 | Give and mark assignments | All | Their own branch | Their batches | Hand in and see their own |
 | Use the question bank | Change all | Change their own questions | Change their own questions | |
 | Prepare, mark and release quizzes | All | Their own branch | Their batches | Take them and see their own results |

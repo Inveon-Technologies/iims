@@ -814,6 +814,70 @@ export const paperResults = pgTable("paper_results", {
   updatedAt: updatedAt(),
 });
 
+/** A planned class, online or in the room. */
+export const liveClasses = pgTable("live_classes", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  instituteId: uuid("institute_id").notNull(),
+  branchId: uuid("branch_id").notNull(),
+  batchId: uuid("batch_id").notNull(),
+  name: text("name").notNull(),
+  note: text("note"),
+  startsAt: time("starts_at").notNull(),
+  endsAt: time("ends_at").notNull(),
+  isOnline: boolean("is_online").notNull(),
+  recordingLink: text("recording_link"),
+  isActive: boolean("is_active").notNull().default(true),
+  createdBy: text("created_by").notNull(),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+/** Only the teachers can read this. A student gets the link by joining. */
+export const liveClassLinks = pgTable("live_class_links", {
+  classId: uuid("class_id").primaryKey(),
+  batchId: uuid("batch_id").notNull(),
+  link: text("link").notNull(),
+});
+
+export const liveClassJoins = pgTable("live_class_joins", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  batchId: uuid("batch_id").notNull(),
+  classId: uuid("class_id").notNull(),
+  membershipId: uuid("membership_id").notNull(),
+  joinedAt: time("joined_at").notNull(),
+});
+
+export const classQuestions = pgTable("class_questions", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  batchId: uuid("batch_id").notNull(),
+  classId: uuid("class_id").notNull(),
+  body: text("body").notNull(),
+  askedAt: time("asked_at").notNull(),
+  answer: text("answer"),
+  answeredBy: text("answered_by"),
+  answeredAt: time("answered_at"),
+  isActive: boolean("is_active").notNull(),
+});
+
+/** Kept apart, because classmates read the question without the name. */
+export const classQuestionAskers = pgTable("class_question_askers", {
+  questionId: uuid("question_id").primaryKey(),
+  batchId: uuid("batch_id").notNull(),
+  membershipId: uuid("membership_id").notNull(),
+  name: text("name").notNull(),
+});
+
+export const classFeedback = pgTable("class_feedback", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  batchId: uuid("batch_id").notNull(),
+  classId: uuid("class_id").notNull(),
+  membershipId: uuid("membership_id").notNull(),
+  name: text("name").notNull(),
+  stars: smallint("stars").notNull(),
+  comment: text("comment"),
+  givenAt: time("given_at").notNull(),
+});
+
 export type EntityType =
   | "institute" | "branch" | "member" | "invitation"
   | "course" | "subject" | "course_subject" | "chapter" | "topic"
@@ -823,7 +887,7 @@ export type EntityType =
   | "class_session" | "attendance" | "staff_punch" | "member_phone"
   | "message_settings" | "export"
   | "payment_settings" | "subscription" | "support_visit"
-  | "assignment" | "submission" | "quiz" | "paper_result";
+  | "assignment" | "submission" | "quiz" | "paper_result" | "live_class";
 
 export const auditEntries = pgView("audit_entries", {
   id: bigint("id", { mode: "number" }).notNull(),

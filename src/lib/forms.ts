@@ -404,3 +404,35 @@ export const examForm = z.object({
 
 export const questionMarks = decimal.refine((value) => value > 0 && value <= 100, "Use a number up to 100.");
 export const givenMarks = decimal.refine((value) => value >= 0, "Enter zero or more.");
+
+const link = z
+  .string()
+  .trim()
+  .max(2000, "This link is too long.")
+  .refine((value) => value === "" || (value.startsWith("https://") && URL.canParse(value)), "Paste a link that starts with https://.")
+  .default("")
+  .transform((value) => value || null);
+
+export const liveClassForm = z
+  .object({
+    name: z.string().trim().min(2, "Enter at least 2 characters.").max(200, "Use at most 200 characters."),
+    note: optionalText(2000),
+    day, startTime: clock, endTime: clock,
+    isOnline: ticked,
+    link,
+    recordingLink: link,
+    weeks: z.coerce.number().int().min(1).max(26, "Use 1 to 26 weeks.").default(1),
+  })
+  .refine((lesson) => lesson.endTime.slice(0, 5) > lesson.startTime.slice(0, 5), { message: "End after the start.", path: ["endTime"] })
+  .refine((lesson) => !lesson.isOnline || lesson.link, { message: "Paste the link of the online class.", path: ["link"] });
+
+export const classQuestionForm = z.object({
+  body: z.string().trim().min(2, "Write your question.").max(2000, "Use at most 2000 characters."),
+});
+export const classAnswerForm = z.object({
+  answer: z.string().trim().min(1, "Write an answer.").max(5000, "Use at most 5000 characters."),
+});
+export const classFeedbackForm = z.object({
+  stars: z.coerce.number("Choose 1 to 5.").int().min(1, "Choose 1 to 5.").max(5, "Choose 1 to 5."),
+  comment: optionalText(2000),
+});
