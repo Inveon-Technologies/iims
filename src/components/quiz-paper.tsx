@@ -89,7 +89,8 @@ export function QuizPaper({ slug, quizId, secondsLeft, questions }: {
     // Counted from the clock and not in steps, because a phone stops timers while its screen is off.
     const end = Date.now() + secondsLeft * 1000;
     const timer = setInterval(() => {
-      const seconds = Math.max(0, Math.round((end - Date.now()) / 1000));
+      // Rounded up, so that it never ends before the time is really over.
+      const seconds = Math.max(0, Math.ceil((end - Date.now()) / 1000));
       setLeft(seconds);
       if (seconds === 0) {
         clearInterval(timer);
