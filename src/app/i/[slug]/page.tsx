@@ -3,13 +3,14 @@ import { BatchCard } from "@/components/batch-card";
 import { BranchFigures } from "@/components/branch-figures";
 import { Badge, ButtonLink, Card, PageTitle } from "@/components/ui";
 import { asUser } from "@/db";
-import { assignments, branches, enquiries, memberships } from "@/db/schema";
+import { assignments, branches, enquiries, memberships, quizzes } from "@/db/schema";
 import { requireInstitute } from "@/lib/access";
 import { isToDo } from "@/lib/assignments";
 import { loadBatches } from "@/lib/batch-list";
 import { loadBranchFigures } from "@/lib/dashboard";
 import { loadDue } from "@/lib/fees";
 import { formatMoney } from "@/lib/money";
+import { isToMark, isToTake } from "@/lib/quizzes";
 import { roleLabels } from "@/lib/roles";
 import { hasClassOn, today } from "@/lib/teaching";
 
@@ -18,7 +19,7 @@ export default async function OverviewPage({ params }: PageProps<"/i/[slug]">) {
   const { user, institute, roles, isOwner, isStaff, canManagePeople } = await requireInstitute(slug);
 
   const now = today(institute.timezone);
-  const { people, toDo, branchCount, callCount, fees, list, roster, figuresByBranch } = await asUser(user.id, async (tx) => ({
+  const { people, toDo, quizCount, branchCount, callCount, fees, list, roster, figuresByBranch } = await asUser(user.id, async (tx) => ({
     people: await tx
       .select({ role: memberships.role, total: count() })
       .from(memberships)
@@ -27,6 +28,10 @@ export default async function OverviewPage({ params }: PageProps<"/i/[slug]">) {
     toDo: await tx.$count(
       assignments,
       and(eq(assignments.instituteId, institute.id), eq(assignments.isActive, true), isToDo(user.id)),
+    ),
+    quizCount: await tx.$count(
+      quizzes,
+      and(eq(quizzes.instituteId, institute.id), eq(quizzes.isActive, true), isStaff ? isToMark : isToTake(user.id)),
     ),
     branchCount: await tx.$count(branches, and(eq(branches.instituteId, institute.id), eq(branches.isActive, true))),
     callCount: canManagePeople
@@ -102,6 +107,16 @@ export default async function OverviewPage({ params }: PageProps<"/i/[slug]">) {
           <ButtonLink href={`/i/${slug}/assignments?show=todo`} variant="secondary">
             {isStaff ? "Mark the work" : "See what to do"}
           </ButtonLink>
+        </Card>
+      )}
+      {quizCount > 0 && (
+        <Card className="mt-6 flex flex-wrap items-center justify-between gap-3">
+          <p>
+            {isStaff
+              ? `${quizCount === 1 ? "1 quiz has" : `${quizCount} quizzes have`} written answers waiting for marks.`
+              : `${quizCount === 1 ? "1 quiz is" : `${quizCount} quizzes are`} open for you now.`}
+          </p>
+          <ButtonLink href={`/i/${slug}/quizzes?show=todo`} variant="secondary">{isStaff ? "Mark the answers" : "Open quizzes"}</ButtonLink>
         </Card>
       )}
       {fees.due > 0 && (

@@ -16,6 +16,9 @@ Built so far:
 - **Assignments:** a teacher gives work to a batch with files and a private marking guide.
   Students hand in photos, a PDF or a text, and get marks and comments back, or are asked to do
   it again. The deadline can be strict, or late work can be accepted and shown as late.
+- **Quizzes and exams:** teachers share a question bank and prepare online quizzes with a time limit,
+  or type in the marks of an exam on paper. Choices and numbers are marked by themselves, written
+  answers by the teacher. Right answers and marks stay hidden until the results are released.
 - **Attendance:** a class code that changes every 10 seconds, confirmed by a live selfie or
   the phone's fingerprint lock, a distance warning, teacher approval, and staff start and
   finish times. Camera, location and fingerprint need `https` (or `localhost`).
@@ -61,6 +64,8 @@ Open http://localhost:3000. Without `SMTP_URL`, emails are not sent. They are sa
 | Enquiries, forms and admissions | All | Their own branch | No | Their own admission |
 | Fees, payments and receipts | All | Their own branch | No | See their own |
 | Give and mark assignments | All | Their own branch | Their batches | Hand in and see their own |
+| Use the question bank | Change all | Change their own questions | Change their own questions | |
+| Prepare, mark and release quizzes | All | Their own branch | Their batches | Take them and see their own results |
 | Student attendance | All | Their own branch | Their batches | Mark and see their own |
 | Staff times | All | Their own branch, not themselves | Record and see their own | No |
 | Import students, download reports | All | Their own branch | No | No |
