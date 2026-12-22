@@ -13,6 +13,9 @@ Built so far:
 - **Fees:** discounts and instalments, payments by cash, UPI, card, bank or cheque, printable
   receipts that can be cancelled but never edited, a list of who has to pay, and a
   collection report by day and month.
+- **Attendance:** a class code that changes every 10 seconds, confirmed by a live selfie or
+  the phone's fingerprint lock, a distance warning, teacher approval, and staff start and
+  finish times. Camera, location and fingerprint need `https` (or `localhost`).
 
 ## Run it on your computer
 
@@ -45,6 +48,8 @@ Open http://localhost:3000. Without `SMTP_URL`, emails are not sent. They are sa
 | Mark topics, share notes | Yes | In their own branch | In their own batches | No |
 | Enquiries, forms and admissions | All | Their own branch | No | Their own admission |
 | Fees, payments and receipts | All | Their own branch | No | See their own |
+| Student attendance | All | Their own branch | Their batches | Mark and see their own |
+| Staff times | All | Their own branch, not themselves | Record and see their own | No |
 | See the activity record | All | Their own branch | No | No |
 | Change institute settings | Yes | No | No | No |
 

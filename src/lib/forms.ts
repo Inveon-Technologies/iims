@@ -250,3 +250,10 @@ export const paymentForm = z
 export const cancelForm = z.object({
   reason: z.string().trim().min(2, "Say why.").max(200, "Use at most 200 characters."),
 });
+
+export const punchForm = z.object({
+  membershipId: z.uuid("Choose a person."),
+  kind: z.enum(["in", "out"], "Choose start or finish."),
+  day,
+  time: clock,
+});

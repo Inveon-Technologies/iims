@@ -3,9 +3,10 @@ import { and, eq, gt, isNull } from "drizzle-orm";
 import { ActionForm, FormField, FormSelect } from "@/components/action-form";
 import { Badge, Card, Notice, PageTitle } from "@/components/ui";
 import { asUser } from "@/db";
-import { branches, invitations, memberDirectory, type MemberRole } from "@/db/schema";
+import { branches, invitations, memberDirectory, memberPhones, type MemberRole } from "@/db/schema";
 import { requireManager } from "@/lib/access";
 import { roleLabels } from "@/lib/roles";
+import { forgetPhone } from "../attendance/actions";
 import { cancelInvitation, invitePerson, setMemberStatus } from "./actions";
 
 export const metadata: Metadata = { title: "People" };
@@ -16,12 +17,20 @@ export default async function PeoplePage({ params }: PageProps<"/i/[slug]/people
   const { slug } = await params;
   const { user, institute, isOwner, adminBranchIds } = await requireManager(slug);
 
-  const { people, open, branchList } = await asUser(user.id, async (tx) => ({
+  const { people, open, branchList, phones } = await asUser(user.id, async (tx) => ({
     people: await tx
       .select()
       .from(memberDirectory)
       .where(eq(memberDirectory.instituteId, institute.id))
       .orderBy(memberDirectory.role, memberDirectory.name),
+    phones: new Set(
+      (
+        await tx
+          .select({ id: memberPhones.membershipId })
+          .from(memberPhones)
+          .where(and(eq(memberPhones.instituteId, institute.id), eq(memberPhones.isActive, true)))
+      ).map((phone) => phone.id),
+    ),
     open: await tx
       .select({
         id: invitations.id,
@@ -129,21 +138,30 @@ export default async function PeoplePage({ params }: PageProps<"/i/[slug]/people
                 </p>
               </div>
               {person.userId !== user.id && manages(person.branchId, person.role) && (
-                <form
-                  action={setMemberStatus.bind(
-                    null,
-                    slug,
-                    person.id,
-                    person.status === "active" ? "suspended" : "active",
+                <div className="flex flex-wrap gap-x-5">
+                  {phones.has(person.id) && (
+                    <form action={forgetPhone.bind(null, slug, person.id)}>
+                      <button className={rowButton} aria-label={`Allow a new phone for ${person.name}`}>
+                        Allow a new phone
+                      </button>
+                    </form>
                   )}
-                >
-                  <button
-                    className={rowButton}
-                    aria-label={`${person.status === "active" ? "Stop" : "Restore"} access for ${person.name}`}
+                  <form
+                    action={setMemberStatus.bind(
+                      null,
+                      slug,
+                      person.id,
+                      person.status === "active" ? "suspended" : "active",
+                    )}
                   >
-                    {person.status === "active" ? "Stop access" : "Restore access"}
-                  </button>
-                </form>
+                    <button
+                      className={rowButton}
+                      aria-label={`${person.status === "active" ? "Stop" : "Restore"} access for ${person.name}`}
+                    >
+                      {person.status === "active" ? "Stop access" : "Restore access"}
+                    </button>
+                  </form>
+                </div>
               )}
             </li>
           ))}
