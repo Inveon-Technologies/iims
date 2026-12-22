@@ -1,0 +1,9 @@
+node_modules
+.next
+.git
+.env*
+.mail
+backups
+test-results
+playwright-report
+test-results-mail

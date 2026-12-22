@@ -1,0 +1,52 @@
+name: Checks
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 10
+    env:
+      ADMIN_URL: postgres://postgres:postgres@localhost:5432/postgres
+      DATABASE_OWNER_URL: postgres://lms_owner:lms_owner@localhost:5432/lms
+      DATABASE_APP_URL: postgres://lms_app:lms_app@localhost:5432/lms
+      DATABASE_AUTH_URL: postgres://lms_auth:lms_auth@localhost:5432/lms
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm audit --omit=dev --audit-level=high
+      - run: npm run lint
+      - run: npm run typecheck
+      - name: Apply migrations as the everyday owner, not a superuser
+        run: |
+          psql "$ADMIN_URL" --set=ON_ERROR_STOP=1 --file=scripts/create-database.sql
+          npm run db:migrate
+          # Every later deploy runs this again, so a second run must work too.
+          npm run db:migrate
+      - run: npm test
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+      - name: Back up and restore
+        run: |
+          psql "$ADMIN_URL" --command="create database lms_restore owner lms_owner"
+          file=$(scripts/backup.sh)
+          RESTORE_URL=postgres://lms_owner:lms_owner@localhost:5432/lms_restore scripts/restore-check.sh "$file"

@@ -1,0 +1,117 @@
+import Link from "next/link";
+import type { ComponentProps, ReactNode } from "react";
+
+const buttonStyles = {
+  primary: "bg-teal-700 text-white hover:bg-teal-800",
+  secondary: "border border-stone-300 bg-white text-stone-800 hover:bg-stone-100",
+};
+const buttonBase =
+  "inline-flex min-h-11 items-center justify-center rounded-md px-4 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-60";
+
+type Variant = { variant?: keyof typeof buttonStyles };
+
+export function Button({ variant = "primary", className = "", ...props }: ComponentProps<"button"> & Variant) {
+  return <button className={`${buttonBase} ${buttonStyles[variant]} ${className}`} {...props} />;
+}
+
+export function ButtonLink({ variant = "primary", className = "", ...props }: ComponentProps<typeof Link> & Variant) {
+  return <Link className={`${buttonBase} ${buttonStyles[variant]} ${className}`} {...props} />;
+}
+
+export function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
+  return <section className={`rounded-lg border border-stone-200 bg-white p-5 ${className}`}>{children}</section>;
+}
+
+export function PageTitle({ title, children }: { title: string; children?: ReactNode }) {
+  return (
+    <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+      <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
+      {children}
+    </div>
+  );
+}
+
+export function Notice({ tone, children }: { tone: "error" | "success" | "info"; children: ReactNode }) {
+  const styles = {
+    error: "border-red-300 bg-red-50 text-red-900",
+    success: "border-teal-300 bg-teal-50 text-teal-900",
+    info: "border-stone-300 bg-stone-100 text-stone-800",
+  };
+  return (
+    <div role={tone === "error" ? "alert" : "status"} className={`rounded-md border px-4 py-3 text-sm ${styles[tone]}`}>
+      {children}
+    </div>
+  );
+}
+
+export function Badge({ children, muted = false }: { children: ReactNode; muted?: boolean }) {
+  return (
+    <span
+      className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-medium ${
+        muted ? "bg-stone-200 text-stone-700" : "bg-teal-100 text-teal-900"
+      }`}
+    >
+      {children}
+    </span>
+  );
+}
+
+const inputStyles =
+  "block min-h-11 w-full rounded-md border border-stone-400 bg-white px-3 py-2 text-base aria-invalid:border-red-600";
+
+type FieldProps = { label: string; name: string; hint?: string; error?: string };
+
+function FieldFrame({ label, name, hint, error, children }: FieldProps & { children: ReactNode }) {
+  return (
+    <div>
+      <label htmlFor={name} className="mb-1.5 block text-sm font-medium">
+        {label}
+      </label>
+      {children}
+      {hint && (
+        <p id={`${name}-hint`} className="mt-1.5 text-sm text-stone-600">
+          {hint}
+        </p>
+      )}
+      {error && (
+        <p id={`${name}-error`} className="mt-1.5 text-sm text-red-700">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+const described = ({ name, hint, error }: FieldProps) => ({
+  id: name,
+  name,
+  "aria-invalid": error ? true : undefined,
+  "aria-describedby": [hint && `${name}-hint`, error && `${name}-error`].filter(Boolean).join(" ") || undefined,
+});
+
+export function Field({ label, name, hint, error, ...props }: FieldProps & Omit<ComponentProps<"input">, "name">) {
+  const frame = { label, name, hint, error };
+  return (
+    <FieldFrame {...frame}>
+      <input className={inputStyles} {...props} {...described(frame)} />
+    </FieldFrame>
+  );
+}
+
+export function SelectField({
+  label,
+  name,
+  hint,
+  error,
+  children,
+  ...props
+}: FieldProps & Omit<ComponentProps<"select">, "name">) {
+  const frame = { label, name, hint, error };
+  return (
+    <FieldFrame {...frame}>
+      <select className={inputStyles} {...props} {...described(frame)}>
+        {children}
+      </select>
+    </FieldFrame>
+  );
+}

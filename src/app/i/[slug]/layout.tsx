@@ -1,0 +1,46 @@
+import Link from "next/link";
+import { SignOutButton } from "@/components/auth-forms";
+import { InstituteNav } from "@/components/institute-nav";
+import { requireInstitute } from "@/lib/access";
+
+export default async function InstituteLayout({ children, params }: LayoutProps<"/i/[slug]">) {
+  const { slug } = await params;
+  const { institute, isOwner, canManagePeople, user } = await requireInstitute(slug);
+  const base = `/i/${slug}`;
+  const links = [
+    { href: base, label: "Overview" },
+    { href: `${base}/branches`, label: "Branches" },
+    ...(canManagePeople
+      ? [
+          { href: `${base}/people`, label: "People" },
+          { href: `${base}/activity`, label: "Activity" },
+        ]
+      : []),
+    ...(isOwner ? [{ href: `${base}/settings`, label: "Settings" }] : []),
+  ];
+
+  return (
+    <>
+      <header className="border-b border-stone-200 bg-white">
+        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-x-6 px-4 pt-3">
+          <Link href="/" className="flex min-h-11 items-center gap-3 font-semibold" title="Your institutes">
+            <span
+              aria-hidden
+              className="grid size-9 place-items-center rounded-md bg-(--brand) text-white"
+              style={{ "--brand": institute.brandColor } as React.CSSProperties}
+            >
+              {institute.name.charAt(0).toUpperCase()}
+            </span>
+            {institute.name}
+          </Link>
+          <div className="flex items-center gap-4 text-sm text-stone-600">
+            <span>{user.name}</span>
+            <SignOutButton />
+          </div>
+          <InstituteNav links={links} />
+        </div>
+      </header>
+      <main className="mx-auto max-w-5xl px-4 py-8">{children}</main>
+    </>
+  );
+}
