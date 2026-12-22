@@ -4,7 +4,7 @@
  */
 import { sql } from "drizzle-orm";
 import {
-  bigint, boolean, customType, date, doublePrecision, integer, jsonb, pgEnum, pgSchema, pgTable, pgView,
+  bigint, boolean, customType, date, doublePrecision, integer, jsonb, numeric, pgEnum, pgSchema, pgTable, pgView,
   smallint, text, time as clockTime, timestamp, uuid,
 } from "drizzle-orm/pg-core";
 
@@ -629,6 +629,73 @@ export const onlinePayments = pgTable("online_payments", {
   createdAt: createdAt(),
 });
 
+// Assignments and marks ---------------------------------------------------------------
+
+export const submissionStatus = pgEnum("submission_status", ["draft", "handed_in", "redo", "returned"]);
+export type SubmissionStatus = (typeof submissionStatus.enumValues)[number];
+export const fileKind = pgEnum("file_kind", ["pdf", "jpeg"]);
+export type FileKind = (typeof fileKind.enumValues)[number];
+
+export const assignments = pgTable("assignments", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  instituteId: uuid("institute_id").notNull(),
+  branchId: uuid("branch_id").notNull(),
+  batchId: uuid("batch_id").notNull(),
+  topicId: uuid("topic_id"),
+  name: text("name").notNull(),
+  instructions: text("instructions"),
+  maxMarks: integer("max_marks").notNull(),
+  dueAt: time("due_at").notNull(),
+  allowLate: boolean("allow_late").notNull().default(true),
+  isActive: boolean("is_active").notNull().default(true),
+  createdBy: text("created_by").notNull(),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+/** Seen only by those who teach or manage the batch. */
+export const assignmentGuides = pgTable("assignment_guides", {
+  assignmentId: uuid("assignment_id").primaryKey(),
+  batchId: uuid("batch_id").notNull(),
+  guide: text("guide").notNull(),
+  updatedAt: updatedAt(),
+});
+
+/** Only database functions change it. */
+export const submissions = pgTable("submissions", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  instituteId: uuid("institute_id").notNull(),
+  branchId: uuid("branch_id").notNull(),
+  batchId: uuid("batch_id").notNull(),
+  assignmentId: uuid("assignment_id").notNull(),
+  membershipId: uuid("membership_id").notNull(),
+  name: text("name").notNull(),
+  status: submissionStatus("status").notNull(),
+  answer: text("answer"),
+  handedInAt: time("handed_in_at"),
+  isLate: boolean("is_late").notNull(),
+  marks: numeric("marks", { mode: "number" }),
+  feedback: text("feedback"),
+  markedBy: text("marked_by"),
+  markedAt: time("marked_at"),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+/** Files can be large, so read the content only to send it to someone. */
+export const assignmentFiles = pgTable("assignment_files", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  instituteId: uuid("institute_id").notNull(),
+  batchId: uuid("batch_id").notNull(),
+  assignmentId: uuid("assignment_id").notNull(),
+  submissionId: uuid("submission_id"),
+  name: text("name").notNull(),
+  kind: fileKind("kind").notNull(),
+  size: integer("size").notNull(),
+  content: bytes("content").notNull(),
+  createdAt: createdAt(),
+});
+
 export type EntityType =
   | "institute" | "branch" | "member" | "invitation"
   | "course" | "subject" | "course_subject" | "chapter" | "topic"
@@ -637,7 +704,8 @@ export type EntityType =
   | "fee_plan" | "payment"
   | "class_session" | "attendance" | "staff_punch" | "member_phone"
   | "message_settings" | "export"
-  | "payment_settings" | "subscription" | "support_visit";
+  | "payment_settings" | "subscription" | "support_visit"
+  | "assignment" | "submission";
 
 export const auditEntries = pgView("audit_entries", {
   id: bigint("id", { mode: "number" }).notNull(),

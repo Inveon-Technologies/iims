@@ -40,6 +40,11 @@ const fieldLabels: Record<string, string> = {
   guardian_phone: "parent's phone",
   email_ok: "choice about emails",
   whatsapp_ok: "choice about WhatsApp messages",
+  topic_id: "topic",
+  instructions: "instructions",
+  max_marks: "highest marks",
+  due_at: "deadline",
+  allow_late: "rule about late work",
 };
 
 const feeLabels: Record<string, string> = {
@@ -102,6 +107,8 @@ export function describeChange({ action, entityType, changes, subject, context }
         return "from Inveon support opened your subscription details.";
       case "export":
         return `downloaded the spreadsheet ${subject}.`;
+      case "assignment":
+        return `gave the assignment ${changes.name}.`;
       case "batch_note":
         return `shared the note ${changes.title} with the batch ${context}.`;
     }
@@ -119,6 +126,7 @@ export function describeChange({ action, entityType, changes, subject, context }
     if (entityType === "course" || entityType === "batch" || entityType === "enquiry_form") {
       return `${active ? "reopened" : "closed"} the ${entityType.replace("_", " ")} ${subject}.`;
     }
+    if (entityType === "assignment") return `${active ? "brought back" : "removed"} the assignment ${subject}.`;
     if (entityType === "chapter" || entityType === "topic") return `removed the ${entityType} ${subject} from ${context}.`;
     return active ? `added ${subject} back to ${group}.` : `removed ${subject} from ${group}.`;
   }
@@ -145,6 +153,10 @@ export function describeChange({ action, entityType, changes, subject, context }
     return newValue(changes.left_on) ? `marked ${subject} as left.` : `marked ${subject} as back.`;
   }
   if (entityType === "class_session") return `finished attendance for the batch ${subject}.`;
+  if (entityType === "submission") {
+    const marks = newValue(changes.marks);
+    return marks === null ? `took back the marks of ${subject} to ask for the work again.` : `corrected the marks of ${subject} to ${marks}.`;
+  }
   if (entityType === "attendance") return `corrected ${subject} to ${newValue(changes.status)}.`;
   if (entityType === "staff_punch") return `${newValue(changes.status)} a time of ${subject}.`;
   if (entityType === "message_settings") return "changed the reminder settings.";

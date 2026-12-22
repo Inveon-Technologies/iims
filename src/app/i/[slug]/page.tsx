@@ -3,8 +3,9 @@ import { BatchCard } from "@/components/batch-card";
 import { BranchFigures } from "@/components/branch-figures";
 import { Badge, ButtonLink, Card, PageTitle } from "@/components/ui";
 import { asUser } from "@/db";
-import { branches, enquiries, memberships } from "@/db/schema";
+import { assignments, branches, enquiries, memberships } from "@/db/schema";
 import { requireInstitute } from "@/lib/access";
+import { isToDo } from "@/lib/assignments";
 import { loadBatches } from "@/lib/batch-list";
 import { loadBranchFigures } from "@/lib/dashboard";
 import { loadDue } from "@/lib/fees";
@@ -17,12 +18,16 @@ export default async function OverviewPage({ params }: PageProps<"/i/[slug]">) {
   const { user, institute, roles, isOwner, isStaff, canManagePeople } = await requireInstitute(slug);
 
   const now = today(institute.timezone);
-  const { people, branchCount, callCount, fees, list, roster, figuresByBranch } = await asUser(user.id, async (tx) => ({
+  const { people, toDo, branchCount, callCount, fees, list, roster, figuresByBranch } = await asUser(user.id, async (tx) => ({
     people: await tx
       .select({ role: memberships.role, total: count() })
       .from(memberships)
       .where(and(eq(memberships.instituteId, institute.id), eq(memberships.status, "active")))
       .groupBy(memberships.role),
+    toDo: await tx.$count(
+      assignments,
+      and(eq(assignments.instituteId, institute.id), eq(assignments.isActive, true), isToDo(user.id)),
+    ),
     branchCount: await tx.$count(branches, and(eq(branches.instituteId, institute.id), eq(branches.isActive, true))),
     callCount: canManagePeople
       ? await tx.$count(
@@ -84,6 +89,18 @@ export default async function OverviewPage({ params }: PageProps<"/i/[slug]">) {
           </p>
           <ButtonLink href={`/i/${slug}/enquiries`} variant="secondary">
             See who to call
+          </ButtonLink>
+        </Card>
+      )}
+      {toDo > 0 && (
+        <Card className="mt-6 flex flex-wrap items-center justify-between gap-3">
+          <p>
+            {isStaff
+              ? `${toDo === 1 ? "1 assignment has" : `${toDo} assignments have`} work waiting for marks.`
+              : `You have ${toDo === 1 ? "1 assignment" : `${toDo} assignments`} to hand in.`}
+          </p>
+          <ButtonLink href={`/i/${slug}/assignments?show=todo`} variant="secondary">
+            {isStaff ? "Mark the work" : "See what to do"}
           </ButtonLink>
         </Card>
       )}
