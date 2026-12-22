@@ -119,3 +119,40 @@ export async function createPeople() {
     },
   };
 }
+
+/**
+ * Branch A1 gets two batches. Morning has teacherA1, studentA1 and studentA1b, and its course has one topic.
+ * Evening has teacherA1b and studentA1c, and another course.
+ */
+export async function addClasses({ as, owner, addUser, join, instituteA, branchA1 }: Awaited<ReturnType<typeof createPeople>>) {
+  for (const [name, role] of [["teacherA1b", "teacher"], ["studentA1b", "student"], ["studentA1c", "student"]]) {
+    await addUser(name);
+    await join("adminA1", name, role, instituteA, branchA1);
+  }
+  const { rows } = await owner.query("select id, user_id from memberships");
+  const member: Record<string, string> = Object.fromEntries(rows.map((row) => [row.user_id, row.id]));
+  const add = async (person: string, table: string, row: Record<string, unknown>) => {
+    const full = { id: randomUUID(), institute_id: instituteA, ...row };
+    const places = Object.keys(full).map((_, index) => `$${index + 1}`);
+    await as(person, (db) => db.query(`insert into ${table} (${Object.keys(full)}) values (${places})`, Object.values(full)), true);
+    return full.id;
+  };
+  const course = await add("ownerA", "courses", { name: "Python" });
+  const subject = await add("ownerA", "subjects", { name: "Basics" });
+  await add("ownerA", "course_subjects", { course_id: course, subject_id: subject, position: 1 });
+  const chapter = await add("ownerA", "chapters", { subject_id: subject, name: "One", position: 1 });
+  const topic = await add("ownerA", "topics", { subject_id: subject, chapter_id: chapter, name: "Loops", position: 1 });
+  const makeBatch = async (name: string, courseId: string, people: string[]) => {
+    const batch = await add("adminA1", "batches", {
+      branch_id: branchA1, course_id: courseId, name, created_by: "adminA1",
+      starts_on: "2027-01-04", weekdays: [1], starts_at: "09:00", ends_at: "10:00",
+    });
+    for (const person of people) {
+      await add("adminA1", "batch_members", { branch_id: branchA1, batch_id: batch, membership_id: member[person] });
+    }
+    return batch;
+  };
+  const batch = await makeBatch("Morning", course, ["teacherA1", "studentA1", "studentA1b"]);
+  const otherBatch = await makeBatch("Evening", await add("ownerA", "courses", { name: "Design" }), ["teacherA1b", "studentA1c"]);
+  return { member, subject, topic, batch, otherBatch };
+}

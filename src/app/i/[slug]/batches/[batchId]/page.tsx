@@ -4,11 +4,13 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ActionForm, FormField, FormSelect } from "@/components/action-form";
 import { Badge, ButtonLink, Card, PageTitle, Progress, RowButton } from "@/components/ui";
+import { QuizList } from "@/components/quiz-list";
 import { WorkBadge } from "@/components/work-badge";
 import { asUser } from "@/db";
-import { assignments, batches, batchNotes, batchRoster, branches, courses, memberDirectory, memberships, submissions, topicProgress } from "@/db/schema";
+import { assignments, batches, batchNotes, batchRoster, branches, courses, memberDirectory, memberships, quizzes, submissions, topicProgress } from "@/db/schema";
 import { requireId, requireInstitute } from "@/lib/access";
 import { formatMoment } from "@/lib/assignments";
+import { loadQuizzes } from "@/lib/quizzes";
 import { formatDay, formatDays, formatTimes, loadSyllabus } from "@/lib/teaching";
 import { addBatchMembers, addNote, removeBatchMember, removeNote, setTopicDone } from "../actions";
 
@@ -57,6 +59,7 @@ export default async function BatchPage({ params }: PageProps<"/i/[slug]/batches
         )
         .where(and(eq(assignments.batchId, batchId), eq(assignments.isActive, true)))
         .orderBy(desc(assignments.dueAt)),
+      quizzes: await loadQuizzes(tx, user.id, eq(quizzes.batchId, batchId)),
       roster: await tx.select().from(batchRoster).where(eq(batchRoster.batchId, batchId)).orderBy(asc(batchRoster.name)),
       // Managers choose from the whole branch, teachers from students they already teach.
       candidates: manages
@@ -203,6 +206,18 @@ export default async function BatchPage({ params }: PageProps<"/i/[slug]/batches
                 </li>
               ))}
             </ul>
+          </Card>
+          <Card>
+            <h2 className="font-semibold">Quizzes and exams</h2>
+            {canEdit && (
+              <div className="mt-3 flex flex-wrap gap-3">
+                <ButtonLink href={`/i/${slug}/batches/${batch.id}/quizzes/new`} variant="secondary">Prepare a quiz</ButtonLink>
+                <ButtonLink href={`/i/${slug}/batches/${batch.id}/quizzes/new?mode=paper`} variant="secondary">Add an exam on paper</ButtonLink>
+                <ButtonLink href={`/i/${slug}/batches/${batch.id}/marks`} variant="secondary">Mark sheet</ButtonLink>
+              </div>
+            )}
+            {data.quizzes.length === 0 && <p className="mt-2 text-stone-600">No quizzes yet.</p>}
+            <QuizList slug={slug} rows={data.quizzes} timezone={institute.timezone} leads={() => canEdit} />
           </Card>
           {groups.map(({ role, title, people, candidates }) => (
             // A student sees only their own name here, so the list would mean nothing to them.

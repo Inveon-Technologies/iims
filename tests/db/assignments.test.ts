@@ -1,7 +1,7 @@
 /** Tries to see or change assignments, work and marks that belong to someone else, or at the wrong time. */
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
-import { createPeople } from "./people";
+import { addClasses, createPeople } from "./people";
 
 let people: Awaited<ReturnType<typeof createPeople>>;
 let { as, count, owner } = {} as typeof people;
@@ -44,30 +44,7 @@ beforeAll(async () => {
   people = await createPeople();
   ({ as, count, owner } = people);
   ({ instituteA, branchA1 } = people);
-  for (const [name, role] of [["teacherA1b", "teacher"], ["studentA1b", "student"], ["studentA1c", "student"]]) {
-    await people.addUser(name);
-    await people.join("adminA1", name, role, instituteA, branchA1);
-  }
-  const { rows } = await owner.query("select id, user_id from memberships");
-  member = Object.fromEntries(rows.map((row) => [row.user_id, row.id]));
-
-  const course = await add("ownerA", "courses", { institute_id: instituteA, name: "Python" });
-  const subject = await add("ownerA", "subjects", { institute_id: instituteA, name: "Basics" });
-  await add("ownerA", "course_subjects", { institute_id: instituteA, course_id: course, subject_id: subject, position: 1 });
-  const chapter = await add("ownerA", "chapters", { institute_id: instituteA, subject_id: subject, name: "One", position: 1 });
-  topic = await add("ownerA", "topics", { institute_id: instituteA, subject_id: subject, chapter_id: chapter, name: "Loops", position: 1 });
-  const unused = await add("ownerA", "courses", { institute_id: instituteA, name: "Design" });
-  const makeBatch = (name: string, courseId: string) =>
-    add("adminA1", "batches", {
-      institute_id: instituteA, branch_id: branchA1, course_id: courseId, name, created_by: "adminA1",
-      starts_on: "2027-01-04", weekdays: [1], starts_at: "09:00", ends_at: "10:00",
-    });
-  batch = await makeBatch("Morning", course);
-  otherBatch = await makeBatch("Evening", unused);
-  const place = (batchId: string, person: string) =>
-    add("adminA1", "batch_members", { institute_id: instituteA, branch_id: branchA1, batch_id: batchId, membership_id: member[person] });
-  for (const person of ["teacherA1", "studentA1", "studentA1b"]) await place(batch, person);
-  for (const person of ["teacherA1b", "studentA1c"]) await place(otherBatch, person);
+  ({ member, topic, batch, otherBatch } = await addClasses(people));
 }, 60_000);
 
 beforeEach(async () => {

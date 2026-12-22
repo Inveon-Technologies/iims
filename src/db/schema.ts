@@ -696,6 +696,124 @@ export const assignmentFiles = pgTable("assignment_files", {
   createdAt: createdAt(),
 });
 
+// Question bank, quizzes and exams ---------------------------------------------------
+
+export const questionKind = pgEnum("question_kind", ["one", "many", "number", "written"]);
+export type QuestionKind = (typeof questionKind.enumValues)[number];
+export const quizMode = pgEnum("quiz_mode", ["online", "paper"]);
+export type QuizMode = (typeof quizMode.enumValues)[number];
+
+/** The bank of the institute, which only its staff can read. */
+export const questions = pgTable("questions", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  instituteId: uuid("institute_id").notNull(),
+  subjectId: uuid("subject_id").notNull(),
+  topicId: uuid("topic_id"),
+  kind: questionKind("kind").notNull(),
+  body: text("body").notNull(),
+  options: text("options").array().notNull().default([]),
+  correct: smallint("correct").array().notNull().default([]),
+  answer: numeric("answer", { mode: "number" }),
+  tolerance: numeric("tolerance", { mode: "number" }).notNull().default(0),
+  explanation: text("explanation"),
+  isActive: boolean("is_active").notNull().default(true),
+  createdBy: text("created_by").notNull(),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+export const quizzes = pgTable("quizzes", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  instituteId: uuid("institute_id").notNull(),
+  branchId: uuid("branch_id").notNull(),
+  batchId: uuid("batch_id").notNull(),
+  mode: quizMode("mode").notNull(),
+  name: text("name").notNull(),
+  instructions: text("instructions"),
+  opensAt: time("opens_at").notNull(),
+  closesAt: time("closes_at"),
+  minutes: integer("minutes"),
+  paperMarks: integer("paper_marks"),
+  wrongMarks: numeric("wrong_marks", { mode: "number" }).notNull().default(0),
+  shuffle: boolean("shuffle").notNull().default(true),
+  autoRelease: boolean("auto_release").notNull().default(true),
+  publishedAt: time("published_at"),
+  releasedAt: time("released_at"),
+  isActive: boolean("is_active").notNull().default(true),
+  createdBy: text("created_by").notNull(),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+/** Copies of questions from the bank. Only database functions change this and the tables below. */
+export const quizQuestions = pgTable("quiz_questions", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  batchId: uuid("batch_id").notNull(),
+  quizId: uuid("quiz_id").notNull(),
+  questionId: uuid("question_id").notNull(),
+  position: integer("position").notNull(),
+  kind: questionKind("kind").notNull(),
+  body: text("body").notNull(),
+  options: text("options").array().notNull(),
+  marks: numeric("marks", { mode: "number" }).notNull(),
+});
+
+/** Right answers. A student can read them only after the results are out. */
+export const quizKeys = pgTable("quiz_keys", {
+  quizQuestionId: uuid("quiz_question_id").primaryKey(),
+  batchId: uuid("batch_id").notNull(),
+  quizId: uuid("quiz_id").notNull(),
+  correct: smallint("correct").array().notNull(),
+  answer: numeric("answer", { mode: "number" }),
+  tolerance: numeric("tolerance", { mode: "number" }).notNull(),
+  explanation: text("explanation"),
+});
+
+export const attempts = pgTable("attempts", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  batchId: uuid("batch_id").notNull(),
+  branchId: uuid("branch_id").notNull(),
+  quizId: uuid("quiz_id").notNull(),
+  membershipId: uuid("membership_id").notNull(),
+  name: text("name").notNull(),
+  startedAt: time("started_at").notNull(),
+  endsAt: time("ends_at").notNull(),
+  handedInAt: time("handed_in_at"),
+});
+
+export const attemptAnswers = pgTable("attempt_answers", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  batchId: uuid("batch_id").notNull(),
+  quizId: uuid("quiz_id").notNull(),
+  attemptId: uuid("attempt_id").notNull(),
+  quizQuestionId: uuid("quiz_question_id").notNull(),
+  chosen: smallint("chosen").array(),
+  number: numeric("number", { mode: "number" }),
+  written: text("written"),
+  savedAt: time("saved_at").notNull(),
+});
+
+/** Kept apart from the answers, because students see their marks only after the results are out. */
+export const answerMarks = pgTable("answer_marks", {
+  answerId: uuid("answer_id").primaryKey(),
+  batchId: uuid("batch_id").notNull(),
+  quizId: uuid("quiz_id").notNull(),
+  attemptId: uuid("attempt_id").notNull(),
+  marks: numeric("marks", { mode: "number" }).notNull(),
+});
+
+export const paperResults = pgTable("paper_results", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  instituteId: uuid("institute_id").notNull(),
+  branchId: uuid("branch_id").notNull(),
+  batchId: uuid("batch_id").notNull(),
+  quizId: uuid("quiz_id").notNull(),
+  membershipId: uuid("membership_id").notNull(),
+  name: text("name").notNull(),
+  marks: numeric("marks", { mode: "number" }),
+  updatedAt: updatedAt(),
+});
+
 export type EntityType =
   | "institute" | "branch" | "member" | "invitation"
   | "course" | "subject" | "course_subject" | "chapter" | "topic"
@@ -705,7 +823,7 @@ export type EntityType =
   | "class_session" | "attendance" | "staff_punch" | "member_phone"
   | "message_settings" | "export"
   | "payment_settings" | "subscription" | "support_visit"
-  | "assignment" | "submission";
+  | "assignment" | "submission" | "quiz" | "paper_result";
 
 export const auditEntries = pgView("audit_entries", {
   id: bigint("id", { mode: "number" }).notNull(),

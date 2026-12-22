@@ -45,6 +45,13 @@ const fieldLabels: Record<string, string> = {
   max_marks: "highest marks",
   due_at: "deadline",
   allow_late: "rule about late work",
+  opens_at: "start",
+  closes_at: "end",
+  minutes: "time limit",
+  paper_marks: "highest marks",
+  wrong_marks: "marks for wrong answers",
+  shuffle: "order of questions",
+  auto_release: "rule about results",
 };
 
 const feeLabels: Record<string, string> = {
@@ -109,6 +116,8 @@ export function describeChange({ action, entityType, changes, subject, context }
         return `downloaded the spreadsheet ${subject}.`;
       case "assignment":
         return `gave the assignment ${changes.name}.`;
+      case "quiz":
+        return `prepared the ${changes.mode === "paper" ? "exam" : "quiz"} ${changes.name}.`;
       case "batch_note":
         return `shared the note ${changes.title} with the batch ${context}.`;
     }
@@ -126,7 +135,7 @@ export function describeChange({ action, entityType, changes, subject, context }
     if (entityType === "course" || entityType === "batch" || entityType === "enquiry_form") {
       return `${active ? "reopened" : "closed"} the ${entityType.replace("_", " ")} ${subject}.`;
     }
-    if (entityType === "assignment") return `${active ? "brought back" : "removed"} the assignment ${subject}.`;
+    if (entityType === "assignment" || entityType === "quiz") return `${active ? "brought back" : "removed"} the ${entityType} ${subject}.`;
     if (entityType === "chapter" || entityType === "topic") return `removed the ${entityType} ${subject} from ${context}.`;
     return active ? `added ${subject} back to ${group}.` : `removed ${subject} from ${group}.`;
   }
@@ -156,6 +165,14 @@ export function describeChange({ action, entityType, changes, subject, context }
   if (entityType === "submission") {
     const marks = newValue(changes.marks);
     return marks === null ? `took back the marks of ${subject} to ask for the work again.` : `corrected the marks of ${subject} to ${marks}.`;
+  }
+  if (entityType === "paper_result") {
+    const marks = newValue(changes.marks);
+    return `corrected an exam result of ${subject} to ${marks === null ? "absent" : `${marks} marks`}.`;
+  }
+  if (entityType === "quiz" && "released_at" in changes) return `released the results of ${subject}.`;
+  if (entityType === "quiz" && "published_at" in changes) {
+    return newValue(changes.published_at) ? `showed ${subject} to the students.` : `hid ${subject} from the students.`;
   }
   if (entityType === "attendance") return `corrected ${subject} to ${newValue(changes.status)}.`;
   if (entityType === "staff_punch") return `${newValue(changes.status)} a time of ${subject}.`;

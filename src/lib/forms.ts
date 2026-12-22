@@ -339,3 +339,68 @@ export const markForm = z.object({
 export const redoForm = z.object({ feedback: feedback.refine((text) => text !== null, "Say what to change.") });
 
 export const answerForm = z.object({ answer: optionalText(5000) });
+
+const decimal = z.string().trim().regex(/^-?\d{1,12}(\.\d{1,6})?$/, "Enter a number.").transform(Number);
+const emptyAs = <T>(value: T) => z.literal("").transform(() => value);
+
+/** The options arrive as option1 and right1, option2 and right2, and so on. Empty ones are left out. */
+export const questionForm = z
+  .object({
+    kind: z.enum(["one", "many", "number", "written"], "Choose a kind."),
+    // A subject, or a subject and one of its topics.
+    place: z.string().regex(/^[0-9a-f-]{36}(\/[0-9a-f-]{36})?$/, "Choose a subject."),
+    body: z.string().trim().min(2, "Write the question.").max(2000, "Use at most 2000 characters."),
+    explanation: optionalText(2000),
+    answer: z.union([emptyAs(null), decimal], "Enter a number.").default(null),
+    tolerance: z.union([emptyAs(0), decimal.refine((value) => value >= 0)], "Enter zero or more.").default(0),
+  })
+  .loose()
+  .transform(({ kind, place, body, explanation, answer, tolerance, ...rest }, context) => {
+    const [subjectId, topicId = null] = place.split("/");
+    const base = { kind, subjectId, topicId, body, explanation, options: [] as string[], correct: [] as number[], answer: null as number | null, tolerance: 0 };
+    const problem = (path: string, message: string) => context.addIssue({ code: "custom", path: [path], message });
+    if (kind === "number") {
+      if (answer === null) problem("answer", "Enter the right answer.");
+      return { ...base, answer, tolerance };
+    }
+    if (kind === "written") return base;
+    for (let place = 1; place <= 8; place++) {
+      const text = String(rest[`option${place}`] ?? "").trim();
+      const isRight = rest[`right${place}`] === "on";
+      if (!text && isRight) problem(`option${place}`, "Write this option, or take the tick away.");
+      if (!text) continue;
+      if (text.length > 500) problem(`option${place}`, "Use at most 500 characters.");
+      base.options.push(text);
+      if (isRight) base.correct.push(base.options.length);
+    }
+    if (base.options.length < 2) problem("option2", "Write at least two options.");
+    else if (base.correct.length === 0) problem("option1", "Tick the right answer.");
+    else if (kind === "one" && base.correct.length > 1) problem("option1", "Tick only one, or choose several right answers above.");
+    return base;
+  });
+
+const quizName = z.string().trim().min(2, "Enter at least 2 characters.").max(200, "Use at most 200 characters.");
+
+export const quizForm = z
+  .object({
+    name: quizName,
+    instructions: optionalText(5000),
+    openDay: day, openTime: clock, closeDay: day, closeTime: clock,
+    minutes: z.union([emptyAs(null), z.coerce.number().int().min(1).max(600)], "Use 1 to 600 minutes, or leave it empty.").default(null),
+    wrongMarks: z.union([emptyAs(0), decimal.refine((value) => value >= 0 && value <= 100)], "Use a number from 0 to 100.").default(0),
+    shuffle: ticked,
+    autoRelease: ticked,
+  })
+  .refine((quiz) => `${quiz.closeDay} ${quiz.closeTime.slice(0, 5)}` > `${quiz.openDay} ${quiz.openTime.slice(0, 5)}`, {
+    message: "Close after the opening time.", path: ["closeDay"],
+  });
+
+export const examForm = z.object({
+  name: quizName,
+  instructions: optionalText(5000),
+  openDay: day, openTime: clock,
+  paperMarks: z.coerce.number("Enter a number.").int("Enter a whole number.").min(1, "Enter at least 1.").max(1000, "Use at most 1,000."),
+});
+
+export const questionMarks = decimal.refine((value) => value > 0 && value <= 100, "Use a number up to 100.");
+export const givenMarks = decimal.refine((value) => value >= 0, "Enter zero or more.");
