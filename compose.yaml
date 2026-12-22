@@ -1,0 +1,12 @@
+# PostgreSQL for development. The app itself runs with "npm run dev".
+services:
+  database:
+    image: postgres:16
+    environment:
+      POSTGRES_PASSWORD: postgres
+    ports: ["127.0.0.1:5432:5432"]
+    volumes:
+      - database:/var/lib/postgresql/data
+      - ./scripts/create-database.sql:/docker-entrypoint-initdb.d/create-database.sql:ro
+volumes:
+  database:

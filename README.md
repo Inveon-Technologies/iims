@@ -1,1 +1,78 @@
-# INVEON LMS
+# Inveon LMS
+
+A subscription platform on which an institute runs all its branches.
+
+This is Phase 0, the foundation: sign-in, institutes, branches, four roles, separate data
+for each customer, a record of every change, and backups.
+
+## Run it on your computer
+
+You need Node.js 22 or later and Docker.
+
+```sh
+npm install
+docker compose up -d
+cp .env.example .env      # then fill in AUTH_SECRET
+npm run db:migrate
+npm run dev
+```
+
+Open http://localhost:3000. Without `SMTP_URL`, emails are not sent. They are saved in
+`.mail/`, and each file contains the link you need.
+
+## Who can do what
+
+| | Owner | Branch admin | Teacher | Student |
+| --- | --- | --- | --- | --- |
+| See branches | All | Their own | Their own | Their own |
+| Add, close or reopen a branch | Yes | No | No | No |
+| Edit branch details and attendance location | Yes | Their own | No | No |
+| Invite branch admins | Yes | No | No | No |
+| Invite teachers and students | Yes | To their own branch | No | No |
+| Stop or restore access | Everyone but owners | Teachers and students in their branch | No | No |
+| See the activity record | All | Their own branch | No | No |
+| Change institute settings | Yes | No | No | No |
+
+One person can belong to several branches or institutes with the same login.
+
+## How data is kept separate
+
+PostgreSQL enforces the table above itself, using row-level security in
+`db/migrations/0002_institutes.sql`. The app uses two limited database users:
+
+- `lms_app` reads and changes institute data, and only through those rules.
+- `lms_auth` handles sign-in and cannot see institute data.
+
+Always query institute data through `asUser(userId, ...)` in `src/db`. A query made any
+other way returns nothing. When you add a table, enable row-level security on it, write its
+policies, attach the `record_change` trigger, and extend `tests/db/isolation.test.ts`. A
+test fails if a table has no row-level security.
+
+## Checks
+
+| Command | What it does |
+| --- | --- |
+| `npm run lint` and `npm run typecheck` | Code checks |
+| `npm test` | Unit tests, and tests that try to cross every data boundary |
+| `npm run build && npm run test:e2e` | Real browser tests, on desktop and phone sizes |
+
+Tests create their own databases and remove them. They need an admin user on the database
+server; set `TEST_DATABASE_URL` if yours is not the one from `compose.yaml`. The browser
+tests need `npx playwright install chromium` once. All of this runs on every pull request.
+
+## Put it live
+
+1. On the database server, run `scripts/create-database.sql` with a strong password.
+2. Set every value in `.env.example`, with strong, different passwords and an `https` address.
+3. Build and run the `migrate` image, then the `app` image, from the `Dockerfile`.
+4. Put the app behind a proxy that sets `X-Forwarded-For` itself. Sign-in limits depend on it.
+5. Point an uptime monitor at `/api/health`, and set `ERROR_WEBHOOK_URL` for error alerts.
+6. Run `scripts/backup.sh` every day and copy the file to storage somewhere else.
+
+Never edit a migration that has already run on a live database. Add a new file instead.
+
+## Backups
+
+`scripts/backup.sh` saves the whole database to one file. `scripts/restore-check.sh` loads
+that file into a separate empty database and compares it with the live one. Run the check
+regularly, because a backup that has never been restored is only a hope.

@@ -1,0 +1,38 @@
+import "server-only";
+import { z } from "zod";
+
+const optional = z
+  .string()
+  .optional()
+  .transform((value) => value || undefined);
+
+const schema = z.object({
+  APP_URL: z.url().transform((url) => url.replace(/\/+$/, "")),
+  AUTH_SECRET: z.string().min(32, "must be at least 32 characters"),
+  DATABASE_APP_URL: z.string().min(1),
+  DATABASE_AUTH_URL: z.string().min(1),
+  SMTP_URL: optional,
+  MAIL_FROM: z.string().default("Inveon LMS <no-reply@example.com>"),
+  // Saves emails to a folder instead of sending them. For development and tests.
+  MAIL_DIR: optional,
+  GOOGLE_CLIENT_ID: optional,
+  GOOGLE_CLIENT_SECRET: optional,
+  ERROR_WEBHOOK_URL: optional,
+});
+
+type Env = z.infer<typeof schema>;
+let cached: Env | undefined;
+
+/** Read on first use, not on import, so the app can be built without secrets. */
+export function env(): Env {
+  if (cached) return cached;
+  const result = schema.safeParse(process.env);
+  if (!result.success) {
+    const problems = result.error.issues.map((issue) => `${issue.path.join(".")}: ${issue.message}`);
+    throw new Error(`Settings are missing or wrong:\n${problems.join("\n")}`);
+  }
+  if (process.env.NODE_ENV === "production" && !result.data.SMTP_URL && !result.data.MAIL_DIR) {
+    throw new Error("Set SMTP_URL so that the app can send email.");
+  }
+  return (cached = result.data);
+}

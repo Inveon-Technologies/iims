@@ -1,0 +1,11 @@
+node_modules/
+.next/
+.env
+.env.local
+.mail/
+backups/
+test-results/
+playwright-report/
+next-env.d.ts
+*.tsbuildinfo
+test-results-mail/
