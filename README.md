@@ -16,6 +16,8 @@ Built so far:
 - **Attendance:** a class code that changes every 10 seconds, confirmed by a live selfie or
   the phone's fingerprint lock, a distance warning, teacher approval, and staff start and
   finish times. Camera, location and fingerprint need `https` (or `localhost`).
+- **Reminders:** fees due and missed classes by email and by WhatsApp from the institute's
+  own number, and a daily email to staff about calls to make. The owner turns them on.
 
 ## Run it on your computer
 
@@ -50,6 +52,8 @@ Open http://localhost:3000. Without `SMTP_URL`, emails are not sent. They are sa
 | Fees, payments and receipts | All | Their own branch | No | See their own |
 | Student attendance | All | Their own branch | Their batches | Mark and see their own |
 | Staff times | All | Their own branch, not themselves | Record and see their own | No |
+| See sent messages, try one again | All | Their own branch | No | No |
+| Set up reminders and WhatsApp | Yes | No | No | No |
 | See the activity record | All | Their own branch | No | No |
 | Change institute settings | Yes | No | No | No |
 
@@ -64,7 +68,8 @@ PostgreSQL enforces the table above itself, using row-level security in
 - `lms_auth` handles sign-in and cannot see institute data.
 
 The public enquiry form uses `asVisitor(...)`. A visitor can read no table, and reaches the
-data only through the functions `get_enquiry_form` and `submit_enquiry`.
+data only through the functions `get_enquiry_form` and `submit_enquiry`. The reminder sender
+works the same way, through `queue_messages`, `claim_messages` and `finish_message`.
 
 Always query institute data through `asUser(userId, ...)` in `src/db`. A query made any
 other way returns nothing. When you add a table, enable row-level security on it, write its
@@ -92,7 +97,11 @@ tests need `npx playwright install chromium` once. All of this runs on every pul
 3. Build and run the `migrate` image, then the `app` image, from the `Dockerfile`.
 4. Put the app behind a proxy that sets `X-Forwarded-For` itself. Sign-in limits depend on it.
 5. Point an uptime monitor at `/api/health`, and set `ERROR_WEBHOOK_URL` for error alerts.
-6. Run `scripts/backup.sh` every day and copy the file to storage somewhere else.
+6. Keep the app running all the time, because it looks for reminders to send every minute.
+   Several copies can run at once: each message is taken by one of them.
+7. Keep `AUTH_SECRET` the same. It also protects the saved WhatsApp tokens, so after a change
+   each institute has to enter its token again.
+8. Run `scripts/backup.sh` every day and copy the file to storage somewhere else.
 
 Never edit a migration that has already run on a live database. Add a new file instead.
 

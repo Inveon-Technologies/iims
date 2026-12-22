@@ -22,7 +22,7 @@ test("fees are set, paid in instalments, corrected and reported", async ({ brows
   await owner.goto(`${base}/admissions/new`);
   await owner.getByLabel("Student name").fill("Ravi Student");
   await owner.getByLabel("Phone", { exact: true }).fill("9876543210");
-  await owner.getByLabel("Email").fill(mail("ravi"));
+  await owner.getByLabel("Email", { exact: true }).fill(mail("ravi"));
   await owner.getByRole("button", { name: "Admit student" }).click();
 
   // A wrong plan is refused and keeps what was typed.

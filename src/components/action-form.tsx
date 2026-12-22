@@ -55,6 +55,18 @@ export function FormTextArea({ defaultValue, ...props }: ComponentProps<typeof T
   return <TextAreaField {...props} defaultValue={values?.[props.name] ?? defaultValue} error={fields?.[props.name]} />;
 }
 
+export function FormCheckbox({ label, name, defaultChecked = false }: { label: string; name: string; defaultChecked?: boolean }) {
+  const { values } = useContext(StateContext);
+  // An empty box is not sent at all, so any kept values mean that a missing name was not ticked.
+  const checked = values ? values[name] === "on" : defaultChecked;
+  return (
+    <label className="flex min-h-11 items-center gap-2 py-1.5">
+      <input key={String(checked)} type="checkbox" name={name} defaultChecked={checked} className="size-5 shrink-0 accent-teal-700" />
+      {label}
+    </label>
+  );
+}
+
 /** Day checkboxes. A rejected form returns the ticked days as one comma-separated value. */
 export function FormWeekdays({ legend, name, defaultValue }: { legend: string; name: string; defaultValue: number[] }) {
   const { values } = useContext(StateContext);

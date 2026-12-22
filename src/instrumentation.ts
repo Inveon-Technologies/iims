@@ -5,6 +5,8 @@ export async function register() {
   // Stops a live server from starting with missing settings.
   const { env } = await import("@/lib/env");
   env();
+  const { startReminders } = await import("@/lib/reminders");
+  startReminders();
 }
 
 /** Writes each server error as one JSON line and, when set up, posts it to an alert address. */

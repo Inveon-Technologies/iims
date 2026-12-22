@@ -12,10 +12,8 @@ export function today(timezone: string, now = new Date()) {
 
 const clock = new Intl.DateTimeFormat("en-IN", { hour: "numeric", minute: "2-digit", timeZone: "UTC" });
 const time = (value: string) => clock.format(new Date(`1970-01-01T${value}Z`));
-const dayFormat = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "UTC" });
 
-/** A calendar date such as 2027-01-04, which has no time zone. */
-export const formatDay = (value: string) => dayFormat.format(new Date(`${value}T00:00:00Z`));
+export { formatDay } from "./dates";
 
 export function formatTimes({ startsAt, endsAt }: { startsAt: string; endsAt: string }) {
   return `${time(startsAt)} to ${time(endsAt)}`;

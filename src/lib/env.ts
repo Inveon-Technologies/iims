@@ -15,6 +15,9 @@ const schema = z.object({
   MAIL_FROM: z.string().default("Inveon LMS <no-reply@example.com>"),
   // Saves emails to a folder instead of sending them. For development and tests.
   MAIL_DIR: optional,
+  WHATSAPP_API_URL: z.url().default("https://graph.facebook.com/v26.0"),
+  // How often the app looks for reminders to send.
+  REMINDER_SECONDS: z.coerce.number().int().min(1).default(60),
   GOOGLE_CLIENT_ID: optional,
   GOOGLE_CLIENT_SECRET: optional,
   ERROR_WEBHOOK_URL: optional,

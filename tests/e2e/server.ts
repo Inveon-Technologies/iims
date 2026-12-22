@@ -1,13 +1,29 @@
 /** Starts the built app against its own empty database, and removes that database afterwards. */
 import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { rm } from "node:fs/promises";
+import { mkdir, rm, writeFile } from "node:fs/promises";
+import { createServer } from "node:http";
+import path from "node:path";
 import { createTestDatabase } from "../test-database";
 import { MAIL_DIR } from "./mail";
 
 const port = process.env.PORT ?? "3100";
 const { urls, drop } = await createTestDatabase();
 await rm(MAIL_DIR, { recursive: true, force: true });
+
+// Stands in for WhatsApp. It saves what it receives, and refuses numbers that end in 0000.
+const whatsappPort = Number(port) + 1;
+createServer(async (request, response) => {
+  let body = "";
+  for await (const chunk of request) body += chunk;
+  const message = JSON.parse(body);
+  await mkdir(MAIL_DIR, { recursive: true });
+  const received = { path: request.url, authorization: request.headers.authorization, message };
+  await writeFile(path.join(MAIL_DIR, `whatsapp-${message.to}.json`), JSON.stringify(received));
+  const refused = message.to.endsWith("0000");
+  response.writeHead(refused ? 400 : 200, { "Content-Type": "application/json" });
+  response.end(JSON.stringify(refused ? { error: { code: 131026 } } : { messages: [{ id: "wamid.test" }] }));
+}).listen(whatsappPort, "127.0.0.1");
 
 const server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "--port", port], {
   stdio: "inherit",
@@ -20,6 +36,8 @@ const server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "star
     DATABASE_AUTH_URL: urls.auth,
     SMTP_URL: "",
     MAIL_DIR,
+    WHATSAPP_API_URL: `http://127.0.0.1:${whatsappPort}`,
+    REMINDER_SECONDS: "1",
   },
 });
 

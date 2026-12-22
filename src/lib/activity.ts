@@ -37,6 +37,8 @@ const fieldLabels: Record<string, string> = {
   next_call_on: "next call date",
   guardian_name: "parent's name",
   guardian_phone: "parent's phone",
+  email_ok: "choice about emails",
+  whatsapp_ok: "choice about WhatsApp messages",
 };
 
 const feeLabels: Record<string, string> = {
@@ -90,6 +92,8 @@ export function describeChange({ action, entityType, changes, subject, context }
         return `set the fees of ${subject} to ${formatMoney(Number(changes.total_paise) - Number(changes.discount_paise))}.`;
       case "payment":
         return `took ${formatMoney(Number(changes.amount_paise))} from ${subject}, receipt ${changes.receipt_no}.`;
+      case "message_settings":
+        return "set up the reminders.";
       case "batch_note":
         return `shared the note ${changes.title} with the batch ${context}.`;
     }
@@ -124,6 +128,7 @@ export function describeChange({ action, entityType, changes, subject, context }
   if (entityType === "class_session") return `finished attendance for the batch ${subject}.`;
   if (entityType === "attendance") return `corrected ${subject} to ${newValue(changes.status)}.`;
   if (entityType === "staff_punch") return `${newValue(changes.status)} a time of ${subject}.`;
+  if (entityType === "message_settings") return "changed the reminder settings.";
   if (entityType === "payment") return `cancelled a receipt of ${subject}. Reason: ${newValue(changes.cancel_reason)}`;
   if (entityType === "fee_plan") {
     const parts = Object.keys(changes).map((key) => feeLabels[key] ?? key);
