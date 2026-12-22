@@ -140,20 +140,25 @@ tests need `npx playwright install chromium` once. All of this runs on every pul
 The whole site fits on one Linux server with Docker, 2 processors and 4 GB of memory or more. Only
 ports 22, 80 and 443 should be open to the internet.
 
-1. Point the site's address, such as `lms.example.com`, at the server's IP address.
-2. On the server, get this repository and run `deploy/setup.sh lms.example.com`. It writes
-   `deploy/.env` with new random passwords. Keep a copy of that file in a password manager.
-3. Fill in `SMTP_URL` and `MAIL_FROM` there. The Razorpay and Google keys are optional.
-4. Run `docker compose -f deploy/compose.yaml up -d --build`. It creates the database, starts the
-   site, gets the https certificate and makes a backup every day.
-5. Sign up on the site, confirm the email, then add yourself as Inveon staff:
-   `docker compose -f deploy/compose.yaml run --rm migrate npm run inveon:staff -- add you@example.com`
-6. Open the first plan at `/inveon/plans` when you want limits to start. None apply before that.
-7. Copy `deploy/backups` to storage in another place every day, and point an uptime monitor at
+1. Point the site's address, such as `lms.example.com`, at the server's IP address. For a first try,
+   the free address that comes with a Hostinger server works too.
+2. Sign in to a new Ubuntu 24.04 server as root and run this line. It asks for the address and the
+   email account, then installs everything, closes the other ports and starts a daily backup.
+
+   ```bash
+   bash <(curl -fsSL https://raw.githubusercontent.com/Inveon-Technologies/lms/main/deploy/install.sh)
+   ```
+
+3. Keep a copy of `/opt/lms/deploy/.env` in a password manager. The optional Razorpay and Google keys
+   go in that file too.
+4. Sign up on the site, confirm the email, then add yourself as Inveon staff:
+   `docker compose -f /opt/lms/deploy/compose.yaml run --rm migrate npm run inveon:staff -- add you@example.com`
+5. Open the first plan at `/inveon/plans` when you want limits to start. None apply before that.
+6. Copy `/opt/lms/deploy/backups` to storage in another place every day, and point an uptime monitor at
    `/api/health`. Set `ERROR_WEBHOOK_URL` for error alerts.
 
-For a new version, run `git pull` and step 4 again. The database is changed first, and the old
-version keeps running if that fails.
+For a new version, or after a change in `.env`, run the line of step 2 again. The database is
+changed first, and the old version keeps running if that fails.
 
 Keep these in mind on any other kind of hosting:
 
