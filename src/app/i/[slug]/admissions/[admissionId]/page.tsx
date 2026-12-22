@@ -11,7 +11,7 @@ import { requireId, requireManager } from "@/lib/access";
 import { loadFees } from "@/lib/fees";
 import { formatMoney } from "@/lib/money";
 import { formatDay } from "@/lib/teaching";
-import { inviteStudent, updateAdmission } from "../actions";
+import { inviteStudent, setLeft, updateAdmission } from "../actions";
 
 export const metadata: Metadata = { title: "Admission" };
 
@@ -79,7 +79,9 @@ export default async function AdmissionPage({ params }: PageProps<"/i/[slug]/adm
           <Card>
             <h2 className="mb-2 font-semibold">Student login</h2>
             {joined ? (
-              <p>The student has joined and can sign in.</p>
+              <p>The student has joined and can sign in. If they leave, stop their access on the People page.</p>
+            ) : admission.leftOn ? (
+              <p>The student left on {formatDay(admission.leftOn)}. They get no reminders and do not count in your plan.</p>
             ) : admission.email ? (
               <>
                 <p className="mb-4 text-stone-700">
@@ -92,6 +94,15 @@ export default async function AdmissionPage({ params }: PageProps<"/i/[slug]/adm
                 Add an email below to invite the student. Until they join, they cannot sign in and do not appear in batch
                 lists.
               </p>
+            )}
+            {!joined && (
+              <div className="mt-4 border-t border-stone-200 pt-4">
+                <ActionForm
+                  key={admission.leftOn}
+                  action={setLeft.bind(null, slug, admission.id, !admission.leftOn)}
+                  submit={admission.leftOn ? "The student is back" : "Mark as left"}
+                />
+              </div>
             )}
           </Card>
         </div>

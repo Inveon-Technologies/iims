@@ -6,13 +6,15 @@ import { notFound } from "next/navigation";
 import { ActionForm, FormField, FormSelect } from "@/components/action-form";
 import { FeePlanFields } from "@/components/fee-plan-fields";
 import { FeeSummary } from "@/components/fee-summary";
+import { PayOnline } from "@/components/pay-online";
 import { Card, PageTitle } from "@/components/ui";
 import { asUser } from "@/db";
-import { admissions, courses } from "@/db/schema";
+import { admissions, courses, paymentSettings } from "@/db/schema";
 import { requireId, requireManager } from "@/lib/access";
 import { loadFees } from "@/lib/fees";
-import { methodLabels, moneyInput } from "@/lib/money";
+import { methodLabels, moneyInput, staffMethods } from "@/lib/money";
 import { today } from "@/lib/teaching";
+import { makePaymentLink } from "../../../fees/online";
 import { recordPayment, saveFeePlan } from "../../../fees/actions";
 
 export const metadata: Metadata = { title: "Fees" };
@@ -21,7 +23,7 @@ export default async function StudentFeesPage({ params }: PageProps<"/i/[slug]/a
   const { slug, admissionId } = await params;
   const { user, institute } = await requireManager(slug);
   requireId(admissionId);
-  const { found, fees } = await asUser(user.id, async (tx) => ({
+  const { found, fees, keyId } = await asUser(user.id, async (tx) => ({
     found: (
       await tx
         .select({ name: admissions.name, admissionNo: admissions.admissionNo, admittedOn: admissions.admittedOn, course: courses.name })
@@ -30,6 +32,9 @@ export default async function StudentFeesPage({ params }: PageProps<"/i/[slug]/a
         .where(and(eq(admissions.id, admissionId), eq(admissions.instituteId, institute.id)))
     )[0],
     fees: await loadFees(tx, admissionId),
+    keyId: (
+      await tx.select({ keyId: paymentSettings.keyId }).from(paymentSettings).where(eq(paymentSettings.instituteId, institute.id))
+    )[0]?.keyId,
   }));
   if (!found) notFound();
   const { date } = today(institute.timezone);
@@ -70,13 +75,24 @@ export default async function StudentFeesPage({ params }: PageProps<"/i/[slug]/a
                     />
                     <FormField label="Paid on" name="paidOn" type="date" required max={date} defaultValue={date} />
                     <FormSelect label="Paid by" name="method" defaultValue="cash">
-                      {Object.entries(methodLabels).map(([value, label]) => (
-                        <option key={value} value={value}>{label}</option>
+                      {staffMethods.map((method) => (
+                        <option key={method} value={method}>{methodLabels[method]}</option>
                       ))}
                     </FormSelect>
                     <FormField label="Reference" name="reference" maxLength={100} hint="UPI, card or bank reference, or cheque number" />
                   </div>
                 </ActionForm>
+              </Card>
+            )}
+            {next && fees && keyId && (
+              <Card>
+                <h2 className="mb-1 font-semibold">Send a payment link</h2>
+                <p className="mb-4 text-stone-700">
+                  {keyId.startsWith("rzp_test_")
+                    ? "Test keys are in use. No real money moves, but a receipt is made. Cancel it afterwards."
+                    : "The student or a parent pays online, without a login."}
+                </p>
+                <PayOnline fees={fees} today={date} action={makePaymentLink.bind(null, slug, admissionId)} verb="Link for" />
               </Card>
             )}
             <Card>

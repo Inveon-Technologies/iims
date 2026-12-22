@@ -1,15 +1,16 @@
 "use server";
 
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { asUser } from "@/db";
 import type { Transaction } from "@/db/as-user";
 import { admissions, batchMembers, branches, enquiries, memberDirectory } from "@/db/schema";
-import { requireManager } from "@/lib/access";
+import { requireId, requireManager } from "@/lib/access";
 import { admissionForm, formValues, invalid, studentForm, type FormState } from "@/lib/forms";
 import { rejected } from "@/lib/rejected";
+import { today } from "@/lib/teaching";
 import { createInvitation, mailInvitation } from "@/lib/send-invitation";
 
 const taken: Parameters<typeof rejected>[2] = {
@@ -162,4 +163,22 @@ export async function inviteStudent(slug: string, admissionId: string): Promise<
   if (result === "connected") return { success: "This student already has a login. It is now connected." };
   if (typeof result === "string") return { error: result };
   return mailInvitation({ ...result, role: "student", sender: user.name, institute: institute.name });
+}
+
+/** For someone without a login. Marking them as left makes room in the institute's plan. */
+export async function setLeft(slug: string, admissionId: string, left: boolean): Promise<FormState> {
+  const { user, institute } = await requireManager(slug);
+  requireId(admissionId);
+  try {
+    await asUser(user.id, (tx) =>
+      tx
+        .update(admissions)
+        .set({ leftOn: left ? today(institute.timezone).date : null, updatedAt: new Date() })
+        .where(and(eq(admissions.id, admissionId), eq(admissions.instituteId, institute.id), isNull(admissions.membershipId))),
+    );
+  } catch (error) {
+    return rejected(error, {});
+  }
+  refresh(slug);
+  return {};
 }

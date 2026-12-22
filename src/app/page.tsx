@@ -23,8 +23,9 @@ export default async function HomePage() {
     );
   }
 
-  const list = await asUser(user.id, (tx) =>
-    tx
+  const { list, staff } = await asUser(user.id, async (tx) => ({
+    staff: (await tx.execute<{ staff: boolean }>(sql`select am_inveon_staff() as staff`)).rows[0].staff,
+    list: await tx
       .select({
         id: institutes.id,
         name: institutes.name,
@@ -36,7 +37,7 @@ export default async function HomePage() {
       .where(and(eq(memberships.userId, user.id), eq(memberships.status, "active")))
       .groupBy(institutes.id)
       .orderBy(institutes.name),
-  );
+  }));
 
   return (
     <AuthShell title="Your institutes">
@@ -63,6 +64,7 @@ export default async function HomePage() {
           ))}
         </ul>
       )}
+      {staff && <ButtonLink href="/inveon" variant="secondary" className="mb-6">Inveon admin</ButtonLink>}
       <div className="flex items-center justify-between">
         <ButtonLink href="/institutes/new" variant={list.length ? "secondary" : "primary"}>
           Create an institute

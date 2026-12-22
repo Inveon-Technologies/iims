@@ -3,6 +3,7 @@ import { ActionForm, FieldError, FormField } from "@/components/action-form";
 import { Card, PageTitle } from "@/components/ui";
 import { requireOwner } from "@/lib/access";
 import { weekdays } from "@/lib/roles";
+import { SettingsTabs } from "./tabs";
 import { updateInstitute } from "./actions";
 
 export const metadata: Metadata = { title: "Settings" };
@@ -13,6 +14,7 @@ export default async function SettingsPage({ params }: PageProps<"/i/[slug]/sett
   return (
     <>
       <PageTitle title="Settings" />
+      <SettingsTabs slug={slug} current="institute" />
       <Card>
         <ActionForm action={updateInstitute.bind(null, slug)} submit="Save settings">
           <div className="grid gap-4 sm:grid-cols-2">

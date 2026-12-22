@@ -344,13 +344,14 @@ export const admissions = pgTable("admissions", {
   emailOk: boolean("email_ok").notNull().default(true),
   whatsappOk: boolean("whatsapp_ok").notNull().default(false),
   admittedOn: date("admitted_on").notNull(),
+  leftOn: date("left_on"),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });
 
 // Fees ------------------------------------------------------------------------------
 
-export const paymentMethod = pgEnum("payment_method", ["cash", "upi", "card", "bank_transfer", "cheque"]);
+export const paymentMethod = pgEnum("payment_method", ["cash", "upi", "card", "bank_transfer", "cheque", "online"]);
 export type PaymentMethod = (typeof paymentMethod.enumValues)[number];
 
 const paise = (name: string) => bigint(name, { mode: "number" });
@@ -384,7 +385,7 @@ export const payments = pgTable("payments", {
   studentName: text("student_name").notNull().default(""),
   courseName: text("course_name").notNull().default(""),
   balancePaise: paise("balance_paise").notNull().default(0),
-  receivedBy: text("received_by").notNull().default(""),
+  receivedBy: text("received_by").default(""),
   receivedByName: text("received_by_name").notNull().default(""),
   cancelReason: text("cancel_reason"),
   cancelledBy: text("cancelled_by"),
@@ -495,7 +496,7 @@ export const staffPunches = pgTable("staff_punches", {
 
 // Messages --------------------------------------------------------------------------
 
-export const messageKind = pgEnum("message_kind", ["fee_due", "missed_class", "call_list", "test"]);
+export const messageKind = pgEnum("message_kind", ["fee_due", "missed_class", "call_list", "test", "invitation", "subscription"]);
 export type MessageKind = (typeof messageKind.enumValues)[number];
 export const messageChannel = pgEnum("message_channel", ["email", "whatsapp"]);
 export type MessageChannel = (typeof messageChannel.enumValues)[number];
@@ -542,6 +543,92 @@ export const messages = pgTable("messages", {
   sentAt: time("sent_at"),
 });
 
+// Online payments and subscriptions ---------------------------------------------------
+
+export const inveonStaff = pgTable("inveon_staff", {
+  userId: text("user_id").primaryKey(),
+  createdAt: createdAt(),
+});
+
+export const plans = pgTable("plans", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: text("name").notNull(),
+  studentLimit: integer("student_limit").notNull(),
+  monthlyPaise: paise("monthly_paise").notNull(),
+  yearlyPaise: paise("yearly_paise"),
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+/** One row: how long the free trial is, and for how many students. */
+export const trialSettings = pgTable("trial_settings", {
+  onlyRow: boolean("only_row").primaryKey().default(true),
+  days: integer("days").notNull(),
+  studentLimit: integer("student_limit").notNull(),
+  updatedAt: updatedAt(),
+});
+
+/** Without a plan it is the free trial. Only database functions change it. */
+export const subscriptions = pgTable("subscriptions", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  instituteId: uuid("institute_id").notNull(),
+  planId: uuid("plan_id"),
+  studentLimit: integer("student_limit").notNull(),
+  monthlyPaise: paise("monthly_paise").notNull(),
+  until: date("until").notNull(),
+  note: text("note"),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+/** The institute's own account with the payment provider. No key means that online payment is off. */
+export const paymentSettings = pgTable("payment_settings", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  instituteId: uuid("institute_id").notNull(),
+  keyId: text("key_id"),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+/** The secret can be saved but never read here. Only the payment functions receive it. */
+export const paymentSecrets = pgTable("payment_secrets", {
+  instituteId: uuid("institute_id").primaryKey(),
+  sealed: text("sealed").notNull(),
+  updatedAt: updatedAt(),
+});
+
+export const onlinePurpose = pgEnum("online_purpose", ["fee", "subscription"]);
+export const onlineStatus = pgEnum("online_status", ["new", "open", "paid", "closed"]);
+export type OnlineStatus = (typeof onlineStatus.enumValues)[number];
+
+/** A payment link and what became of it. Only database functions change it. */
+export const onlinePayments = pgTable("online_payments", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  instituteId: uuid("institute_id").notNull(),
+  purpose: onlinePurpose("purpose").notNull(),
+  branchId: uuid("branch_id"),
+  admissionId: uuid("admission_id"),
+  planId: uuid("plan_id"),
+  months: integer("months"),
+  studentLimit: integer("student_limit"),
+  amountPaise: paise("amount_paise").notNull(),
+  keyId: text("key_id"),
+  status: onlineStatus("status").notNull(),
+  linkId: text("link_id"),
+  url: text("url"),
+  expiresAt: time("expires_at").notNull(),
+  nextCheckAt: time("next_check_at").notNull(),
+  checkedAt: time("checked_at"),
+  reference: text("reference"),
+  paidAt: time("paid_at"),
+  problem: text("problem"),
+  sortedAt: time("sorted_at"),
+  sortedBy: text("sorted_by"),
+  createdBy: text("created_by").notNull(),
+  createdAt: createdAt(),
+});
+
 export type EntityType =
   | "institute" | "branch" | "member" | "invitation"
   | "course" | "subject" | "course_subject" | "chapter" | "topic"
@@ -549,7 +636,8 @@ export type EntityType =
   | "enquiry" | "enquiry_call" | "enquiry_form" | "admission"
   | "fee_plan" | "payment"
   | "class_session" | "attendance" | "staff_punch" | "member_phone"
-  | "message_settings";
+  | "message_settings" | "export"
+  | "payment_settings" | "subscription" | "support_visit";
 
 export const auditEntries = pgView("audit_entries", {
   id: bigint("id", { mode: "number" }).notNull(),

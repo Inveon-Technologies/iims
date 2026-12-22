@@ -1,5 +1,5 @@
 import "server-only";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
@@ -72,3 +72,10 @@ export async function requireOwner(slug: string) {
   if (!access.isOwner) notFound();
   return access;
 }
+
+/** For Inveon's own staff. Every function and table behind their screens checks the same thing itself. */
+export const requireInveon = cache(async () => {
+  const user = await requireUser();
+  const { rows } = await asUser(user.id, (tx) => tx.execute<{ staff: boolean }>(sql`select am_inveon_staff() as staff`));
+  return rows[0].staff ? user : notFound();
+});

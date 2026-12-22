@@ -1,6 +1,7 @@
 import type { MessageKind } from "@/db/schema";
 import { formatMoney } from "./money";
 import { formatDay } from "./dates";
+import { INVITATION_DAYS } from "./invitations";
 
 /** The texts to register with WhatsApp. It only sends texts that it has approved, word for word. */
 export const templates = {
@@ -51,6 +52,28 @@ export function emailFor({ kind, name, institute, slug, details }: Waiting, appU
         subject: `${calls} to make today`,
         lines: [`${details.branch} has ${calls} to make today, including any that are late.`],
         action: { label: "See who to call", url: `${base}/enquiries` },
+      };
+    }
+    case "invitation":
+      return {
+        subject: `${institute} has invited you`,
+        lines: [
+          `${details.sender} has invited you to join ${institute} (${details.branch}) as a student.`,
+          `The invitation works for ${INVITATION_DAYS} days, and only for this email address.`,
+        ],
+        action: { label: "Accept invitation", url: `${appUrl}/invite/${details.token}` },
+      };
+    case "subscription": {
+      const date = formatDay(String(details.until));
+      const what = details.trial ? "free trial" : "subscription";
+      return {
+        subject: details.ended ? `Your ${what} has ended` : `Your ${what} ends on ${date}`,
+        lines: [
+          details.ended
+            ? `The ${what} of ${institute} ended on ${date}. Your data is safe and daily work goes on, but you cannot add students.`
+            : `The ${what} of ${institute} ends on ${date}. After that you cannot add students until you choose a plan.`,
+        ],
+        action: { label: "See the plans", url: `${base}/subscription` },
       };
     }
     case "test":

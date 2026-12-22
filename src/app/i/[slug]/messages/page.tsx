@@ -24,6 +24,8 @@ function describe(kind: MessageKind, details: Record<string, unknown>) {
   if (kind === "fee_due") return `Fee of ${formatMoney(Number(details.amount))}, due on ${formatDay(String(details.due_on))}`;
   if (kind === "missed_class") return `Missed ${details.batch} on ${formatDay(String(details.held_on))}`;
   if (kind === "call_list") return `Calls to make in ${details.branch}: ${details.count}`;
+  if (kind === "invitation") return `Invitation to join ${details.branch}`;
+  if (kind === "subscription") return `Subscription until ${formatDay(String(details.until))}`;
   return "Test message";
 }
 

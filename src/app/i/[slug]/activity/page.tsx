@@ -9,6 +9,8 @@ import { describeChange } from "@/lib/activity";
 export const metadata: Metadata = { title: "Activity" };
 
 const PAGE_SIZE = 50;
+// What wrote the entry when no signed-in person did.
+const doers: Record<string, string> = { enquiry: "Enquiry form", payment: "Online payment" };
 
 export default async function ActivityPage({ params, searchParams }: PageProps<"/i/[slug]/activity">) {
   const { slug } = await params;
@@ -48,7 +50,7 @@ export default async function ActivityPage({ params, searchParams }: PageProps<"
           {page.map((entry) => (
             <li key={entry.id} className="py-3">
               <p>
-                <span className="font-medium">{entry.actorName ?? (entry.entityType === "enquiry" ? "Enquiry form" : "System")}</span> {describeChange(entry)}
+                <span className="font-medium">{entry.actorName ?? doers[entry.entityType] ?? "System"}</span> {describeChange(entry)}
               </p>
               <time dateTime={entry.createdAt.toISOString()} className="text-sm text-stone-600">
                 {time.format(entry.createdAt)}

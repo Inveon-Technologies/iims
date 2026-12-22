@@ -1,5 +1,6 @@
 import type { CallOutcome, EntityType, MemberRole } from "@/db/schema";
 import { outcomeLabels } from "./enquiries";
+import { formatDay } from "./dates";
 import { formatMoney } from "./money";
 import { roleLabels } from "./roles";
 
@@ -91,9 +92,16 @@ export function describeChange({ action, entityType, changes, subject, context }
       case "fee_plan":
         return `set the fees of ${subject} to ${formatMoney(Number(changes.total_paise) - Number(changes.discount_paise))}.`;
       case "payment":
+        if (changes.received_by === null) return `of ${formatMoney(Number(changes.amount_paise))} from ${subject}, receipt ${changes.receipt_no}.`;
         return `took ${formatMoney(Number(changes.amount_paise))} from ${subject}, receipt ${changes.receipt_no}.`;
       case "message_settings":
         return "set up the reminders.";
+      case "payment_settings":
+        return "turned on online payment.";
+      case "support_visit":
+        return "from Inveon support opened your subscription details.";
+      case "export":
+        return `downloaded the spreadsheet ${subject}.`;
       case "batch_note":
         return `shared the note ${changes.title} with the batch ${context}.`;
     }
@@ -124,6 +132,17 @@ export function describeChange({ action, entityType, changes, subject, context }
     const status = newValue(changes.status);
     if (status === "open") return `reopened the enquiry from ${subject}.`;
     return `closed the enquiry from ${subject} as ${status === "admitted" ? "admitted" : "not joining"}.`;
+  }
+  if (entityType === "payment_settings") {
+    const key = newValue(changes.key_id);
+    return key ? "changed the account for online payment." : "turned off online payment.";
+  }
+  if (entityType === "subscription") {
+    const until = newValue(changes.until);
+    return `changed the subscription${subject ? ` to the plan ${subject}` : ""}${until ? `, until ${formatDay(String(until))}` : ""}.`;
+  }
+  if (entityType === "admission" && "left_on" in changes) {
+    return newValue(changes.left_on) ? `marked ${subject} as left.` : `marked ${subject} as back.`;
   }
   if (entityType === "class_session") return `finished attendance for the batch ${subject}.`;
   if (entityType === "attendance") return `corrected ${subject} to ${newValue(changes.status)}.`;
