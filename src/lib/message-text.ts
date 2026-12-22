@@ -15,6 +15,11 @@ export const templates = {
     text: "Message from {{institute}}: {{student}} was marked absent in the class {{batch}} on {{date}}. Please contact us if this is a mistake.",
     sample: { institute: "Bright Academy", student: "Asha Patil", batch: "Morning batch", date: "4 Jan 2027" },
   },
+  offer: {
+    name: "lms_offer",
+    text: "Offer from {{institute}}: {{offer}}, until {{date}}. Reply to this message or call us to know more. To get no more offers, open {{link}} at any time.",
+    sample: { institute: "Bright Academy", offer: "10% off for early admission", date: "4 Jan 2027", link: "https://example.com/stop/abc" },
+  },
 } as const;
 
 type Waiting = { kind: MessageKind; name: string; institute: string; slug: string; details: Record<string, unknown> };
@@ -76,6 +81,17 @@ export function emailFor({ kind, name, institute, slug, details }: Waiting, appU
         action: { label: "See the plans", url: `${base}/subscription` },
       };
     }
+    case "offer":
+      return {
+        subject: `${details.offer} at ${institute}`,
+        lines: [
+          `Hello ${name},`,
+          `${institute} has an offer for you: ${details.offer}.`,
+          ...(details.text ? String(details.text).split("\n").filter((line) => line.trim()) : []),
+          `The offer is open until ${formatDay(String(details.ends_on))}. Answer this email or call us to know more.`,
+        ],
+        stopUrl: `${appUrl}/stop/${details.stop}`,
+      };
     case "test":
       return {
         subject: `Test email from ${institute}`,
@@ -86,7 +102,7 @@ export function emailFor({ kind, name, institute, slug, details }: Waiting, appU
 }
 
 /** The approved text to use, and the words that go into its gaps. */
-export function whatsappFor({ kind, name, institute, details }: Waiting): { template: string; words: Record<string, string> } {
+export function whatsappFor({ kind, name, institute, details }: Waiting, appUrl: string): { template: string; words: Record<string, string> } {
   if (kind === "missed_class") {
     return {
       template: templates.missed_class.name,
@@ -99,6 +115,12 @@ export function whatsappFor({ kind, name, institute, details }: Waiting): { temp
       words: {
         institute, amount: formatMoney(Number(details.amount)), student: name, date: formatDay(String(details.due_on)),
       },
+    };
+  }
+  if (kind === "offer") {
+    return {
+      template: templates.offer.name,
+      words: { institute, offer: String(details.offer), date: formatDay(String(details.ends_on)), link: `${appUrl}/stop/${details.stop}` },
     };
   }
   return { template: templates.fee_due.name, words: { ...templates.fee_due.sample, institute } };

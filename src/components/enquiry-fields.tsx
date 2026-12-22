@@ -1,11 +1,12 @@
-import { FormField, FormSelect, FormTextArea } from "./action-form";
+import { FormCheckbox, FormField, FormSelect, FormTextArea } from "./action-form";
 
-type Values = { name: string; phone: string; email: string | null; courseId: string | null; message: string | null };
+type Values = { name: string; phone: string; email: string | null; courseId: string | null; message: string | null; offersOk: boolean };
 
-export function EnquiryFields({ courses, enquiry, messageLabel }: {
+export function EnquiryFields({ courses, enquiry, messageLabel, offersLabel }: {
   courses: { id: string; name: string }[];
   enquiry?: Values;
   messageLabel: string;
+  offersLabel: string;
 }) {
   return (
     <>
@@ -23,6 +24,7 @@ export function EnquiryFields({ courses, enquiry, messageLabel }: {
         )}
       </div>
       <FormTextArea label={messageLabel} name="message" maxLength={1000} rows={3} defaultValue={enquiry?.message ?? ""} />
+      <FormCheckbox label={offersLabel} name="offersOk" defaultChecked={enquiry?.offersOk} />
     </>
   );
 }

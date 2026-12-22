@@ -2,7 +2,7 @@
 
 import {
   BookOpen, Building2, CalendarCheck, ChartColumn, ClipboardList, CreditCard, GraduationCap, History, House, IndianRupee, LayoutGrid, ListChecks, Menu,
-  MessageSquare, PhoneCall, Settings, TrendingUp, UserPlus, Users, Video, X, type LucideIcon,
+  MessageSquare, PhoneCall, Settings, Tag, TrendingUp, UserPlus, Users, Video, Wallet, X, type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -12,6 +12,7 @@ const icons = {
   Overview: House, Batches: Users, Courses: BookOpen, Classes: Video, Assignments: ClipboardList, Quizzes: ListChecks, Attendance: CalendarCheck,
   Progress: TrendingUp, Branches: Building2, Fees: IndianRupee, Enquiries: PhoneCall, Admissions: UserPlus, Messages: MessageSquare,
   People: GraduationCap, Reports: ChartColumn, Activity: History, Subscription: CreditCard, Settings, Institutes: Building2, Plans: LayoutGrid,
+  Offers: Tag, Salaries: Wallet,
 } satisfies Record<string, LucideIcon>;
 
 export type NavLink = { href: string; label: keyof typeof icons };

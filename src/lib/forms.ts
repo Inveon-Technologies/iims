@@ -164,6 +164,7 @@ export const enquiryForm = z.object({
   email: optionalEmail,
   courseId: optionalId,
   message: optionalText(1000),
+  offersOk: z.literal("on").optional().transform(Boolean),
 });
 
 export const newEnquiryForm = enquiryForm.extend({
@@ -279,6 +280,66 @@ export const paymentForm = z
 export const cancelForm = z.object({
   reason: z.string().trim().min(2, "Say why.").max(200, "Use at most 200 characters."),
 });
+
+const percent = z.string().trim().regex(/^\d{1,3}(\.\d{1,2})?$/, "Enter a percentage.").transform(Number);
+
+/** The percentages arrive as share_ and the id of each branch. Empty ones are left out. */
+export const payForm = z
+  .object({ monthly: rupees })
+  .loose()
+  .transform(({ monthly, ...rest }, context) => {
+    const shares: { branch_id: string; percent: number }[] = [];
+    for (const [key, value] of Object.entries(rest)) {
+      if (!key.startsWith("share_") || String(value).trim() === "") continue;
+      const parsed = percent.safeParse(value);
+      if (!parsed.success) context.addIssue({ code: "custom", path: [key], message: "Enter a percentage." });
+      else if (parsed.data > 0) shares.push({ branch_id: key.slice(6), percent: parsed.data });
+    }
+    // Counted in hundredths, because 66.67 and 33.33 do not add up exactly as decimals.
+    if (shares.reduce((sum, share) => sum + Math.round(share.percent * 100), 0) !== 10_000) {
+      context.addIssue({ code: "custom", path: ["shares"], message: "The percentages must add up to 100." });
+    }
+    return { monthly, shares };
+  });
+
+export const offerForm = z
+  .object({ name, details: optionalText(1000), startsOn: day, endsOn: day, onForm: ticked })
+  .refine((offer) => offer.endsOn >= offer.startsOn, { message: "End on or after the start date.", path: ["endsOn"] });
+
+export const newOfferForm = z.object({ branchId: optionalId, courseId: optionalId });
+
+const metaId = (what: string) => z.string().trim().regex(/^\d{5,30}$/, `Enter the ${what}, which has only digits.`);
+const accessToken = z.string().trim().min(20, "Paste the whole access token.").max(1000, "This token is too long.");
+const leadPlace = { branchId: z.uuid("Choose a branch."), courseId: optionalId };
+
+export const appSecretForm = z.object({
+  secret: z.string().trim().regex(/^[0-9a-f]{32}$/i, "Copy the app secret from Meta. It has 32 letters and digits."),
+});
+export const leadPageForm = z.object({ pageId: metaId("page ID"), token: accessToken, ...leadPlace });
+export const leadNumberForm = z.object({ phoneId: metaId("phone number ID"), accountId: metaId("account ID"), token: accessToken, name, ...leadPlace });
+export const leadPlaceForm = z.object(leadPlace);
+
+/** What is added to a salary or taken away. It arrives as three lists. Empty rows are left out. */
+export const salaryLinesForm = z
+  .object({ kind: z.array(z.string()), label: z.array(z.string()), amount: z.array(z.string()) })
+  .transform(({ kind, label, amount }, context) => {
+    const lines = label
+      .map((text, index) => ({ text: text.trim(), typed: (amount[index] ?? "").trim(), sign: kind[index] === "deduct" ? -1 : 1 }))
+      .filter(({ text, typed }) => text || typed)
+      .map(({ text, typed, sign }) => ({ label: text, amount: sign * (parseMoney(typed) ?? 0) }));
+    if (lines.length > 12) context.addIssue({ code: "custom", path: ["lines"], message: "Use at most 12 lines." });
+    else if (lines.some((line) => line.label.length < 2 || line.label.length > 80 || !line.amount)) {
+      context.addIssue({ code: "custom", path: ["lines"], message: "Give every line a name and an amount." });
+    }
+    return lines;
+  });
+
+export const paySalaryForm = z
+  .object({ method: z.enum(staffMethods, "Choose how it was paid."), reference: optionalText(100), paidOn: day })
+  .refine((payment) => payment.method === "cash" || payment.reference, {
+    message: "Enter the reference or cheque number.",
+    path: ["reference"],
+  });
 
 export const punchForm = z.object({
   membershipId: z.uuid("Choose a person."),

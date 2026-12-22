@@ -13,7 +13,7 @@ cat > "$file" <<ENV
 DOMAIN=$domain
 
 # Made for this server. Keep a copy in a password manager.
-# After losing AUTH_SECRET, institutes have to enter their WhatsApp and Razorpay secrets again.
+# After losing AUTH_SECRET, institutes have to enter their WhatsApp, Facebook and Razorpay secrets again.
 AUTH_SECRET=$(openssl rand -hex 32)
 DB_ADMIN_PASSWORD=$(secret)
 DB_OWNER_PASSWORD=$(secret)
@@ -27,6 +27,8 @@ MAIL_FROM="${MAIL_FROM:-Inveon LMS <no-reply@$domain>}"
 # Optional. See .env.example for what each one does.
 RAZORPAY_KEY_ID=
 RAZORPAY_KEY_SECRET=
+ANTHROPIC_API_KEY=
+AI_CHECKS_PER_MONTH=500
 GOOGLE_CLIENT_ID=
 GOOGLE_CLIENT_SECRET=
 ERROR_WEBHOOK_URL=

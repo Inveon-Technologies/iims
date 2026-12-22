@@ -26,6 +26,7 @@ function describe(kind: MessageKind, details: Record<string, unknown>) {
   if (kind === "call_list") return `Calls to make in ${details.branch}: ${details.count}`;
   if (kind === "invitation") return `Invitation to join ${details.branch}`;
   if (kind === "subscription") return `Subscription until ${formatDay(String(details.until))}`;
+  if (kind === "offer") return `Offer: ${details.offer}`;
   return "Test message";
 }
 

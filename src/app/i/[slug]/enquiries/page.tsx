@@ -1,13 +1,15 @@
 import type { Metadata } from "next";
 import { and, asc, desc, eq, ilike, lte, or } from "drizzle-orm";
 import Link from "next/link";
+import { FailedLeads } from "@/components/failed-leads";
 import { contains, PAGE_SIZE, Pages, readPage, readText, Search, Tabs } from "@/components/list-tools";
 import { Badge, ButtonLink, Card, PageTitle } from "@/components/ui";
 import { asUser } from "@/db";
-import { branches, courses, enquiries } from "@/db/schema";
+import { branches, courses, enquiries, leadAccounts, leadEvents } from "@/db/schema";
 import { requireManager } from "@/lib/access";
 import { phoneSearch, sourceLabels } from "@/lib/enquiries";
 import { formatDay, today } from "@/lib/teaching";
+import { sortLead } from "./actions";
 
 export const metadata: Metadata = { title: "Enquiries" };
 
@@ -24,6 +26,15 @@ export default async function EnquiriesPage({ params, searchParams }: PageProps<
   const { date } = today(institute.timezone);
   const digits = phoneSearch(search);
 
+  const failed = await asUser(user.id, (tx) =>
+    tx
+      .select({ event: leadEvents, account: leadAccounts.name, channel: leadAccounts.channel })
+      .from(leadEvents)
+      .innerJoin(leadAccounts, eq(leadAccounts.id, leadEvents.accountId))
+      .where(and(eq(leadEvents.instituteId, institute.id), eq(leadEvents.status, "failed")))
+      .orderBy(desc(leadEvents.createdAt))
+      .limit(PAGE_SIZE),
+  );
   const rows = await asUser(user.id, (tx) =>
     tx
       .select({ enquiry: enquiries, course: courses.name, branch: branches.name })
@@ -59,6 +70,10 @@ export default async function EnquiriesPage({ params, searchParams }: PageProps<
           <ButtonLink href={`${base}/new`}>Add an enquiry</ButtonLink>
         </span>
       </PageTitle>
+      <FailedLeads
+        events={failed.map(({ event, account, channel }) => ({ ...event, account, isPage: channel === "page" }))}
+        action={sortLead.bind(null, slug)}
+      />
       <Search label="Search by name or phone" value={search} />
       {search ? (
         <p className="mb-4 text-sm">

@@ -32,7 +32,7 @@ const newAdmission = (values = {}) => ({
   number: 0, admission_no: "", ...values,
 });
 const submit = (code: string, name = "Visitor", phone = "+91 91234 56789", courseId: string | null = null, keep = true) =>
-  as(null, (db) => db.query("select submit_enquiry($1, $2, $3, null, $4, null, true)", [code, name, phone, courseId]), keep);
+  as(null, (db) => db.query("select submit_enquiry($1, $2, $3, null, $4, null, true, false)", [code, name, phone, courseId]), keep);
 
 beforeAll(async () => {
   people = await createPeople();
@@ -168,7 +168,7 @@ describe("the public form", () => {
         await db.query(change);
         await db.query("select set_config('app.user_id', '', true)");
         expect((await db.query("select * from get_enquiry_form('websiteform')")).rowCount).toBe(0);
-        await expect(db.query("select submit_enquiry('websiteform', 'Late', '9000000001', null, null, null, false)")).rejects.toThrow(/form_not_open/);
+        await expect(db.query("select submit_enquiry('websiteform', 'Late', '9000000001', null, null, null, false, false)")).rejects.toThrow(/form_not_open/);
       });
     }
   });

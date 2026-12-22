@@ -1,12 +1,12 @@
 "use server";
 
 import { randomInt } from "node:crypto";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { asUser } from "@/db";
 import { enquiries, enquiryCalls, enquiryForms } from "@/db/schema";
-import { requireManager } from "@/lib/access";
+import { requireId, requireManager } from "@/lib/access";
 import { callForm, enquiryForm, formLinkForm, formValues, invalid, newEnquiryForm, type FormState } from "@/lib/forms";
 import { rejected } from "@/lib/rejected";
 import { today } from "@/lib/teaching";
@@ -100,6 +100,15 @@ export async function reopenEnquiry(slug: string, enquiryId: string) {
       ),
   );
   refresh(slug);
+}
+
+/** Tries a lead that could not be added once more, or takes it off the list. */
+export async function sortLead(slug: string, eventId: string, again: boolean): Promise<FormState> {
+  const { user } = await requireManager(slug);
+  requireId(eventId);
+  await asUser(user.id, (tx) => tx.execute(sql`select sort_lead(${eventId}, ${again === true})`));
+  refresh(slug);
+  return {};
 }
 
 // No letters or digits that look alike, because people type these from a poster.

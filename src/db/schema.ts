@@ -264,7 +264,7 @@ export const batchRoster = pgView("batch_roster", {
 // Enquiries and admission ----------------------------------------------------------
 
 export const enquirySource = pgEnum("enquiry_source", [
-  "walk_in", "phone", "online_form", "qr_code", "referral", "other",
+  "walk_in", "phone", "online_form", "qr_code", "referral", "other", "facebook", "instagram", "whatsapp",
 ]);
 export const enquiryStatus = pgEnum("enquiry_status", ["open", "admitted", "lost"]);
 export const callOutcome = pgEnum("call_outcome", ["interested", "call_later", "no_answer", "not_interested"]);
@@ -299,6 +299,9 @@ export const enquiries = pgTable("enquiries", {
   source: enquirySource("source").notNull(),
   status: enquiryStatus("status").notNull().default("open"),
   nextCallOn: date("next_call_on"),
+  offersOk: boolean("offers_ok").notNull().default(false),
+  /** The secret part of the link that stops offers. */
+  stopCode: text("stop_code").notNull().default(sql`replace(gen_random_uuid()::text, '-', '')`),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });
@@ -496,7 +499,7 @@ export const staffPunches = pgTable("staff_punches", {
 
 // Messages --------------------------------------------------------------------------
 
-export const messageKind = pgEnum("message_kind", ["fee_due", "missed_class", "call_list", "test", "invitation", "subscription"]);
+export const messageKind = pgEnum("message_kind", ["fee_due", "missed_class", "call_list", "test", "invitation", "subscription", "offer"]);
 export type MessageKind = (typeof messageKind.enumValues)[number];
 export const messageChannel = pgEnum("message_channel", ["email", "whatsapp"]);
 export type MessageChannel = (typeof messageChannel.enumValues)[number];
@@ -528,6 +531,7 @@ export const messages = pgTable("messages", {
   instituteId: uuid("institute_id").notNull(),
   branchId: uuid("branch_id"),
   admissionId: uuid("admission_id"),
+  enquiryId: uuid("enquiry_id"),
   kind: messageKind("kind").notNull(),
   channel: messageChannel("channel").notNull(),
   recipient: text("recipient").notNull(),
@@ -897,6 +901,176 @@ export const certificates = pgTable("certificates", {
   createdAt: createdAt(),
 });
 
+// Salaries -------------------------------------------------------------------------
+
+export const salaryStatus = pgEnum("salary_status", ["draft", "paid", "cancelled"]);
+
+export type PayShare = { branch_id: string; percent: number };
+export type SalaryShare = PayShare & { branch: string; amount: number };
+/** Less than zero for a deduction. */
+export type SalaryLine = { label: string; amount: number };
+
+/** Changed only through set_staff_pay. */
+export const staffPay = pgTable("staff_pay", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  instituteId: uuid("institute_id").notNull(),
+  branchId: uuid("branch_id").notNull(),
+  membershipId: uuid("membership_id").notNull(),
+  userId: text("user_id").notNull(),
+  name: text("name").notNull(),
+  ownerOnly: boolean("owner_only").notNull(),
+  monthlyPaise: paise("monthly_paise").notNull(),
+  shares: jsonb("shares").$type<PayShare[]>().notNull(),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+/** Changed only through the functions of 0014_salaries.sql. Once paid, it is a slip that never changes. */
+export const salaries = pgTable("salaries", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  instituteId: uuid("institute_id").notNull(),
+  branchId: uuid("branch_id").notNull(),
+  membershipId: uuid("membership_id").notNull(),
+  month: date("month").notNull(),
+  name: text("name").notNull(),
+  role: memberRole("role").notNull(),
+  ownerOnly: boolean("owner_only").notNull(),
+  monthlyPaise: paise("monthly_paise").notNull(),
+  lines: jsonb("lines").$type<SalaryLine[]>().notNull(),
+  netPaise: paise("net_paise").notNull(),
+  shares: jsonb("shares").$type<SalaryShare[]>().notNull(),
+  status: salaryStatus("status").notNull(),
+  number: integer("number"),
+  slipNo: text("slip_no"),
+  paidOn: date("paid_on"),
+  method: paymentMethod("method"),
+  reference: text("reference"),
+  paidByName: text("paid_by_name"),
+  cancelReason: text("cancel_reason"),
+  cancelledAt: time("cancelled_at"),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+/** What each branch pays of the salaries that were paid. */
+export const salaryCosts = pgView("salary_costs", {
+  salaryId: uuid("salary_id").notNull(),
+  instituteId: uuid("institute_id").notNull(),
+  name: text("name").notNull(),
+  month: date("month").notNull(),
+  status: salaryStatus("status").notNull(),
+  paidByBranchId: uuid("paid_by_branch_id").notNull(),
+  branchId: uuid("branch_id").notNull(),
+  branch: text("branch").notNull(),
+  percent: numeric("percent", { mode: "number" }).notNull(),
+  amountPaise: paise("amount_paise").notNull(),
+}).existing();
+
+// Offers and leads -------------------------------------------------------------------
+
+export const offers = pgTable("offers", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  instituteId: uuid("institute_id").notNull(),
+  /** Empty for an offer of every branch. */
+  branchId: uuid("branch_id"),
+  courseId: uuid("course_id"),
+  name: text("name").notNull(),
+  details: text("details"),
+  startsOn: date("starts_on").notNull(),
+  endsOn: date("ends_on").notNull(),
+  onForm: boolean("on_form").notNull().default(true),
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+export const leadChannel = pgEnum("lead_channel", ["page", "whatsapp"]);
+export const leadStatus = pgEnum("lead_status", ["waiting", "working", "added", "failed", "sorted"]);
+export type LeadChannel = (typeof leadChannel.enumValues)[number];
+
+export const leadHooks = pgTable("lead_hooks", {
+  instituteId: uuid("institute_id").primaryKey(),
+  code: text("code").notNull().default(sql`replace(gen_random_uuid()::text, '-', '')`),
+  verifyToken: text("verify_token").notNull().default(sql`replace(gen_random_uuid()::text, '-', '')`),
+  createdAt: createdAt(),
+});
+
+/** The app can write the sealed secret but never read it back. */
+export const leadSecrets = pgTable("lead_secrets", {
+  instituteId: uuid("institute_id").primaryKey(),
+  sealed: text("sealed").notNull(),
+  updatedAt: updatedAt(),
+});
+
+export const leadAccounts = pgTable("lead_accounts", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  instituteId: uuid("institute_id").notNull(),
+  branchId: uuid("branch_id").notNull(),
+  courseId: uuid("course_id"),
+  channel: leadChannel("channel").notNull(),
+  externalId: text("external_id").notNull(),
+  name: text("name").notNull(),
+  isActive: boolean("is_active").notNull().default(true),
+  lastLeadAt: time("last_lead_at"),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+export const leadTokens = pgTable("lead_tokens", {
+  accountId: uuid("account_id").primaryKey(),
+  instituteId: uuid("institute_id").notNull(),
+  sealed: text("sealed").notNull(),
+  updatedAt: updatedAt(),
+});
+
+export const leadEvents = pgTable("lead_events", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  instituteId: uuid("institute_id").notNull(),
+  branchId: uuid("branch_id").notNull(),
+  accountId: uuid("account_id").notNull(),
+  externalId: text("external_id").notNull(),
+  details: jsonb("details").$type<Partial<Record<"name" | "phone" | "email" | "message", string | null>>>().notNull(),
+  status: leadStatus("status").notNull(),
+  attempts: integer("attempts").notNull(),
+  nextTryAt: time("next_try_at").notNull(),
+  problem: text("problem"),
+  enquiryId: uuid("enquiry_id"),
+  createdAt: createdAt(),
+});
+
+// The AI assistant ----------------------------------------------------------------------
+
+export const checkStatus = pgEnum("check_status", ["waiting", "working", "done", "failed"]);
+
+export const aiSettings = pgTable("ai_settings", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  instituteId: uuid("institute_id").notNull(),
+  isOn: boolean("is_on").notNull(),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+/** A suggestion for the teacher. It never reaches the student by itself. */
+export const workChecks = pgTable("work_checks", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  instituteId: uuid("institute_id").notNull(),
+  batchId: uuid("batch_id").notNull(),
+  assignmentId: uuid("assignment_id").notNull(),
+  submissionId: uuid("submission_id").notNull(),
+  handedInAt: time("handed_in_at").notNull(),
+  status: checkStatus("status").notNull(),
+  attempts: integer("attempts").notNull(),
+  nextTryAt: time("next_try_at").notNull(),
+  marks: numeric("marks", { mode: "number" }),
+  feedback: text("feedback"),
+  reasons: text("reasons"),
+  isSure: boolean("is_sure"),
+  problem: text("problem"),
+  requestedBy: text("requested_by").notNull(),
+  createdAt: createdAt(),
+  finishedAt: time("finished_at"),
+});
+
 export type EntityType =
   | "institute" | "branch" | "member" | "invitation"
   | "course" | "subject" | "course_subject" | "chapter" | "topic"
@@ -906,7 +1080,8 @@ export type EntityType =
   | "class_session" | "attendance" | "staff_punch" | "member_phone"
   | "message_settings" | "export"
   | "payment_settings" | "subscription" | "support_visit"
-  | "assignment" | "submission" | "quiz" | "paper_result" | "live_class" | "certificate";
+  | "assignment" | "submission" | "quiz" | "paper_result" | "live_class" | "certificate"
+  | "staff_pay" | "salary" | "offer" | "lead_account" | "ai_settings";
 
 export const auditEntries = pgView("audit_entries", {
   id: bigint("id", { mode: "number" }).notNull(),

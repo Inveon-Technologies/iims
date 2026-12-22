@@ -16,6 +16,12 @@ const schema = z.object({
   // Saves emails to a folder instead of sending them. For development and tests.
   MAIL_DIR: optional,
   WHATSAPP_API_URL: z.url().default("https://graph.facebook.com/v26.0"),
+  // Facebook and Instagram leads. Each institute saves its own page and token.
+  META_API_URL: z.url().default("https://graph.facebook.com/v26.0"),
+  // Inveon's own key for the assistant that checks assignments. Without it, the assistant is hidden.
+  ANTHROPIC_API_KEY: optional,
+  ANTHROPIC_API_URL: z.url().default("https://api.anthropic.com"),
+  AI_CHECKS_PER_MONTH: z.coerce.number().int().min(0).default(500),
   // Inveon's own account, for the subscriptions of institutes. Each institute saves its own keys for fees.
   RAZORPAY_KEY_ID: optional,
   RAZORPAY_KEY_SECRET: optional,

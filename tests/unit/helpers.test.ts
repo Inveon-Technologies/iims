@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { describeChange } from "@/lib/activity";
 import { phoneKey } from "@/lib/enquiries";
-import { batchForm, branchForm, callForm, enquiryForm, instituteForm, itemListForm } from "@/lib/forms";
+import { batchForm, branchForm, callForm, enquiryForm, instituteForm, itemListForm, payForm, salaryLinesForm } from "@/lib/forms";
 import { tooOften } from "@/lib/limit";
 import { safePath, slugify } from "@/lib/paths";
 
@@ -51,7 +51,7 @@ test("a phone number is recognised however it is written", () => {
 
 test("enquiry form needs a name and a real phone number", () => {
   expect(enquiryForm.parse({ name: "Kiran", phone: "98765 43210", email: " K@X.com " })).toEqual({
-    name: "Kiran", phone: "98765 43210", email: "k@x.com", courseId: null, message: null,
+    name: "Kiran", phone: "98765 43210", email: "k@x.com", courseId: null, message: null, offersOk: false,
   });
   for (const phone of ["", "12345", "- - - - - - -", "call me maybe", "+      "]) {
     expect(enquiryForm.safeParse({ name: "Kiran", phone }).success, phone).toBe(false);
@@ -82,4 +82,24 @@ test("one address is slowed down, and allowed again later", () => {
   expect(tooOften("a", 3, 1000)).toBe(true);
   expect(tooOften("b", 3, 1000)).toBe(false);
   expect(tooOften("a", 3, 1000 + 11 * 60_000)).toBe(false);
+});
+
+test("the parts of a salary must add up to exactly 100 percent", () => {
+  const [one, two] = [crypto.randomUUID(), crypto.randomUUID()];
+  const parse = (first: string, second: string) => payForm.safeParse({ monthly: "30,000", [`share_${one}`]: first, [`share_${two}`]: second });
+  expect(parse("66.67", "33.33").data).toEqual({
+    monthly: 3_000_000, shares: [{ branch_id: one, percent: 66.67 }, { branch_id: two, percent: 33.33 }],
+  });
+  expect(parse("100", "").data?.shares).toEqual([{ branch_id: one, percent: 100 }]);
+  for (const [first, second] of [["60", "30"], ["", ""], ["110", "-10"], ["half", "50"]]) expect(parse(first, second).success, `${first} ${second}`).toBe(false);
+});
+
+test("salary lines are added or taken away, and empty lines are left out", () => {
+  const parse = (label: string[], amount: string[]) => salaryLinesForm.safeParse({ kind: ["add", "deduct"], label, amount });
+  expect(parse(["Extra classes", "Leave"], ["500", "1,200.50"]).data).toEqual([
+    { label: "Extra classes", amount: 50_000 }, { label: "Leave", amount: -120_050 },
+  ]);
+  expect(parse(["", ""], ["", ""]).data).toEqual([]);
+  expect(parse(["Extra classes", ""], ["500", "20"]).success).toBe(false);
+  expect(parse(["Extra classes", "Leave"], ["500", "many"]).success).toBe(false);
 });

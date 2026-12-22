@@ -97,6 +97,24 @@ export const sheets = {
       ["Attendance", (row) => ({ present: "Present", absent: "Absent", waiting: "Waiting for approval" })[String(row.status)] ?? null],
     ],
   },
+  salaries: {
+    title: "Salaries", about: "Every salary slip of the month, with the part each branch pays", monthly: true,
+    query: ({ instituteId, branchId, month }) => sql`
+      select s.slip_no, s.name, b.name as branch, s.monthly_paise, s.net_paise, s.paid_on::text, s.method, s.reference, s.cancel_reason,
+             (select string_agg(x ->> 'label' || ' ' || round((x ->> 'amount')::numeric / 100, 2), ', ') from jsonb_array_elements(s.lines) x) as lines,
+             (select string_agg(x ->> 'branch' || ' ' || round((x ->> 'amount')::numeric / 100, 2), ', ') from jsonb_array_elements(s.shares) x) as shares
+      from salaries s join branches b on b.id = s.branch_id
+      where s.institute_id = ${instituteId} and s.month = ${month} and s.status <> 'draft' ${branch(branchId)}
+      order by b.name, s.number`,
+    columns: [
+      ["Slip no.", get("slip_no")], ["Name", get("name")], ["Paid by branch", get("branch")], ["Monthly salary", rupees("monthly_paise")],
+      ["Added or taken away", get("lines")], ["Part of each branch", get("shares")], ["Paid on", get("paid_on")],
+      ["Method", (row) => methodLabels[row.method as PaymentMethod]], ["Reference", get("reference")],
+      // A cancelled slip counts for nothing, so that the column adds up to what was paid.
+      ["Paid", (row) => (row.cancel_reason ? 0 : Number(row.net_paise) / 100)],
+      ["Reason for cancelling", get("cancel_reason")],
+    ],
+  },
   staff: {
     title: "Staff times", about: "Start and finish times of teachers and branch admins in the month", monthly: true,
     query: ({ instituteId, branchId, month, timezone }) => sql`

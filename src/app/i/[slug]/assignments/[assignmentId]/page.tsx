@@ -2,16 +2,20 @@ import type { Metadata } from "next";
 import { and, asc, eq } from "drizzle-orm";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import type { ReactNode } from "react";
 import { ActionForm, FormTextArea, RowForm } from "@/components/action-form";
+import { CheckAll } from "@/components/ai-check";
 import { FileList } from "@/components/file-list";
 import { FileUpload } from "@/components/file-upload";
 import { Badge, ButtonLink, Card, Notice, PageTitle } from "@/components/ui";
 import { WorkBadge } from "@/components/work-badge";
 import { asUser } from "@/db";
-import { assignmentGuides, assignments, batches, batchRoster, memberships, submissions, topics } from "@/db/schema";
+import { assignmentGuides, assignments, batches, batchRoster, memberships, submissions, topics, workChecks } from "@/db/schema";
 import { requireId, requireInstitute } from "@/lib/access";
+import { currentCheck, type Check } from "@/lib/checks";
 import { formatMarks, formatMoment, loadFiles, type Work } from "@/lib/assignments";
-import { handIn, takeBack } from "../actions";
+import { hasAssistant } from "@/lib/assistant";
+import { checkWithAi, handIn, takeBack } from "../actions";
 
 export const metadata: Metadata = { title: "Assignment" };
 
@@ -34,6 +38,12 @@ export default async function AssignmentPage({ params }: PageProps<"/i/[slug]/as
     if (leads) {
       return {
         ...found, leads, questions,
+        assistant: await hasAssistant(tx, institute.id),
+        checks: await tx
+          .select({ submissionId: workChecks.submissionId, handedInAt: workChecks.handedInAt, status: workChecks.status })
+          .from(workChecks)
+          .where(eq(workChecks.assignmentId, assignmentId))
+          .orderBy(asc(workChecks.createdAt)),
         works: await tx.select().from(submissions).where(eq(submissions.assignmentId, assignmentId)).orderBy(asc(submissions.name)),
         students: await tx
           .select({ membershipId: batchRoster.membershipId, name: batchRoster.name })
@@ -81,7 +91,9 @@ export default async function AssignmentPage({ params }: PageProps<"/i/[slug]/as
           )}
         </Card>
         {data.leads ? (
-          <StudentTable base={base} assignment={assignment} works={data.works} students={data.students} />
+          <StudentTable base={base} assignment={assignment} works={data.works} students={data.students} checks={data.checks}>
+            {data.assistant && <CheckAll works={data.works} checks={data.checks} action={checkWithAi.bind(null, slug, assignment.id, null)} />}
+          </StudentTable>
         ) : (
           <OwnWork slug={slug} base={base} assignment={assignment} work={data.own} files={data.ownFiles} timezone={institute.timezone} />
         )}
@@ -92,14 +104,15 @@ export default async function AssignmentPage({ params }: PageProps<"/i/[slug]/as
 
 type Assignment = typeof assignments.$inferSelect;
 
-function StudentTable({ base, assignment, works, students }: {
-  base: string; assignment: Assignment; works: Work[]; students: { membershipId: string; name: string }[];
+function StudentTable({ base, assignment, works, checks, students, children }: {
+  base: string; assignment: Assignment; works: Work[]; checks: Check[]; children?: ReactNode; students: { membershipId: string; name: string }[];
 }) {
   const inBatch = new Set(students.map((student) => student.membershipId));
   const byStudent = new Map(works.map((work) => [work.membershipId, work]));
   // Work of someone who has left the batch stays in the list.
   const people = [...students, ...works.filter((work) => !inBatch.has(work.membershipId))];
   const waiting = people.filter((person) => byStudent.get(person.membershipId)?.status === "handed_in");
+  const suggested = new Set(works.filter((work) => currentCheck(work, checks)?.status === "done").map((work) => work.membershipId));
   const rest = people.filter((person) => !waiting.includes(person));
   return (
     <Card>
@@ -108,11 +121,15 @@ function StudentTable({ base, assignment, works, students }: {
         {waiting.length} to mark, {works.filter((work) => work.status === "returned").length} of {people.length} marked
       </p>
       {people.length === 0 && <p className="mt-2">No students in this batch yet.</p>}
+      {children}
       <ul className="mt-2 divide-y divide-stone-200">
         {[...waiting, ...rest].map((person) => (
           <li key={person.membershipId} className="flex min-h-11 items-center justify-between gap-3 py-2">
             <Link href={`${base}/students/${person.membershipId}`} className="text-teal-800 underline">{person.name}</Link>
-            <WorkBadge work={byStudent.get(person.membershipId)} assignment={assignment} />
+            <span className="flex flex-wrap justify-end gap-1">
+              {suggested.has(person.membershipId) && <Badge>Checked by AI</Badge>}
+              <WorkBadge work={byStudent.get(person.membershipId)} assignment={assignment} />
+            </span>
           </li>
         ))}
       </ul>

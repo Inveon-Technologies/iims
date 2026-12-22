@@ -31,11 +31,11 @@ export async function sendEnquiry(
   const address = (await headers()).get("x-forwarded-for")?.split(",")[0].trim() ?? "unknown";
   if (tooOften(`enquiry:${address}`, 30)) return { error: "Please wait a few minutes and try again.", values };
 
-  const { name, phone, email, courseId, message } = parsed.data;
+  const { name, phone, email, courseId, message, offersOk } = parsed.data;
   try {
     await asVisitor((tx) =>
       tx.execute(
-        sql`select submit_enquiry(${code}, ${name}, ${phone}, ${email}, ${courseId}::uuid, ${message}, ${fromQr === true})`,
+        sql`select submit_enquiry(${code}, ${name}, ${phone}, ${email}, ${courseId}::uuid, ${message}, ${fromQr === true}, ${offersOk})`,
       ),
     );
   } catch (error) {
