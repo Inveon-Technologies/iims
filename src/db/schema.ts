@@ -2,9 +2,10 @@
  * Typed description of the tables. The SQL files in db/migrations are the source of
  * truth; tests/db/schema.test.ts fails if the two drift apart.
  */
+import { sql } from "drizzle-orm";
 import {
-  bigint, boolean, doublePrecision, integer, jsonb, pgEnum, pgSchema, pgTable, pgView,
-  smallint, text, timestamp, uuid,
+  bigint, boolean, date, doublePrecision, integer, jsonb, pgEnum, pgSchema, pgTable, pgView,
+  smallint, text, time as clockTime, timestamp, uuid,
 } from "drizzle-orm/pg-core";
 
 const time = (name: string) => timestamp(name, { withTimezone: true });
@@ -141,15 +142,283 @@ export const memberDirectory = pgView("member_directory", {
   email: text("email").notNull(),
 }).existing();
 
+// Courses and batches -------------------------------------------------------------
+
+export const courses = pgTable("courses", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  instituteId: uuid("institute_id").notNull(),
+  name: text("name").notNull(),
+  description: text("description"),
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+export const subjects = pgTable("subjects", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  instituteId: uuid("institute_id").notNull(),
+  name: text("name").notNull(),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+export const courseSubjects = pgTable("course_subjects", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  instituteId: uuid("institute_id").notNull(),
+  courseId: uuid("course_id").notNull(),
+  subjectId: uuid("subject_id").notNull(),
+  position: integer("position").notNull(),
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+export const chapters = pgTable("chapters", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  instituteId: uuid("institute_id").notNull(),
+  subjectId: uuid("subject_id").notNull(),
+  name: text("name").notNull(),
+  position: integer("position").notNull(),
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+export const topics = pgTable("topics", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  instituteId: uuid("institute_id").notNull(),
+  subjectId: uuid("subject_id").notNull(),
+  chapterId: uuid("chapter_id").notNull(),
+  name: text("name").notNull(),
+  position: integer("position").notNull(),
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+export const batches = pgTable("batches", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  instituteId: uuid("institute_id").notNull(),
+  branchId: uuid("branch_id").notNull(),
+  courseId: uuid("course_id").notNull(),
+  name: text("name").notNull(),
+  startsOn: date("starts_on").notNull(),
+  endsOn: date("ends_on"),
+  weekdays: smallint("weekdays").array().notNull(),
+  startsAt: clockTime("starts_at").notNull(),
+  endsAt: clockTime("ends_at").notNull(),
+  room: text("room"),
+  onlineLink: text("online_link"),
+  isActive: boolean("is_active").notNull().default(true),
+  createdBy: text("created_by").notNull(),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+export const batchMembers = pgTable("batch_members", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  instituteId: uuid("institute_id").notNull(),
+  branchId: uuid("branch_id").notNull(),
+  batchId: uuid("batch_id").notNull(),
+  membershipId: uuid("membership_id").notNull(),
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+export const topicProgress = pgTable("topic_progress", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  instituteId: uuid("institute_id").notNull(),
+  branchId: uuid("branch_id").notNull(),
+  batchId: uuid("batch_id").notNull(),
+  topicId: uuid("topic_id").notNull(),
+  completedOn: date("completed_on"),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+export const batchNotes = pgTable("batch_notes", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  instituteId: uuid("institute_id").notNull(),
+  branchId: uuid("branch_id").notNull(),
+  batchId: uuid("batch_id").notNull(),
+  topicId: uuid("topic_id"),
+  title: text("title").notNull(),
+  url: text("url").notNull(),
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+/** Active people of a batch, by name. Students see their teachers and themselves. */
+export const batchRoster = pgView("batch_roster", {
+  id: uuid("id").notNull(),
+  instituteId: uuid("institute_id").notNull(),
+  branchId: uuid("branch_id").notNull(),
+  batchId: uuid("batch_id").notNull(),
+  membershipId: uuid("membership_id").notNull(),
+  role: memberRole("role").notNull(),
+  name: text("name").notNull(),
+}).existing();
+
+// Enquiries and admission ----------------------------------------------------------
+
+export const enquirySource = pgEnum("enquiry_source", [
+  "walk_in", "phone", "online_form", "qr_code", "referral", "other",
+]);
+export const enquiryStatus = pgEnum("enquiry_status", ["open", "admitted", "lost"]);
+export const callOutcome = pgEnum("call_outcome", ["interested", "call_later", "no_answer", "not_interested"]);
+export type EnquirySource = (typeof enquirySource.enumValues)[number];
+export type EnquiryStatus = (typeof enquiryStatus.enumValues)[number];
+export type CallOutcome = (typeof callOutcome.enumValues)[number];
+
+export const enquiryForms = pgTable("enquiry_forms", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  instituteId: uuid("institute_id").notNull(),
+  branchId: uuid("branch_id").notNull(),
+  courseId: uuid("course_id"),
+  name: text("name").notNull(),
+  code: text("code").notNull(),
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+export const enquiries = pgTable("enquiries", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  instituteId: uuid("institute_id").notNull(),
+  branchId: uuid("branch_id").notNull(),
+  courseId: uuid("course_id"),
+  formId: uuid("form_id"),
+  name: text("name").notNull(),
+  phone: text("phone").notNull(),
+  /** The last ten digits of the phone number, worked out by the database. */
+  phoneKey: text("phone_key").generatedAlwaysAs(sql`right(regexp_replace(phone, '\\D', '', 'g'), 10)`),
+  email: text("email"),
+  message: text("message"),
+  source: enquirySource("source").notNull(),
+  status: enquiryStatus("status").notNull().default("open"),
+  nextCallOn: date("next_call_on"),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+export const enquiryCalls = pgTable("enquiry_calls", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  instituteId: uuid("institute_id").notNull(),
+  branchId: uuid("branch_id").notNull(),
+  enquiryId: uuid("enquiry_id").notNull(),
+  outcome: callOutcome("outcome").notNull(),
+  note: text("note"),
+  nextCallOn: date("next_call_on"),
+  calledBy: text("called_by").notNull(),
+  createdAt: createdAt(),
+});
+
+export const enquiryCallLog = pgView("enquiry_call_log", {
+  id: uuid("id").notNull(),
+  enquiryId: uuid("enquiry_id").notNull(),
+  outcome: callOutcome("outcome").notNull(),
+  note: text("note"),
+  nextCallOn: date("next_call_on"),
+  createdAt: time("created_at").notNull(),
+  caller: text("caller").notNull(),
+}).existing();
+
+/** A student's place on a course. The database fills in the two numbers. */
+export const admissions = pgTable("admissions", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  instituteId: uuid("institute_id").notNull(),
+  branchId: uuid("branch_id").notNull(),
+  courseId: uuid("course_id").notNull(),
+  batchId: uuid("batch_id"),
+  enquiryId: uuid("enquiry_id"),
+  membershipId: uuid("membership_id"),
+  admissionNo: text("admission_no").notNull().default(""),
+  number: integer("number").notNull().default(0),
+  name: text("name").notNull(),
+  phone: text("phone").notNull(),
+  email: text("email"),
+  guardianName: text("guardian_name"),
+  guardianPhone: text("guardian_phone"),
+  admittedOn: date("admitted_on").notNull(),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+// Fees ------------------------------------------------------------------------------
+
+export const paymentMethod = pgEnum("payment_method", ["cash", "upi", "card", "bank_transfer", "cheque"]);
+export type PaymentMethod = (typeof paymentMethod.enumValues)[number];
+
+const paise = (name: string) => bigint(name, { mode: "number" });
+
+/** What one admission costs. The instalments add up to the total less the discount. */
+export const feePlans = pgTable("fee_plans", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  instituteId: uuid("institute_id").notNull(),
+  branchId: uuid("branch_id").notNull(),
+  admissionId: uuid("admission_id").notNull(),
+  totalPaise: paise("total_paise").notNull(),
+  discountPaise: paise("discount_paise").notNull().default(0),
+  discountReason: text("discount_reason"),
+  instalments: jsonb("instalments").$type<{ due_on: string; amount: number }[]>().notNull(),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+/** A receipt. The database fills in the fields with a default here, and never lets them change. */
+export const payments = pgTable("payments", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  instituteId: uuid("institute_id").notNull(),
+  branchId: uuid("branch_id").notNull(),
+  admissionId: uuid("admission_id").notNull(),
+  amountPaise: paise("amount_paise").notNull(),
+  method: paymentMethod("method").notNull(),
+  reference: text("reference"),
+  paidOn: date("paid_on").notNull(),
+  number: integer("number").notNull().default(0),
+  receiptNo: text("receipt_no").notNull().default(""),
+  studentName: text("student_name").notNull().default(""),
+  courseName: text("course_name").notNull().default(""),
+  balancePaise: paise("balance_paise").notNull().default(0),
+  receivedBy: text("received_by").notNull().default(""),
+  receivedByName: text("received_by_name").notNull().default(""),
+  cancelReason: text("cancel_reason"),
+  cancelledBy: text("cancelled_by"),
+  cancelledAt: time("cancelled_at"),
+  createdAt: createdAt(),
+});
+
+export const feeInstalments = pgView("fee_instalments", {
+  instituteId: uuid("institute_id").notNull(),
+  branchId: uuid("branch_id").notNull(),
+  admissionId: uuid("admission_id").notNull(),
+  position: integer("position").notNull(),
+  dueOn: date("due_on").notNull(),
+  amountPaise: paise("amount_paise").notNull(),
+  paidPaise: paise("paid_paise").notNull(),
+}).existing();
+
+// Change record --------------------------------------------------------------------
+
+export type EntityType =
+  | "institute" | "branch" | "member" | "invitation"
+  | "course" | "subject" | "course_subject" | "chapter" | "topic"
+  | "batch" | "batch_member" | "topic_progress" | "batch_note"
+  | "enquiry" | "enquiry_call" | "enquiry_form" | "admission"
+  | "fee_plan" | "payment";
+
 export const auditEntries = pgView("audit_entries", {
   id: bigint("id", { mode: "number" }).notNull(),
   instituteId: uuid("institute_id").notNull(),
   branchId: uuid("branch_id"),
   action: text("action").$type<"created" | "updated">().notNull(),
-  entityType: text("entity_type").$type<"institute" | "branch" | "member" | "invitation">().notNull(),
+  entityType: text("entity_type").$type<EntityType>().notNull(),
   entityId: uuid("entity_id").notNull(),
   changes: jsonb("changes").$type<Record<string, unknown>>().notNull(),
   createdAt: time("created_at").notNull(),
   actorName: text("actor_name"),
   subject: text("subject"),
+  context: text("context"),
 }).existing();

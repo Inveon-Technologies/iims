@@ -1,6 +1,8 @@
 import { expect, test } from "vitest";
 import { describeChange } from "@/lib/activity";
-import { branchForm, instituteForm } from "@/lib/forms";
+import { phoneKey } from "@/lib/enquiries";
+import { batchForm, branchForm, callForm, enquiryForm, instituteForm, itemListForm } from "@/lib/forms";
+import { tooOften } from "@/lib/limit";
 import { safePath, slugify } from "@/lib/paths";
 
 test("safePath keeps people on this site", () => {
@@ -41,4 +43,43 @@ test("activity reads as a sentence", () => {
   expect(describeChange({ action: "updated", entityType: "member", changes: { status: { from: "active", to: "suspended" } }, subject: "Meera" })).toBe(
     "stopped access for Meera.",
   );
+});
+
+test("a phone number is recognised however it is written", () => {
+  for (const phone of ["+91 98765 43210", "09876543210", "98765-43210"]) expect(phoneKey(phone)).toBe("9876543210");
+});
+
+test("enquiry form needs a name and a real phone number", () => {
+  expect(enquiryForm.parse({ name: "Kiran", phone: "98765 43210", email: " K@X.com " })).toEqual({
+    name: "Kiran", phone: "98765 43210", email: "k@x.com", courseId: null, message: null,
+  });
+  for (const phone of ["", "12345", "- - - - - - -", "call me maybe", "+      "]) {
+    expect(enquiryForm.safeParse({ name: "Kiran", phone }).success, phone).toBe(false);
+  }
+});
+
+test("every call needs a next date, unless the person is not interested", () => {
+  expect(callForm.safeParse({ outcome: "no_answer" }).success).toBe(false);
+  expect(callForm.safeParse({ outcome: "no_answer", nextCallOn: "2027-01-04" }).success).toBe(true);
+  expect(callForm.safeParse({ outcome: "not_interested", nextCallOn: "" }).success).toBe(true);
+});
+
+test("a pasted syllabus keeps its order and drops empty lines", () => {
+  expect(itemListForm.parse({ names: " One \r\n\r\nTwo\n" })).toEqual({ names: ["One", "Two"] });
+  expect(itemListForm.safeParse({ names: " \n " }).success).toBe(false);
+});
+
+test("a batch must end after it starts", () => {
+  const batch = { name: "Morning", startsOn: "2027-01-04", weekdays: ["1"], startsAt: "09:00", endsAt: "10:00" };
+  expect(batchForm.safeParse(batch).success).toBe(true);
+  expect(batchForm.safeParse({ ...batch, endsAt: "09:00" }).success).toBe(false);
+  expect(batchForm.safeParse({ ...batch, endsOn: "2027-01-03" }).success).toBe(false);
+  expect(batchForm.safeParse({ ...batch, onlineLink: "http://example.com" }).success).toBe(false);
+});
+
+test("one address is slowed down, and allowed again later", () => {
+  for (let index = 0; index < 3; index++) expect(tooOften("a", 3, 1000)).toBe(false);
+  expect(tooOften("a", 3, 1000)).toBe(true);
+  expect(tooOften("b", 3, 1000)).toBe(false);
+  expect(tooOften("a", 3, 1000 + 11 * 60_000)).toBe(false);
 });

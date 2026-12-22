@@ -3,6 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
+import { z } from "zod";
 import { asUser } from "@/db";
 import { institutes, memberships } from "@/db/schema";
 import { auth } from "./auth";
@@ -33,13 +34,17 @@ export const requireInstitute = cache(async (slug: string) => {
 
   const isOwner = rows.some((row) => row.role === "owner");
   const adminBranchIds = rows.flatMap((row) => (row.role === "branch_admin" && row.branchId ? [row.branchId] : []));
+  const teacherBranchIds = rows.flatMap((row) => (row.role === "teacher" && row.branchId ? [row.branchId] : []));
   return {
     user,
     institute: rows[0].institute,
     roles: rows.map((row) => row.role),
     isOwner,
     adminBranchIds,
+    teacherBranchIds,
+    isStaff: rows.some((row) => row.role !== "student"),
     canManagePeople: isOwner || adminBranchIds.length > 0,
+    canManageBranch: (branchId: string) => isOwner || adminBranchIds.includes(branchId),
   };
 });
 
@@ -48,6 +53,18 @@ export async function requireManager(slug: string) {
   const access = await requireInstitute(slug);
   if (!access.canManagePeople) notFound();
   return access;
+}
+
+/** For screens meant for everyone except students. */
+export async function requireStaff(slug: string) {
+  const access = await requireInstitute(slug);
+  if (!access.isStaff) notFound();
+  return access;
+}
+
+/** Shows "not found" for an address whose id is not even well formed. */
+export function requireId(id: string) {
+  return z.uuid().safeParse(id).success ? id : notFound();
 }
 
 export async function requireOwner(slug: string) {

@@ -34,3 +34,6 @@ export function databases(): Databases {
 
 export const asUser = <T>(userId: string, work: (tx: Transaction) => Promise<T>) =>
   runAsUser(databases().app, userId, work);
+
+/** For the public enquiry form. A visitor can only call functions, because every table is empty to them. */
+export const asVisitor = <T>(work: (tx: Transaction) => Promise<T>) => runAsUser(databases().app, "", work);
