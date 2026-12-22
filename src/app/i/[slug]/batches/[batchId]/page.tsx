@@ -241,7 +241,9 @@ export default async function BatchPage({ params }: PageProps<"/i/[slug]/batches
                 <ul className="divide-y divide-stone-200">
                   {people.map((person) => (
                     <li key={person.id} className="flex min-h-11 items-center justify-between gap-4">
-                      {person.name}
+                      {role === "student" ? (
+                        <Link href={`/i/${slug}/batches/${batch.id}/students/${person.membershipId}`} className="text-teal-800 underline">{person.name}</Link>
+                      ) : person.name}
                       {manages && (
                         <form action={removeBatchMember.bind(null, slug, person.id)}>
                           <RowButton aria-label={`Remove ${person.name} from this batch`}>Remove</RowButton>
@@ -250,6 +252,9 @@ export default async function BatchPage({ params }: PageProps<"/i/[slug]/batches
                     </li>
                   ))}
                 </ul>
+                {role === "student" && manages && people.length > 0 && (
+                  <ButtonLink href={`/i/${slug}/batches/${batch.id}/certificates`} variant="secondary" className="mt-3">Certificates</ButtonLink>
+                )}
                 {candidates.length > 0 && (
                   <details className="mt-2">
                     <summary className="flex min-h-11 cursor-pointer items-center text-sm font-medium text-teal-800">

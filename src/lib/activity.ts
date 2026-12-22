@@ -120,6 +120,8 @@ export function describeChange({ action, entityType, changes, subject, context }
         return `gave the assignment ${changes.name}.`;
       case "quiz":
         return `prepared the ${changes.mode === "paper" ? "exam" : "quiz"} ${changes.name}.`;
+      case "certificate":
+        return `gave ${changes.name} the certificate ${changes.number} for ${changes.course_name}.`;
       case "live_class":
         return `planned the class ${changes.name}.`;
       case "batch_note":
@@ -171,6 +173,7 @@ export function describeChange({ action, entityType, changes, subject, context }
     const marks = newValue(changes.marks);
     return marks === null ? `took back the marks of ${subject} to ask for the work again.` : `corrected the marks of ${subject} to ${marks}.`;
   }
+  if (entityType === "certificate") return `cancelled a certificate of ${subject}.`;
   if (entityType === "paper_result") {
     const marks = newValue(changes.marks);
     return `corrected an exam result of ${subject} to ${marks === null ? "absent" : `${marks} marks`}.`;

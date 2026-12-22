@@ -16,6 +16,7 @@ export default async function InstituteLayout({ children, params }: LayoutProps<
     { href: `${base}/assignments`, label: "Assignments" },
     { href: `${base}/quizzes`, label: "Quizzes" },
     { href: `${base}/attendance`, label: "Attendance" },
+    ...(roles.includes("student") ? [{ href: `${base}/progress`, label: "Progress" }] : []),
     { href: `${base}/branches`, label: "Branches" },
     ...(canManagePeople || roles.includes("student") ? [{ href: `${base}/fees`, label: "Fees" }] : []),
     ...(canManagePeople

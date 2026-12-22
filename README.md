@@ -22,6 +22,8 @@ Built so far:
 - **Quizzes and exams:** teachers share a question bank and prepare online quizzes with a time limit,
   or type in the marks of an exam on paper. Choices and numbers are marked by themselves, written
   answers by the teacher. Right answers and marks stay hidden until the results are released.
+- **Progress, points and certificates:** a student sees marks by month, attendance, syllabus and points.
+  The owner or branch admin gives certificates, which anyone can check by their link or QR code.
 - **Attendance:** a class code that changes every 10 seconds, confirmed by a live selfie or
   the phone's fingerprint lock, a distance warning, teacher approval, and staff start and
   finish times. Camera, location and fingerprint need `https` (or `localhost`).
@@ -70,6 +72,8 @@ Open http://localhost:3000. Without `SMTP_URL`, emails are not sent. They are sa
 | Give and mark assignments | All | Their own branch | Their batches | Hand in and see their own |
 | Use the question bank | Change all | Change their own questions | Change their own questions | |
 | Prepare, mark and release quizzes | All | Their own branch | Their batches | Take them and see their own results |
+| Progress and points of students | All | Their own branch | Their batches | See their own |
+| Give and cancel certificates | All | Their own branch | No | Open and share their own |
 | Student attendance | All | Their own branch | Their batches | Mark and see their own |
 | Staff times | All | Their own branch, not themselves | Record and see their own | No |
 | Import students, download reports | All | Their own branch | No | No |

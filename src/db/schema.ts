@@ -878,6 +878,25 @@ export const classFeedback = pgTable("class_feedback", {
   givenAt: time("given_at").notNull(),
 });
 
+/** Kept with the names of the day it was given. The code opens it without signing in. */
+export const certificates = pgTable("certificates", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  instituteId: uuid("institute_id").notNull(),
+  branchId: uuid("branch_id").notNull(),
+  batchId: uuid("batch_id").notNull(),
+  membershipId: uuid("membership_id").notNull(),
+  code: text("code").notNull(),
+  number: text("number").notNull(),
+  name: text("name").notNull(),
+  courseName: text("course_name").notNull(),
+  instituteName: text("institute_name").notNull(),
+  branchName: text("branch_name").notNull(),
+  issuedOn: date("issued_on").notNull(),
+  issuedBy: text("issued_by").notNull(),
+  cancelledAt: time("cancelled_at"),
+  createdAt: createdAt(),
+});
+
 export type EntityType =
   | "institute" | "branch" | "member" | "invitation"
   | "course" | "subject" | "course_subject" | "chapter" | "topic"
@@ -887,7 +906,7 @@ export type EntityType =
   | "class_session" | "attendance" | "staff_punch" | "member_phone"
   | "message_settings" | "export"
   | "payment_settings" | "subscription" | "support_visit"
-  | "assignment" | "submission" | "quiz" | "paper_result" | "live_class";
+  | "assignment" | "submission" | "quiz" | "paper_result" | "live_class" | "certificate";
 
 export const auditEntries = pgView("audit_entries", {
   id: bigint("id", { mode: "number" }).notNull(),
