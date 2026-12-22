@@ -100,7 +100,7 @@ export default async function OverviewPage({ params }: PageProps<"/i/[slug]">) {
   return (
     <>
       <header className="relative isolate mb-6 overflow-hidden rounded-2xl bg-pine-900 px-5 pt-6 pb-46 text-white sm:px-8 sm:py-9">
-        <CampusArt className="absolute right-0 bottom-0 -z-10 h-46 w-full sm:h-full sm:w-92 sm:[mask-image:linear-gradient(to_right,transparent,black_40%)]" />
+        <CampusArt className="absolute right-0 bottom-0 -z-10 h-44 w-full sm:h-full sm:w-92 sm:[mask-image:linear-gradient(to_right,transparent,black_40%)]" />
         <h1 className="sr-only">Overview</h1>
         <p className="text-sm text-pine-200">{local({ weekday: "long", day: "numeric", month: "long" }).format()}</p>
         <p className="mt-1 max-w-md text-3xl font-bold tracking-tight text-balance sm:text-4xl">{greeting}, {user.name.split(" ")[0]}</p>
