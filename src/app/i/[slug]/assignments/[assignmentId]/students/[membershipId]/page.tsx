@@ -52,7 +52,7 @@ export default async function MarkPage({ params }: PageProps<"/i/[slug]/assignme
       <div className="grid items-start gap-6 lg:grid-cols-[3fr_2fr]">
         <Card className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="font-semibold">{assignment.name}</h2>
+            <h2 className="text-lg font-bold">{assignment.name}</h2>
             <WorkBadge work={work} assignment={assignment} />
           </div>
           {work?.handedInAt && <p className="text-sm text-stone-600">Handed in on {formatMoment(work.handedInAt, institute.timezone)}.</p>}

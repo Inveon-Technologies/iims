@@ -101,7 +101,7 @@ export default async function FeesPage({ params, searchParams }: PageProps<"/i/[
       <FeeTabs slug={slug} current="due" />
       {problems.length > 0 && (
         <Card className="mb-4 border-red-300">
-          <h2 className="font-semibold">Online payments to sort out</h2>
+          <h2 className="text-lg font-bold">Online payments to sort out</h2>
           <ul className="divide-y divide-stone-200">
             {problems.map(({ payment, name }) => (
               <li key={payment.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3">
@@ -185,7 +185,7 @@ async function OwnFees({ slug, userId, instituteId, date }: { slug: string; user
       <div className="max-w-2xl space-y-10">
         {list.map(({ id, course, fees }) => fees && (
           <section key={id}>
-            <h2 className="mb-3 text-lg font-semibold">{course}</h2>
+            <h2 className="mb-3 text-lg font-bold">{course}</h2>
             {online && fees.balance > 0 && (
               <Card className="mb-6">
                 <h3 className="mb-1 font-semibold">Pay online</h3>

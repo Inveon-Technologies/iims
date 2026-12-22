@@ -54,7 +54,7 @@ export default async function StudentFeesPage({ params }: PageProps<"/i/[slug]/a
       </p>
       {!fees ? (
         <Card className="max-w-2xl">
-          <h2 className="mb-4 font-semibold">Set the fees</h2>
+          <h2 className="mb-4 text-lg font-bold">Set the fees</h2>
           {planForm}
         </Card>
       ) : (
@@ -63,7 +63,7 @@ export default async function StudentFeesPage({ params }: PageProps<"/i/[slug]/a
           <div className="space-y-6">
             {next && (
               <Card>
-                <h2 className="mb-4 font-semibold">Record a payment</h2>
+                <h2 className="mb-4 text-lg font-bold">Record a payment</h2>
                 <ActionForm action={recordPayment.bind(null, slug, admissionId, randomUUID())} submit="Record and make receipt">
                   <div className="grid gap-4 sm:grid-cols-2">
                     <FormField
@@ -86,7 +86,7 @@ export default async function StudentFeesPage({ params }: PageProps<"/i/[slug]/a
             )}
             {next && fees && keyId && (
               <Card>
-                <h2 className="mb-1 font-semibold">Send a payment link</h2>
+                <h2 className="mb-1 text-lg font-bold">Send a payment link</h2>
                 <p className="mb-4 text-stone-700">
                   {keyId.startsWith("rzp_test_")
                     ? "Test keys are in use. No real money moves, but a receipt is made. Cancel it afterwards."
@@ -96,7 +96,7 @@ export default async function StudentFeesPage({ params }: PageProps<"/i/[slug]/a
               </Card>
             )}
             <Card>
-              <details>
+              <details className="-my-2.5">
                 <summary className="cursor-pointer py-2.5 font-semibold">Change the fees</summary>
                 <div className="mt-4">{planForm}</div>
               </details>

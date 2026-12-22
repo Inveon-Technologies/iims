@@ -66,7 +66,7 @@ export default async function BatchesPage({ params }: PageProps<"/i/[slug]/batch
       </ul>
       {workload.length > 0 && (
         <Card className="mt-6">
-          <h2 className="mb-2 font-semibold">Teacher workload</h2>
+          <h2 className="mb-2 text-lg font-bold">Teacher workload</h2>
           <div className="overflow-x-auto">
             <table className="w-full text-left">
               <thead className="text-sm text-stone-600">

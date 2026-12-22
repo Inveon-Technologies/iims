@@ -33,29 +33,29 @@ export function BranchFigures({ rows, batches, date }: { rows: BranchRow[]; batc
 
   return (
     <section className="mt-8">
-      <h2 className="mb-1 text-lg font-semibold">{monthName.format(new Date(`${date}T00:00:00Z`))} by branch</h2>
+      <h2 className="mb-1 text-lg font-bold">{monthName.format(new Date(`${date}T00:00:00Z`))} by branch</h2>
       <p className="mb-3 text-sm text-stone-600">
         Enquiries, admissions, collection and attendance count from the 1st. Last month is the whole month.
       </p>
       <Card>
-        <table className="w-full text-sm max-lg:block">
-          <thead className="max-lg:sr-only">
+        <table className="w-full text-sm max-xl:block">
+          <thead className="max-xl:sr-only">
             <tr className="border-b border-stone-300 text-stone-600">
-              <th scope="col" className="py-2 text-left font-medium">Branch</th>
+              <th scope="col" className="pb-2 text-left font-medium">Branch</th>
               {cells(total).map(([label]) => (
-                <th key={label} scope="col" className="py-2 pl-3 text-right font-medium">{label}</th>
+                <th key={label} scope="col" className="pb-2 pl-3 text-right font-medium">{label}</th>
               ))}
             </tr>
           </thead>
-          <tbody className="divide-y divide-stone-200 max-lg:block">
+          <tbody className="divide-y divide-stone-200 max-xl:block">
             {all.map((row) => (
-              <tr key={row.id} className={`max-lg:grid max-lg:grid-cols-2 max-lg:gap-x-4 max-lg:py-3 sm:max-lg:grid-cols-4 ${row.id === "total" ? "font-semibold" : ""}`}>
-                <th scope="row" className="py-3 text-left font-medium max-lg:col-span-full max-lg:py-1 max-lg:text-base">
+              <tr key={row.id} className={`max-xl:grid max-xl:grid-cols-2 max-xl:gap-x-4 max-xl:py-3 max-xl:first:pt-0 max-xl:last:pb-0 sm:max-xl:grid-cols-4 ${row.id === "total" ? "font-semibold" : ""}`}>
+                <th scope="row" className="py-3 text-left font-medium max-xl:col-span-full max-xl:py-1 max-xl:text-base">
                   {row.name} {!row.open && <Badge muted>Closed</Badge>}
                 </th>
                 {cells(row).map(([label, value, alert]) => (
-                  <td key={label} className={`tabular-nums max-lg:py-1 lg:py-3 lg:pl-3 lg:text-right lg:whitespace-nowrap ${alert ? "text-red-700" : ""}`}>
-                    <span aria-hidden className="block text-xs font-normal text-stone-600 lg:hidden">{label}</span>
+                  <td key={label} className={`tabular-nums max-xl:py-1 xl:py-3 xl:pl-3 xl:text-right xl:whitespace-nowrap ${alert ? "text-red-700" : ""}`}>
+                    <span aria-hidden className="block text-xs font-normal text-stone-600 xl:hidden">{label}</span>
                     {value}
                   </td>
                 ))}

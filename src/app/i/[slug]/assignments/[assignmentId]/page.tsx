@@ -103,7 +103,7 @@ function StudentTable({ base, assignment, works, students }: {
   const rest = people.filter((person) => !waiting.includes(person));
   return (
     <Card>
-      <h2 className="font-semibold">Students</h2>
+      <h2 className="text-lg font-bold">Students</h2>
       <p className="text-sm text-stone-600">
         {waiting.length} to mark, {works.filter((work) => work.status === "returned").length} of {people.length} marked
       </p>
@@ -130,7 +130,7 @@ function OwnWork({ slug, base, assignment, work, files, timezone }: {
   return (
     <Card className="space-y-4">
       <div className="flex items-center justify-between gap-3">
-        <h2 className="font-semibold">Your work</h2>
+        <h2 className="text-lg font-bold">Your work</h2>
         <WorkBadge work={work} assignment={assignment} />
       </div>
       {work?.status === "returned" && (

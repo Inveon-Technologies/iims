@@ -36,7 +36,7 @@ export default async function StudentAnswersPage({ params }: PageProps<"/i/[slug
         <ButtonLink href={`/i/${slug}/quizzes/${quiz.id}`} variant="secondary">All students</ButtonLink>
       </PageTitle>
       <Card className="mb-6">
-        <h2 className="font-semibold">{quiz.name}</h2>
+        <h2 className="text-lg font-bold">{quiz.name}</h2>
         <p className="text-2xl font-semibold tabular-nums">{formatMarks(sum(rows.map((row) => row.marks)), sum(rows.map((row) => row.question.marks)))} marks</p>
         <p className="text-sm text-stone-600">
           Started {formatMoment(attempt.startedAt, institute.timezone)}

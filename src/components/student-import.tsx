@@ -116,7 +116,7 @@ export function StudentImport({
       </Card>
       {rows && (
         <Card>
-          <h2 className="mb-3 font-semibold">Check before you add them</h2>
+          <h2 className="mb-3 text-lg font-bold">Check before you add them</h2>
           {bad.length > 0 ? (
             <Notice tone="error">
               {bad.length === 1 ? "1 row needs" : `${bad.length} rows need`} a correction. Nothing has been added.

@@ -95,7 +95,7 @@ async function BranchDay({
   return (
     <section>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-lg font-semibold">{day === date ? "Today" : formatDay(day)}</h2>
+        <h2 className="text-lg font-bold">{day === date ? "Today" : formatDay(day)}</h2>
         <div className="flex gap-3">
           <ButtonLink href={`?day=${nextDay(day, -1)}`} variant="secondary">Earlier</ButtonLink>
           {day < date && <ButtonLink href={`?day=${nextDay(day, 1)}`} variant="secondary">Later</ButtonLink>}
@@ -144,7 +144,7 @@ async function BranchDay({
           </Card>
           {others.length > 0 && (
             <Card>
-              <details>
+              <details className="-my-2.5">
                 <summary className="cursor-pointer py-2.5 font-semibold">Add a forgotten time</summary>
                 <div className="mt-3">
                   <ActionForm action={addPunch.bind(null, slug)} submit="Add time">
@@ -236,7 +236,7 @@ async function OwnTimes({ userId, instituteId, date, clock }: Context) {
   const total = days.reduce((sum, day) => sum + workedMinutes(approved.filter((punch) => punch.day === day)), 0);
   return (
     <section>
-      <h2 className="mb-3 text-lg font-semibold">My times this month</h2>
+      <h2 className="mb-3 text-lg font-bold">My times this month</h2>
       <Card className="max-w-2xl">
         {days.length === 0 ? (
           <p>Scan the code at your branch when you start and finish work. Your times will show here.</p>
@@ -292,7 +292,7 @@ async function OwnClasses({ userId, instituteId }: Context) {
   });
   return (
     <section className="max-w-2xl space-y-6">
-      <h2 className="text-lg font-semibold">My classes</h2>
+      <h2 className="text-lg font-bold">My classes</h2>
       {latest.length === 0 && <Card>Scan the code your teacher shows in class. Your attendance will show here.</Card>}
       {totals.length > 0 && (
         <dl className="grid gap-4 sm:grid-cols-2">

@@ -118,7 +118,7 @@ export default async function EnquiryPage({ params }: PageProps<"/i/[slug]/enqui
           </Card>
           {enquiry.status === "open" && (
             <Card>
-              <details>
+              <details className="-my-2.5">
                 <summary className="cursor-pointer py-2.5 font-semibold">Correct the details</summary>
                 <div className="mt-2">
                   <ActionForm action={updateEnquiry.bind(null, slug, enquiry.id)} submit="Save details">
@@ -132,7 +132,7 @@ export default async function EnquiryPage({ params }: PageProps<"/i/[slug]/enqui
         <div className="space-y-6">
           {enquiry.status === "open" && (
             <Card>
-              <h2 className="mb-1 font-semibold">Record a call</h2>
+              <h2 className="mb-1 text-lg font-bold">Record a call</h2>
               <p className="mb-4 text-sm text-stone-600">
                 {enquiry.nextCallOn ? `Next call: ${formatDay(enquiry.nextCallOn)}` : "No call planned"}
               </p>
@@ -156,7 +156,7 @@ export default async function EnquiryPage({ params }: PageProps<"/i/[slug]/enqui
             </Card>
           )}
           <Card>
-            <h2 className="mb-2 font-semibold">Calls</h2>
+            <h2 className="mb-2 text-lg font-bold">Calls</h2>
             {calls.length === 0 && <p className="text-stone-600">No calls yet.</p>}
             <ol className="divide-y divide-stone-200">
               {calls.map((call) => (

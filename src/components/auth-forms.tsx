@@ -183,11 +183,11 @@ export function ResetPasswordForm({ token }: { token: string }) {
   );
 }
 
-export function SignOutButton() {
+export function SignOutButton({ className = "text-stone-700" }: { className?: string }) {
   return (
     <button
       type="button"
-      className="min-h-11 text-sm text-stone-700 underline"
+      className={`min-h-11 text-sm underline ${className}`}
       onClick={async () => {
         await authClient.signOut();
         // A full page load clears everything the browser kept from the signed-in pages.

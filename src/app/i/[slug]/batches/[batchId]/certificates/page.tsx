@@ -43,7 +43,7 @@ export default async function CertificatesPage({ params }: PageProps<"/i/[slug]/
       </PageTitle>
       <Card className="space-y-4">
         <div>
-          <h2 className="font-semibold">{data.course}</h2>
+          <h2 className="text-lg font-bold">{data.course}</h2>
           <Progress {...(data.progress ?? { done: 0, total: 0 })} />
         </div>
         {without.length === 0 ? (
@@ -65,7 +65,7 @@ export default async function CertificatesPage({ params }: PageProps<"/i/[slug]/
       </Card>
       {data.given.length > 0 && (
         <Card className="mt-6">
-          <h2 className="font-semibold">Given</h2>
+          <h2 className="text-lg font-bold">Given</h2>
           <ul className="divide-y divide-stone-200">
             {data.given.map((certificate) => (
               <li key={certificate.id} className="flex flex-wrap items-center justify-between gap-x-6 py-2">

@@ -46,7 +46,7 @@ export default async function ReportsPage({ params, searchParams }: PageProps<"/
       />
       {[true, false].map((monthly) => (
         <Card key={String(monthly)} className="mb-6">
-          <h2 className="font-semibold">{monthly ? label(month) : "Everything until today"}</h2>
+          <h2 className="text-lg font-bold">{monthly ? label(month) : "Everything until today"}</h2>
           <ul className="divide-y divide-stone-200">
             {list.filter(([, sheet]) => sheet.monthly === monthly).map(([id, sheet]) => (
               <li key={id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3">

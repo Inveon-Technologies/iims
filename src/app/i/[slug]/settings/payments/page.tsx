@@ -26,7 +26,7 @@ export default async function PaymentSettingsPage({ params }: PageProps<"/i/[slu
       <PageTitle title="Settings" />
       <SettingsTabs slug={slug} current="payments" />
       <Card className="max-w-2xl">
-        <h2 className="mb-1 flex flex-wrap items-center gap-2 font-semibold">
+        <h2 className="mb-1 flex flex-wrap items-center gap-2 text-lg font-bold">
           Razorpay <Badge muted={!keyId}>{keyId ? "On" : "Off"}</Badge>
         </h2>
         <p className="mb-4 text-stone-700">

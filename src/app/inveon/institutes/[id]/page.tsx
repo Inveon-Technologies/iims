@@ -61,7 +61,7 @@ export default async function InstitutePage({ params }: PageProps<"/inveon/insti
             </dl>
           </Card>
           <Card>
-            <h2 className="font-semibold">Payments</h2>
+            <h2 className="text-lg font-bold">Payments</h2>
             {paid.length === 0 && <p className="mt-2">No online payments yet.</p>}
             <ul className="divide-y divide-stone-200">
               {paid.map((payment) => (
@@ -77,7 +77,7 @@ export default async function InstitutePage({ params }: PageProps<"/inveon/insti
           </Card>
         </div>
         <Card>
-          <h2 className="mb-1 font-semibold">Change the subscription</h2>
+          <h2 className="mb-1 text-lg font-bold">Change the subscription</h2>
           <p className="mb-4 text-stone-700">For a bank transfer, a longer trial or a special price. Online payments do this by themselves.</p>
           <ActionForm action={saveSubscription.bind(null, id)} submit="Save subscription">
             <FormSelect label="Plan" name="planId" defaultValue={institute.plan_id ?? ""}>

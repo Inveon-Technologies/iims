@@ -136,7 +136,7 @@ export default async function BatchPage({ params }: PageProps<"/i/[slug]/batches
             const list = subject.chapters.flatMap((chapter) => chapter.topics);
             return (
               <Card key={subject.id}>
-                <h2 className="mb-2 font-semibold">{subject.name}</h2>
+                <h2 className="mb-2 text-lg font-bold">{subject.name}</h2>
                 <Progress done={countDone(list)} total={list.length} />
                 {subject.chapters.map((chapter) => (
                   <div key={chapter.id} className="mt-4">
@@ -192,7 +192,7 @@ export default async function BatchPage({ params }: PageProps<"/i/[slug]/batches
         <div className="space-y-6">
           <Card>
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 className="font-semibold">Coming classes</h2>
+              <h2 className="text-lg font-bold">Coming classes</h2>
               {canEdit && <ButtonLink href={`/i/${slug}/batches/${batch.id}/live/new`} variant="secondary">Plan a class</ButtonLink>}
             </div>
             {data.lessons.length === 0 && <p className="mt-2 text-stone-600">No online or special classes planned.</p>}
@@ -200,7 +200,7 @@ export default async function BatchPage({ params }: PageProps<"/i/[slug]/batches
           </Card>
           <Card>
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 className="font-semibold">Assignments</h2>
+              <h2 className="text-lg font-bold">Assignments</h2>
               {canEdit && (
                 <ButtonLink href={`/i/${slug}/batches/${batch.id}/assignments/new`} variant="secondary">Give an assignment</ButtonLink>
               )}
@@ -219,7 +219,7 @@ export default async function BatchPage({ params }: PageProps<"/i/[slug]/batches
             </ul>
           </Card>
           <Card>
-            <h2 className="font-semibold">Quizzes and exams</h2>
+            <h2 className="text-lg font-bold">Quizzes and exams</h2>
             {canEdit && (
               <div className="mt-3 flex flex-wrap gap-3">
                 <ButtonLink href={`/i/${slug}/batches/${batch.id}/quizzes/new`} variant="secondary">Prepare a quiz</ButtonLink>
@@ -234,7 +234,7 @@ export default async function BatchPage({ params }: PageProps<"/i/[slug]/batches
             // A student sees only their own name here, so the list would mean nothing to them.
             (role === "teacher" || canEdit) && (
               <Card key={role}>
-                <h2 className="mb-2 font-semibold">
+                <h2 className="mb-2 text-lg font-bold">
                   {title} {role === "student" && `(${people.length})`}
                 </h2>
                 {people.length === 0 && <p className="text-stone-600">Nobody yet.</p>}
@@ -282,7 +282,7 @@ export default async function BatchPage({ params }: PageProps<"/i/[slug]/batches
           ))}
 
           <Card>
-            <h2 className="mb-2 font-semibold">Notes</h2>
+            <h2 className="mb-2 text-lg font-bold">Notes</h2>
             {notes.length === 0 && <p className="text-stone-600">No notes yet.</p>}
             <ul className="divide-y divide-stone-200">
               {notes.map((note) => (

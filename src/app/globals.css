@@ -1,14 +1,57 @@
 @import "tailwindcss";
+@import "@fontsource-variable/figtree/index.css";
 
+/* The look of the whole app: deep pine, white, and marigold for what needs attention. */
 @theme {
-  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+  --font-sans: "Figtree Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", "Noto Sans", sans-serif;
+
+  --color-pine-950: #062523;
+  --color-pine-900: #0a3431;
+  --color-pine-800: #124744;
+  --color-pine-700: #1d5d58;
+  --color-pine-200: #b5d3cd;
+  --color-marigold-500: #f7a823;
+  --color-marigold-200: #ffdf9e;
+  --color-marigold-100: #fff0cf;
+  --color-marigold-900: #5d3a00;
+
+  /* Greys with a little of the pine in them. */
+  --color-stone-50: #f3f7f5;
+  --color-stone-100: #eaf0ee;
+  --color-stone-200: #dce5e2;
+  --color-stone-300: #c2cfcb;
+  --color-stone-400: #7f908b;
+  --color-stone-500: #63746f;
+  --color-stone-600: #4a5a56;
+  --color-stone-700: #364642;
+  --color-stone-800: #22312e;
+  --color-stone-900: #11201d;
+
+  --shadow-card: 0 1px 2px rgb(6 37 35 / 0.05), 0 6px 20px -12px rgb(6 37 35 / 0.16);
 }
 
 @layer base {
   body {
     @apply bg-stone-50 text-stone-900 antialiased;
   }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  a {
+    text-decoration-color: color-mix(in srgb, currentColor 35%, transparent);
+    text-underline-offset: 0.2em;
+  }
+  a:hover {
+    text-decoration-color: currentColor;
+  }
   :focus-visible {
     @apply outline-2 outline-offset-2 outline-teal-700;
+  }
+  @media print {
+    body {
+      background: white;
+    }
   }
 }

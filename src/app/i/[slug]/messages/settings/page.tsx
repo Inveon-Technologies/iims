@@ -26,7 +26,7 @@ export default async function ReminderSettingsPage({ params }: PageProps<"/i/[sl
       <MessageTabs slug={slug} current="settings" />
       <div className="max-w-2xl space-y-6">
         <Card>
-          <h2 className="mb-1 font-semibold">Reminders</h2>
+          <h2 className="mb-1 text-lg font-bold">Reminders</h2>
           <p className="mb-4 text-stone-700">
             Nothing is sent until you turn it on here. Messages for today can go out as soon as you save.
           </p>
@@ -74,12 +74,12 @@ export default async function ReminderSettingsPage({ params }: PageProps<"/i/[sl
           </ActionForm>
         </Card>
         <Card>
-          <h2 className="mb-1 font-semibold">Email</h2>
+          <h2 className="mb-1 text-lg font-bold">Email</h2>
           <p className="mb-4 text-stone-700">Emails show {institute.name} as the sender. See how one looks:</p>
           <ActionForm action={sendTest.bind(null, slug, "email")} submit="Email me a test" />
         </Card>
         <Card>
-          <h2 className="mb-1 flex flex-wrap items-center gap-2 font-semibold">
+          <h2 className="mb-1 flex flex-wrap items-center gap-2 text-lg font-bold">
             WhatsApp <Badge muted={!connected}>{connected ? "Connected" : "Not connected"}</Badge>
           </h2>
           <p className="mb-4 text-stone-700">

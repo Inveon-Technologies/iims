@@ -38,7 +38,7 @@ export default async function CoursePage({ params }: PageProps<"/i/[slug]/course
       <PageTitle title={course.name}>{!course.isActive && <Badge muted>Closed</Badge>}</PageTitle>
       {!isOwner && course.description && <p className="mb-6 whitespace-pre-line">{course.description}</p>}
       <Card>
-        <h2 className="mb-2 font-semibold">Subjects</h2>
+        <h2 className="mb-2 text-lg font-bold">Subjects</h2>
         {syllabus.length === 0 && <p className="text-stone-600">No subjects yet.</p>}
         <ul className="divide-y divide-stone-200">
           {syllabus.map((subject) => {
@@ -68,14 +68,14 @@ export default async function CoursePage({ params }: PageProps<"/i/[slug]/course
         <>
           <div className="mt-6 grid gap-6 sm:grid-cols-2">
             <Card>
-              <h2 className="mb-4 font-semibold">Add a new subject</h2>
+              <h2 className="mb-4 text-lg font-bold">Add a new subject</h2>
               <ActionForm action={createSubject.bind(null, slug, course.id)} submit="Add subject">
                 <FormField label="Subject name" name="name" required maxLength={120} />
               </ActionForm>
             </Card>
             {others.length > 0 && (
               <Card>
-                <h2 className="mb-4 font-semibold">Use an existing subject</h2>
+                <h2 className="mb-4 text-lg font-bold">Use an existing subject</h2>
                 <form action={addSubject.bind(null, slug, course.id)} className="space-y-4">
                   <SelectField
                     label="Subject"
@@ -95,8 +95,8 @@ export default async function CoursePage({ params }: PageProps<"/i/[slug]/course
             )}
           </div>
           <Card className="mt-6">
-            <details>
-              <summary className="min-h-11 cursor-pointer font-semibold">Course details</summary>
+            <details className="-my-2.5">
+              <summary className="cursor-pointer py-2.5 font-semibold">Course details</summary>
               <div className="mt-4">
                 <ActionForm action={updateCourse.bind(null, slug, course.id)} submit="Save course">
                   <FormField label="Course name" name="name" required maxLength={120} defaultValue={course.name} />

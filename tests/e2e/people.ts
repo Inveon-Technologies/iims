@@ -26,7 +26,7 @@ export async function fillSignUp(page: Page, name: string, email: string) {
 }
 
 export async function invite(page: Page, email: string, role: string, branch?: string) {
-  await page.getByRole("link", { name: "People" }).click();
+  await open(page, "People");
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Role").selectOption(role);
   if (branch) await page.getByLabel("Branch").selectOption(branch);
@@ -56,8 +56,15 @@ export async function createInstitute(owner: Page, institute: string, email: str
   await expect(owner.getByRole("heading", { name: branch })).toBeVisible();
 }
 
-export const open = (page: Page, name: string) =>
-  page.getByRole("navigation", { name: "Institute" }).getByRole("link", { name, exact: true }).click();
+/** Chooses a page from the menu, which is behind a button on a phone. */
+export async function open(page: Page, name: string) {
+  const button = page.getByRole("button", { name: "Menu", exact: true });
+  const link = page.getByRole("navigation", { name: "Institute" }).getByRole("link", { name, exact: true });
+  await button.or(link).filter({ visible: true }).first().waitFor();
+  if (await button.isVisible()) await button.click();
+  await link.click();
+  await expect(page.getByRole("dialog", { name: "Menu" })).toBeHidden();
+}
 
 export async function expectNoOverflow(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), page.url()).toBeLessThanOrEqual(0);

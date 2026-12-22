@@ -72,7 +72,7 @@ test("a course is planned, taught in a batch and followed by a student", async (
   await teacher.getByLabel("Class ends at").fill("10:30");
   await teacher.getByRole("button", { name: "Add batch" }).click();
   await expect(teacher.getByRole("heading", { name: "January morning" })).toBeVisible();
-  await expect(teacher.getByText("Meera Teacher").last()).toBeVisible();
+  await expect(teacher.getByRole("main").getByText("Meera Teacher").last()).toBeVisible();
   await expect(teacher.getByText("Add students")).toHaveCount(0);
   const batchUrl = teacher.url();
 

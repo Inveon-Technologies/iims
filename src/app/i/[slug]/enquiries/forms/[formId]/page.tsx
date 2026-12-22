@@ -48,7 +48,7 @@ export default async function FormPage({ params }: PageProps<"/i/[slug]/enquirie
         </Card>
         <Card className="space-y-4 print:hidden">
           <div>
-            <h2 className="mb-1 font-semibold">Link to share</h2>
+            <h2 className="mb-1 text-lg font-bold">Link to share</h2>
             <p className="font-mono text-sm break-all select-all">{link}</p>
           </div>
           <div className="flex flex-wrap gap-3">

@@ -65,7 +65,7 @@ export default async function ReportPage({ params, searchParams }: PageProps<"/i
       />
       <Card>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-lg font-semibold">
+          <h2 className="text-lg font-bold">
             {monthName.format(new Date(`${first}T00:00:00Z`))}
             {branchName && `, ${branchName}`}
           </h2>

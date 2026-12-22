@@ -32,7 +32,7 @@ export default async function EditBatchPage({ params }: PageProps<"/i/[slug]/bat
         </ActionForm>
       </Card>
       <Card className="mt-6">
-        <h2 className="font-semibold">{batch.isActive ? "Close this batch" : "Reopen this batch"}</h2>
+        <h2 className="text-lg font-bold">{batch.isActive ? "Close this batch" : "Reopen this batch"}</h2>
         <p className="mt-1 mb-4 text-sm text-stone-600">
           {batch.isActive
             ? "Use this when the course is finished. Students can still see the syllabus and notes."

@@ -1,62 +1,54 @@
 import Link from "next/link";
-import { SignOutButton } from "@/components/auth-forms";
-import { InstituteNav } from "@/components/institute-nav";
+import { AppShell, type NavGroup, type NavLink } from "@/components/institute-nav";
+import { PersonCard } from "@/components/person-card";
 import { SubscriptionNotice } from "@/components/subscription-notice";
+import { Mark } from "@/components/ui";
 import { requireInstitute } from "@/lib/access";
+import { roleLabels } from "@/lib/roles";
 
 export default async function InstituteLayout({ children, params }: LayoutProps<"/i/[slug]">) {
   const { slug } = await params;
   const { institute, isOwner, isStaff, canManagePeople, roles, user } = await requireInstitute(slug);
-  const base = `/i/${slug}`;
-  const links = [
-    { href: base, label: "Overview" },
-    { href: `${base}/batches`, label: "Batches" },
-    ...(isStaff ? [{ href: `${base}/courses`, label: "Courses" }] : []),
-    { href: `${base}/live`, label: "Classes" },
-    { href: `${base}/assignments`, label: "Assignments" },
-    { href: `${base}/quizzes`, label: "Quizzes" },
-    { href: `${base}/attendance`, label: "Attendance" },
-    ...(roles.includes("student") ? [{ href: `${base}/progress`, label: "Progress" }] : []),
-    { href: `${base}/branches`, label: "Branches" },
-    ...(canManagePeople || roles.includes("student") ? [{ href: `${base}/fees`, label: "Fees" }] : []),
-    ...(canManagePeople
-      ? [
-          { href: `${base}/enquiries`, label: "Enquiries" },
-          { href: `${base}/admissions`, label: "Admissions" },
-          { href: `${base}/messages`, label: "Messages" },
-          { href: `${base}/people`, label: "People" },
-          { href: `${base}/reports`, label: "Reports" },
-          { href: `${base}/activity`, label: "Activity" },
-        ]
-      : []),
-    ...(isOwner ? [{ href: `${base}/subscription`, label: "Subscription" }, { href: `${base}/settings`, label: "Settings" }] : []),
-  ];
+  const isStudent = roles.includes("student");
+  const to = (label: NavLink["label"]): NavLink => ({ label, href: label === "Overview" ? `/i/${slug}` : `/i/${slug}/${label === "Classes" ? "live" : label.toLowerCase()}` });
+  const only = (allowed: boolean, ...labels: NavLink["label"][]) => (allowed ? labels.map(to) : []);
+
+  const groups: NavGroup[] = [
+    { links: [to("Overview")] },
+    {
+      title: isStaff ? "Teaching" : "Learning",
+      links: [
+        to("Batches"), ...only(isStaff, "Courses"), to("Classes"), to("Attendance"), to("Assignments"), to("Quizzes"), ...only(isStudent, "Progress"),
+      ],
+    },
+    { title: "Students and fees", links: only(canManagePeople, "Enquiries", "Admissions", "Fees", "Messages") },
+    {
+      title: "Institute",
+      links: [
+        ...only(isStudent && !canManagePeople, "Fees"), to("Branches"), ...only(canManagePeople, "People", "Reports", "Activity"), ...only(isOwner, "Subscription", "Settings"),
+      ],
+    },
+  ].filter(({ links }) => links.length > 0);
+  // The four pages each role opens most, for the bottom of a phone.
+  const main = canManagePeople
+    ? only(true, "Overview", "Enquiries", "Fees", "Attendance")
+    : only(true, "Overview", "Classes", "Attendance", isStudent ? "Progress" : "Assignments");
 
   return (
-    <>
-      <header className="print:hidden border-b border-stone-200 bg-white">
-        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-x-6 px-4 pt-3">
-          <Link href="/" className="flex min-h-11 items-center gap-3 font-semibold" title="Your institutes">
-            <span
-              aria-hidden
-              className="grid size-9 place-items-center rounded-md bg-(--brand) text-white"
-              style={{ "--brand": institute.brandColor } as React.CSSProperties}
-            >
-              {institute.name.charAt(0).toUpperCase()}
-            </span>
-            {institute.name}
-          </Link>
-          <div className="flex items-center gap-4 text-sm text-stone-600">
-            <span>{user.name}</span>
-            <SignOutButton />
-          </div>
-          <InstituteNav links={links} />
-        </div>
-      </header>
-      <main className="mx-auto max-w-5xl px-4 py-8">
-        {canManagePeople && <SubscriptionNotice slug={slug} userId={user.id} institute={institute} isOwner={isOwner} />}
-        {children}
-      </main>
-    </>
+    <AppShell
+      name="Institute"
+      groups={groups}
+      main={main}
+      person={<PersonCard name={user.name} note={[...new Set(roles)].map((role) => roleLabels[role]).join(", ")} />}
+      brand={
+        <Link href="/" className="flex min-h-11 items-center gap-3 text-base leading-tight font-semibold focus-visible:outline-marigold-500" title="Your institutes">
+          <Mark name={institute.name} color={institute.brandColor} className="size-9 ring-2 ring-white/20" />
+          <span className="min-w-0 break-words">{institute.name}</span>
+        </Link>
+      }
+    >
+      {canManagePeople && <SubscriptionNotice slug={slug} userId={user.id} institute={institute} isOwner={isOwner} />}
+      {children}
+    </AppShell>
   );
 }

@@ -25,7 +25,7 @@ export function Search({ label, value, keep = {} }: { label: string; value: stri
         aria-label={label}
         placeholder={label}
         defaultValue={value}
-        className="min-h-11 w-full max-w-sm rounded-md border border-stone-400 bg-white px-3 text-base"
+        className="min-h-11 w-full max-w-sm rounded-lg border border-stone-400 bg-white px-3 text-base hover:border-stone-500"
       />
       <Button variant="secondary">Search</Button>
     </form>
@@ -40,7 +40,7 @@ export function Tabs({ label, items }: { label: string; items: { href: string; l
           key={item.href}
           href={item.href}
           aria-current={item.current ? "page" : undefined}
-          className="inline-flex min-h-11 items-center rounded-full border border-stone-300 bg-white px-4 text-sm hover:bg-stone-100 aria-[current=page]:border-teal-700 aria-[current=page]:bg-teal-700 aria-[current=page]:text-white"
+          className="inline-flex min-h-11 items-center rounded-full border border-stone-300 bg-white px-4 text-sm font-medium transition-colors hover:border-stone-400 aria-[current=page]:border-pine-900 aria-[current=page]:bg-pine-900 aria-[current=page]:text-white"
         >
           {item.label}
         </Link>

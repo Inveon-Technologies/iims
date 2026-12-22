@@ -73,7 +73,7 @@ export default async function SubscriptionPage({ params }: PageProps<"/i/[slug]/
       </Card>
       {offers.length > 0 && (
         <section className="mt-8">
-          <h2 className="mb-1 text-lg font-semibold">Plans</h2>
+          <h2 className="mb-1 text-lg font-bold">Plans</h2>
           <p className="mb-4 text-stone-700">
             Days you have not used are kept. If you change to another plan, they are carried over for what they were worth.
           </p>
@@ -111,7 +111,7 @@ export default async function SubscriptionPage({ params }: PageProps<"/i/[slug]/
       )}
       {paid.length > 0 && (
         <Card className="mt-8">
-          <h2 className="font-semibold">Payments</h2>
+          <h2 className="text-lg font-bold">Payments</h2>
           <ul className="divide-y divide-stone-200">
             {paid.map(({ payment, plan: name }) => (
               <li key={payment.id} className="flex flex-wrap items-center justify-between gap-2 py-3">

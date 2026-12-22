@@ -70,7 +70,7 @@ export default async function PeoplePage({ params }: PageProps<"/i/[slug]/people
     <>
       <PageTitle title="People" />
       <Card>
-        <h2 className="mb-4 font-semibold">Invite someone</h2>
+        <h2 className="mb-4 text-lg font-bold">Invite someone</h2>
         {inviteBranches.length === 0 ? (
           <Notice tone="info">Add a branch first. Everyone you invite belongs to a branch.</Notice>
         ) : (
@@ -98,7 +98,7 @@ export default async function PeoplePage({ params }: PageProps<"/i/[slug]/people
 
       {open.length > 0 && (
         <Card className="mt-6">
-          <h2 className="mb-2 font-semibold">Waiting to join</h2>
+          <h2 className="mb-2 text-lg font-bold">Waiting to join</h2>
           <ul className="divide-y divide-stone-200">
             {open.map((invitation) => (
               <li key={invitation.id} className="flex flex-wrap items-center justify-between gap-x-4 py-2">
@@ -123,7 +123,7 @@ export default async function PeoplePage({ params }: PageProps<"/i/[slug]/people
       )}
 
       <Card className="mt-6">
-        <h2 className="mb-2 font-semibold">Members</h2>
+        <h2 className="mb-2 text-lg font-bold">Members</h2>
         <ul className="divide-y divide-stone-200">
           {people.map((person) => (
             <li key={person.id} className="flex flex-wrap items-center justify-between gap-x-4 py-2">

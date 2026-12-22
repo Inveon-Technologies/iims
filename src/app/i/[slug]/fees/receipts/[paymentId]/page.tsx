@@ -79,7 +79,7 @@ export default async function ReceiptPage({ params }: PageProps<"/i/[slug]/fees/
       </div>
       {canManage && !receipt.cancelledAt && (
         <Card className="print:hidden">
-          <details>
+          <details className="-my-2.5">
             <summary className="cursor-pointer py-2.5 font-semibold">Cancel this receipt</summary>
             <p className="mt-2 mb-4 text-stone-700">
               A receipt cannot be changed. If it is wrong, cancel it and record the payment again. This cannot be undone.
