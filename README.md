@@ -159,6 +159,10 @@ is there. `inApp()` in `src/lib/in-app.ts` tells the server that a page is open 
 Apple and Google do not allow there: buying digital things, such as a subscription or an online course, without
 their own payment system. Fees for classes at a branch may be paid in the app.
 
+Teachers and students install the Android app from the page `/app`, without the Play Store. When the site is live, run
+`mobile/create-signing-key.sh` once on the server and follow what it shows, then see `mobile/README.md` for the two
+settings in GitHub.
+
 A reminder that is written down for someone with the app also gets a row for channel `push`, by a database trigger.
 It goes through Expo's notification service, names no amounts and no people, and opens the right page.
 
