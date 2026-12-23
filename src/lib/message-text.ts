@@ -92,6 +92,34 @@ export function emailFor({ kind, name, institute, slug, details }: Waiting, appU
         ],
         stopUrl: `${appUrl}/stop/${details.stop}`,
       };
+    case "receipt": {
+      const tax = Number(details.tax ?? 0);
+      const balance = Number(details.balance ?? 0);
+      return {
+        subject: `Receipt ${details.number} from ${institute}`,
+        lines: [
+          `${institute} has received ${formatMoney(Number(details.amount))} for ${name} on ${formatDay(String(details.on))}. The receipt number is ${details.number}.`,
+          ...(tax > 0 ? [`This includes GST of ${formatMoney(tax)}. The GST number of the institute is ${details.gstin}.`] : []),
+          balance > 0 ? `${formatMoney(balance)} is still to pay.` : "All fees are paid.",
+        ],
+        action: button("See the receipt", `fees/receipts/${details.payment}`),
+      };
+    }
+    case "refund":
+      return {
+        subject: `Refund ${details.number} from ${institute}`,
+        lines: [
+          `${institute} has given back ${formatMoney(Number(details.amount))} for ${name}. The refund number is ${details.number}.`,
+          "Money sent back online can take 5 to 7 working days to reach the account.",
+        ],
+        action: button("See my fees", "fees"),
+      };
+    case "notice":
+      return {
+        subject: String(details.title),
+        lines: String(details.text).split("\n").filter((line) => line.trim()),
+        action: button("Open", "notices"),
+      };
     case "test":
       return {
         subject: `Test email from ${institute}`,

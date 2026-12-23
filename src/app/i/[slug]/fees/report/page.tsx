@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
-import { and, asc, eq, gte, isNull, lt, sql } from "drizzle-orm";
+import { and, asc, eq, gte, isNotNull, isNull, lt, sql } from "drizzle-orm";
 import Link from "next/link";
 import { PrintButton } from "@/components/print-button";
 import { ButtonLink, Card, PageTitle } from "@/components/ui";
 import { asUser } from "@/db";
-import { branches, payments, type PaymentMethod } from "@/db/schema";
+import { branches, payments, refunds, type PaymentMethod } from "@/db/schema";
 import { requireArea } from "@/lib/access";
 import { addMonths, formatMoney, methodLabels, methods } from "@/lib/money";
 import { formatDay, today } from "@/lib/teaching";
@@ -23,7 +23,7 @@ export default async function ReportPage({ params, searchParams }: PageProps<"/i
   const month = asked ?? thisMonth;
   const first = `${month}-01`;
 
-  const { rows, branchList, branchId } = await asUser(user.id, async (tx) => {
+  const { rows, branchList, branchId, back } = await asUser(user.id, async (tx) => {
     const branchList = (
       await tx.select({ id: branches.id, name: branches.name }).from(branches)
         .where(eq(branches.instituteId, institute.id)).orderBy(asc(branches.name))
@@ -43,7 +43,20 @@ export default async function ReportPage({ params, searchParams }: PageProps<"/i
       )
       .groupBy(payments.paidOn, payments.method)
       .orderBy(asc(payments.paidOn));
-    return { rows, branchList, branchId };
+    const [{ back }] = await tx
+      .select({ back: sql`coalesce(sum(${refunds.amountPaise}), 0)`.mapWith(Number) })
+      .from(refunds)
+      .where(
+        and(
+          eq(refunds.instituteId, institute.id),
+          isNull(refunds.cancelledAt),
+          isNotNull(refunds.paymentId),
+          gte(refunds.refundedOn, first),
+          lt(refunds.refundedOn, addMonths(first, 1)),
+          branchId ? eq(refunds.branchId, branchId) : undefined,
+        ),
+      );
+    return { rows, branchList, branchId, back };
   });
 
   const days = [...new Set(rows.map((row) => row.day))];
@@ -76,6 +89,11 @@ export default async function ReportPage({ params, searchParams }: PageProps<"/i
         </div>
         <p className="mt-2 text-3xl font-semibold tabular-nums">{formatMoney(sum())}</p>
         <p className="text-sm text-stone-600">collected, without cancelled receipts</p>
+        {back > 0 && (
+          <p className="mt-2">
+            {formatMoney(back)} was given back in this month, so {formatMoney(sum() - back)} is left. <Link href={`/i/${slug}/fees/refunds`} className="underline print:hidden">See the refunds</Link>
+          </p>
+        )}
         {rows.length > 0 && (
           <div className="mt-6 overflow-x-auto">
             <table className="w-full text-sm">

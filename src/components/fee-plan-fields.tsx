@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { formatMoney, moneyInput, parseMoney, splitMonthly } from "@/lib/money";
-import { FieldError, FormField } from "./action-form";
+import { states } from "@/lib/tax";
+import { FieldError, FormField, FormSelect } from "./action-form";
 import { Button, RowButton } from "./ui";
 
 type Row = { key: number; dueOn: string; amount: string };
@@ -11,13 +12,14 @@ type Plan = {
   discountPaise: number;
   discountReason: string | null;
   instalments: { due_on: string; amount: number }[];
+  taxState?: string | null;
 };
 
 const inputStyles = "min-h-11 w-full min-w-0 rounded-md border border-stone-400 bg-white px-2.5 text-base";
 const toRows = (list: Plan["instalments"]): Row[] =>
   list.map((item, key) => ({ key, dueOn: item.due_on, amount: moneyInput(item.amount) }));
 
-export function FeePlanFields({ plan, firstDay }: { plan?: Plan; firstDay: string }) {
+export function FeePlanFields({ plan, firstDay, withTax = false }: { plan?: Plan; firstDay: string; withTax?: boolean }) {
   const [total, setTotal] = useState(plan ? moneyInput(plan.totalPaise) : "");
   const [discount, setDiscount] = useState(plan?.discountPaise ? moneyInput(plan.discountPaise) : "");
   const [count, setCount] = useState(String(plan?.instalments.length || 1));
@@ -51,6 +53,12 @@ export function FeePlanFields({ plan, firstDay }: { plan?: Plan; firstDay: strin
         />
       </div>
       <FormField label="Reason for the discount" name="discountReason" maxLength={200} defaultValue={plan?.discountReason ?? ""} />
+      {withTax && (
+        <FormSelect label="State of the student" name="taxState" defaultValue={plan?.taxState ?? ""} hint="Decides whether receipts show CGST and SGST, or IGST">
+          <option value="">Same state as the branch</option>
+          {Object.entries(states).map(([code, name]) => <option key={code} value={code}>{name}</option>)}
+        </FormSelect>
+      )}
       <fieldset className="space-y-3 border-t border-stone-200 pt-4">
         <legend className="sr-only">Instalments</legend>
         <div className="grid grid-cols-2 gap-4">

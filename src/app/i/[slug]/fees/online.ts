@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import { asUser } from "@/db";
 import { requireId, requireInstitute, requireArea } from "@/lib/access";
 import type { FormState } from "@/lib/forms";
-import { feePaymentUrl } from "@/lib/online-payments";
+import { feePaymentUrl, sendRefundNow } from "@/lib/online-payments";
 import { PaymentProblem } from "@/lib/razorpay";
 import { rejected } from "@/lib/rejected";
 
@@ -50,4 +50,20 @@ export async function sortPayment(slug: string, paymentId: string): Promise<Form
   await asUser(user.id, (tx) => tx.execute(sql`select sort_online_payment(${paymentId})`));
   revalidatePath(`/i/${slug}/fees`);
   return {};
+}
+
+/** Sends back money that came in after the fees had no more room for it. */
+export async function refundExtra(slug: string, paymentId: string): Promise<FormState> {
+  const { user } = await requireArea(slug, "fees");
+  requireId(paymentId);
+  let id: string;
+  try {
+    const { rows } = await asUser(user.id, (tx) => tx.execute<{ id: string }>(sql`select refund_extra_payment(${paymentId}) as id`));
+    id = rows[0].id;
+  } catch (error) {
+    const state = rejected(error, {}, { not_online: ["pay", "Other Razorpay keys are in use now. Refund it in Razorpay, then press Done."] });
+    return { error: state.fields?.pay ?? state.error };
+  }
+  await sendRefundNow(id);
+  redirect(`/i/${slug}/fees/refunds/${id}`);
 }

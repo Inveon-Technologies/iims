@@ -80,6 +80,7 @@ as $$
   where selfie_id is not null and branch_id in (select app_private.branches_for('salaries'))
 $$;
 
+revoke execute on all functions in schema public, app_private from public;
 grant execute on function
   app_private.branches_for(staff_area), app_private.can(uuid, uuid, staff_area), app_private.teaching_institutes(),
   app_private.team_institutes(), app_private.known_colleagues(), app_private.punch_selfies()

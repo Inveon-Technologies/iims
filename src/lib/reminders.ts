@@ -8,7 +8,7 @@ import { checkLeads } from "./leads";
 import { logError } from "./log-error";
 import { sendMail } from "./mail";
 import { emailFor, whatsappFor } from "./message-text";
-import { checkOpenPayments } from "./online-payments";
+import { checkOpenPayments, sendRefunds } from "./online-payments";
 import { unseal } from "./seal";
 import { SendProblem, sendWhatsapp, whatsappNumber } from "./whatsapp";
 
@@ -87,6 +87,7 @@ const store = globalThis as typeof globalThis & { lmsReminders?: boolean };
 const jobs: [failed: string, run: () => Promise<void>][] = [
   ["Reminders could not run", runReminders],
   ["Payments could not be checked", checkOpenPayments],
+  ["Refunds could not be sent", sendRefunds],
   ["Leads could not be fetched", checkLeads],
   ["Work could not be checked", checkWork],
 ];

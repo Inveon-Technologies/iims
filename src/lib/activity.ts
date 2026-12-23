@@ -24,6 +24,8 @@ const fieldLabels: Record<string, string> = {
   brand_color: "colour",
   timezone: "time zone",
   working_days: "working days",
+  logo_at: "logo",
+  gstin: "GST number",
   description: "description",
   position: "place in the list",
   starts_on: "start date",
@@ -64,6 +66,7 @@ const feeLabels: Record<string, string> = {
   discount_paise: "discount",
   discount_reason: "discount",
   instalments: "instalments",
+  tax_state: "state for GST",
 };
 
 const newValue = (change: unknown) => (change as { to?: unknown } | undefined)?.to;
@@ -111,6 +114,10 @@ export function describeChange({ action, entityType, changes, subject, context }
       case "payment":
         if (changes.received_by === null) return `of ${formatMoney(Number(changes.amount_paise))} from ${subject}, receipt ${changes.receipt_no}.`;
         return `took ${formatMoney(Number(changes.amount_paise))} from ${subject}, receipt ${changes.receipt_no}.`;
+      case "refund":
+        return `gave ${formatMoney(Number(changes.amount_paise))} back to ${subject}, refund ${changes.refund_no}. Reason: ${changes.reason}`;
+      case "tax_settings":
+        return `turned ${changes.is_on ? "on" : "off"} GST on receipts.`;
       case "message_settings":
         return "set up the reminders.";
       case "payment_settings":
@@ -199,6 +206,8 @@ export function describeChange({ action, entityType, changes, subject, context }
     if (newValue(changes.status) === "cancelled") return `cancelled a salary slip of ${subject}. Reason: ${newValue(changes.cancel_reason)}`;
     return `paid the salary of ${subject}, slip ${newValue(changes.slip_no)}.`;
   }
+  if (entityType === "refund") return `cancelled a refund of ${subject}. Reason: ${newValue(changes.cancel_reason)}`;
+  if (entityType === "tax_settings") return "is_on" in changes ? `turned ${newValue(changes.is_on) ? "on" : "off"} GST on receipts.` : "changed the GST details.";
   if (entityType === "ai_settings") return `turned ${newValue(changes.is_on) ? "on" : "off"} the AI assistant.`;
   if (entityType === "lead_account") return `changed where the leads from ${subject} go.`;
   if (entityType === "certificate") return `cancelled a certificate of ${subject}.`;

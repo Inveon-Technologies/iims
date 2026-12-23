@@ -13,7 +13,7 @@ import { requireInstitute } from "@/lib/access";
 import { loadFees } from "@/lib/fees";
 import { formatMoney } from "@/lib/money";
 import { formatDay, today } from "@/lib/teaching";
-import { payFees, sortPayment } from "./online";
+import { payFees, refundExtra, sortPayment } from "./online";
 import { FeeTabs, Filters } from "./tabs";
 
 export const metadata: Metadata = { title: "Fees" };
@@ -112,11 +112,16 @@ export default async function FeesPage({ params, searchParams }: PageProps<"/i/[
                   </p>
                   <p className="text-sm text-stone-700">
                     {payment.status === "paid"
-                      ? `This was paid online, but the fees no longer had room for it, so there is no receipt. Refund it in Razorpay, or change the fees and record it. Razorpay's number is ${payment.reference}.`
+                      ? `This was paid online, but the fees no longer had room for it, so there is no receipt. Send it back, or change the fees and record it. Razorpay's number is ${payment.reference}.`
                       : `We could not find out whether this was paid. Look for the link ${payment.linkId} in Razorpay. If it was paid, record the payment yourself.`}
                   </p>
                 </div>
-                <ActionForm action={sortPayment.bind(null, slug, payment.id)} submit="Done" />
+                <div className="flex flex-wrap items-start gap-3">
+                  {payment.status === "paid" && (
+                    <ActionForm action={refundExtra.bind(null, slug, payment.id)} submit={`Send ${formatMoney(payment.amountPaise)} back`} />
+                  )}
+                  <ActionForm action={sortPayment.bind(null, slug, payment.id)} submit="Done" variant="secondary" />
+                </div>
               </li>
             ))}
           </ul>

@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import { and, asc, desc, eq, sql } from "drizzle-orm";
+import Link from "next/link";
 import { ActionForm } from "@/components/action-form";
 import { Badge, Card, Notice, PageTitle } from "@/components/ui";
 import { asUser } from "@/db";
-import { onlinePayments, plans, subscriptions } from "@/db/schema";
+import { onlinePayments, plans, subscriptionInvoices, subscriptions } from "@/db/schema";
 import { requireOwner } from "@/lib/access";
 import { formatDay } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
@@ -27,9 +28,10 @@ export default async function SubscriptionPage({ params }: PageProps<"/i/[slug]/
     used: (await tx.execute<{ used: number }>(sql`select subscription_use(${institute.id}) as used`)).rows[0].used,
     offers: await tx.select().from(plans).where(eq(plans.isActive, true)).orderBy(asc(plans.studentLimit), asc(plans.monthlyPaise)),
     paid: await tx
-      .select({ payment: onlinePayments, plan: plans.name })
+      .select({ payment: onlinePayments, plan: plans.name, invoiceNo: subscriptionInvoices.invoiceNo })
       .from(onlinePayments)
       .innerJoin(plans, eq(plans.id, onlinePayments.planId))
+      .leftJoin(subscriptionInvoices, eq(subscriptionInvoices.id, onlinePayments.id))
       .where(and(eq(onlinePayments.instituteId, institute.id), eq(onlinePayments.purpose, "subscription"), eq(onlinePayments.status, "paid")))
       .orderBy(desc(onlinePayments.paidAt))
       .limit(24),
@@ -113,12 +115,13 @@ export default async function SubscriptionPage({ params }: PageProps<"/i/[slug]/
         <Card className="mt-8">
           <h2 className="text-lg font-bold">Payments</h2>
           <ul className="divide-y divide-stone-200">
-            {paid.map(({ payment, plan: name }) => (
+            {paid.map(({ payment, plan: name, invoiceNo }) => (
               <li key={payment.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
                 <span>
                   {name}, {payment.months === 1 ? "1 month" : `${payment.months} months`}
                   <span className="block text-sm text-stone-600">
                     {day.format(payment.paidAt!)}, {payment.reference}
+                    {invoiceNo && <>, <Link href={`/i/${slug}/subscription/invoices/${payment.id}`} className="underline">Invoice {invoiceNo}</Link></>}
                   </span>
                 </span>
                 <span className="tabular-nums">{formatMoney(payment.amountPaise)}</span>

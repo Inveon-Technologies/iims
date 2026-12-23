@@ -8,6 +8,7 @@ import { ButtonLink, Card, Notice, PageTitle } from "@/components/ui";
 import { asUser } from "@/db";
 import { branches, salaries } from "@/db/schema";
 import { requireId, requireStaff } from "@/lib/access";
+import { logoPath } from "@/lib/logo";
 import { addMonths, formatMoney, methodLabels, staffMethods } from "@/lib/money";
 import { roleLabels } from "@/lib/roles";
 import { formatMonth, toLineRow } from "@/lib/salaries";
@@ -98,6 +99,8 @@ export default async function SalaryPage({ params }: PageProps<"/i/[slug]/salari
       <Card className="sm:p-8 print:border-0">
         <div className="flex flex-wrap items-start justify-between gap-4 border-b border-stone-200 pb-5">
           <div>
+            {/* eslint-disable-next-line @next/next/no-img-element -- it is already small, and comes from the database */}
+            {institute.logoAt && <img src={logoPath(institute)!} alt="" className="mb-2 size-16 object-contain" />}
             <p className="text-xl font-semibold">{institute.name}</p>
             <p>{branch.name}</p>
             {branch.address && <p className="text-sm whitespace-pre-line text-stone-600">{branch.address}</p>}

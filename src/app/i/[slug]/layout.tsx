@@ -4,6 +4,7 @@ import { PersonCard } from "@/components/person-card";
 import { SubscriptionNotice } from "@/components/subscription-notice";
 import { Mark } from "@/components/ui";
 import { requireInstitute } from "@/lib/access";
+import { logoPath } from "@/lib/logo";
 import { roleLabels } from "@/lib/roles";
 
 export default async function InstituteLayout({ children, params }: LayoutProps<"/i/[slug]">) {
@@ -54,7 +55,7 @@ export default async function InstituteLayout({ children, params }: LayoutProps<
       person={<PersonCard name={user.name} note={[...new Set(roles)].map((role) => roleLabels[role]).join(", ")} />}
       brand={
         <Link href="/" className="flex min-h-11 items-center gap-3 text-base leading-tight font-semibold focus-visible:outline-marigold-500" title="Your institutes">
-          <Mark name={institute.name} color={institute.brandColor} className="size-9 ring-2 ring-white/20" />
+          <Mark name={institute.name} color={institute.brandColor} logo={logoPath(institute)} className="size-9 ring-2 ring-white/20" />
           <span className="min-w-0 break-words">{institute.name}</span>
         </Link>
       }

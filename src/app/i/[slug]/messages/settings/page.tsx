@@ -61,6 +61,11 @@ export default async function ReminderSettingsPage({ params }: PageProps<"/i/[sl
                 name="callList"
                 defaultChecked={settings?.callList}
               />
+              <FormCheckbox
+                label="Email students a receipt for each payment and refund. Online payments always get one"
+                name="receipts"
+                defaultChecked={settings?.receipts}
+              />
             </fieldset>
             <FormField
               label="Time for fee reminders and calls"

@@ -2,6 +2,7 @@ import { z } from "zod";
 import { staffArea } from "@/db/schema";
 import { manualSources } from "./enquiries";
 import { formatMoney, parseMoney, staffMethods } from "./money";
+import { states } from "./tax";
 
 export type FormState = {
   /** Shown above the form. */
@@ -220,6 +221,7 @@ export const reminderForm = z.object({
   feeDays: z.array(z.coerce.number().refine((value) => feeDayChoices.some(({ day }) => day === value))),
   missedClass: ticked,
   callList: ticked,
+  receipts: ticked,
   sendAt: clock.refine((value) => value >= "08:00" && value.slice(0, 5) <= "20:00", "Choose a time from 8 am to 8 pm."),
 });
 
@@ -250,6 +252,8 @@ export const feePlanForm = z
     discountReason: optionalText(200),
     dueOn: z.array(z.string()),
     amount: z.array(z.string()),
+    // Only asked for when the institute charges GST.
+    taxState: z.union([z.literal("").transform(() => null), z.string().refine((code) => code in states, "Choose a state.")]).optional(),
   })
   .transform((plan, context) => {
     const problem = (path: string, message: string) => context.addIssue({ code: "custom", path: [path], message });
@@ -270,6 +274,7 @@ export const feePlanForm = z
       discountPaise: plan.discount,
       discountReason: plan.discount > 0 ? plan.discountReason : null,
       instalments,
+      taxState: plan.taxState,
     };
   });
 
@@ -288,6 +293,58 @@ export const paymentForm = z
 export const cancelForm = z.object({
   reason: z.string().trim().min(2, "Say why.").max(200, "Use at most 200 characters."),
 });
+
+const payWay = z.enum(staffMethods, "Choose how it was paid.");
+
+export const refundForm = z
+  .object({
+    amount: rupees.refine((value) => value > 0, "Enter more than zero."),
+    way: z.enum(["online", "self"]).default("self"),
+    method: payWay.default("cash"),
+    reference: optionalText(100),
+    refundedOn: z.union([z.literal(""), day], "Enter a date.").default(""),
+    reason: z.string().trim().min(2, "Say why.").max(200, "Use at most 200 characters."),
+    fees: z.enum(["less", "same"], "Choose what happens to the fees."),
+  })
+  .superRefine((refund, context) => {
+    if (refund.way === "online") return;
+    if (!refund.refundedOn) context.addIssue({ code: "custom", path: ["refundedOn"], message: "Enter a date." });
+    if (refund.method !== "cash" && !refund.reference) context.addIssue({ code: "custom", path: ["reference"], message: "Enter the reference or cheque number." });
+  });
+
+export const sortRefundForm = z
+  .object({ method: payWay, reference: optionalText(100) })
+  .refine((refund) => refund.method === "cash" || refund.reference, { message: "Enter the reference or cheque number.", path: ["reference"] });
+
+const gstin = z
+  .string()
+  .default("")
+  .transform((value) => value.replace(/\s/g, "").toUpperCase())
+  .refine((value) => value === "" || (/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][0-9A-Z]Z[0-9A-Z]$/.test(value) && value.slice(0, 2) in states), "Enter the 15 letters and digits of the GST number.")
+  .transform((value) => value || null);
+const taxRate = z.string().trim().regex(/^\d{1,2}(\.\d{1,2})?$/, "Enter a percentage.").transform(Number).refine((rate) => rate > 0 && rate <= 40, "Enter a percentage up to 40.");
+const sac = z.string().trim().regex(/^\d{4,8}$/, "Enter 4 to 8 digits.");
+const legalName = z.string().trim().min(2, "Enter at least 2 characters.").max(200, "Use at most 200 characters.");
+
+/** The GST number of each branch arrives as gstin_ and the id of the branch. */
+export const taxForm = z
+  .object({ isOn: ticked, legalName, rate: taxRate, sac })
+  .loose()
+  .transform(({ isOn, legalName, rate, sac, ...rest }, context) => {
+    const numbers: { branchId: string; gstin: string | null }[] = [];
+    for (const [key, value] of Object.entries(rest)) {
+      if (!key.startsWith("gstin_")) continue;
+      const parsed = gstin.safeParse(value);
+      if (parsed.success) numbers.push({ branchId: key.slice(6), gstin: parsed.data });
+      else context.addIssue({ code: "custom", path: [key], message: parsed.error.issues[0].message });
+    }
+    if (isOn && !numbers.some((branch) => branch.gstin)) {
+      context.addIssue({ code: "custom", path: ["isOn"], message: "Enter the GST number of at least one branch first." });
+    }
+    return { settings: { isOn, legalName, rate, sac }, numbers };
+  });
+
+export const inveonForm = z.object({ legalName, address: optionalText(500), gstin, rate: taxRate, sac });
 
 const percent = z.string().trim().regex(/^\d{1,3}(\.\d{1,2})?$/, "Enter a percentage.").transform(Number);
 

@@ -87,6 +87,8 @@ export const institutes = pgTable("institutes", {
   brandColor: text("brand_color").notNull(),
   timezone: text("timezone").notNull(),
   workingDays: smallint("working_days").array().notNull(),
+  /** When the logo was last changed, or null without one. The picture has its own table and address. */
+  logoAt: time("logo_at"),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });
@@ -101,6 +103,7 @@ export const branches = pgTable("branches", {
   latitude: doublePrecision("latitude"),
   longitude: doublePrecision("longitude"),
   attendanceRadiusM: integer("attendance_radius_m").notNull().default(100),
+  gstin: text("gstin"),
   isActive: boolean("is_active").notNull().default(true),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
@@ -365,6 +368,15 @@ export type PaymentMethod = (typeof paymentMethod.enumValues)[number];
 const paise = (name: string) => bigint(name, { mode: "number" });
 
 /** What one admission costs. The instalments add up to the total less the discount. */
+/** How much of an amount is tax. Empty when no GST was charged. */
+const taxColumns = () => ({
+  gstRate: numeric("gst_rate", { precision: 4, scale: 2, mode: "number" }),
+  taxablePaise: paise("taxable_paise"),
+  cgstPaise: paise("cgst_paise"),
+  sgstPaise: paise("sgst_paise"),
+  igstPaise: paise("igst_paise"),
+});
+
 export const feePlans = pgTable("fee_plans", {
   id: uuid("id").primaryKey().defaultRandom(),
   instituteId: uuid("institute_id").notNull(),
@@ -374,6 +386,8 @@ export const feePlans = pgTable("fee_plans", {
   discountPaise: paise("discount_paise").notNull().default(0),
   discountReason: text("discount_reason"),
   instalments: jsonb("instalments").$type<{ due_on: string; amount: number }[]>().notNull(),
+  /** The first two digits of a GST number, only when the student is in another state than the branch. */
+  taxState: text("tax_state"),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });
@@ -398,6 +412,82 @@ export const payments = pgTable("payments", {
   cancelReason: text("cancel_reason"),
   cancelledBy: text("cancelled_by"),
   cancelledAt: time("cancelled_at"),
+  gstin: text("gstin"),
+  legalName: text("legal_name"),
+  sac: text("sac"),
+  placeOfSupply: text("place_of_supply"),
+  ...taxColumns(),
+  createdAt: createdAt(),
+});
+
+export const refundStatus = pgEnum("refund_status", ["new", "sent", "done", "failed"]);
+
+/** Money given back. Only database functions change it. */
+export const refunds = pgTable("refunds", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  instituteId: uuid("institute_id").notNull(),
+  branchId: uuid("branch_id").notNull(),
+  admissionId: uuid("admission_id").notNull(),
+  paymentId: uuid("payment_id"),
+  onlinePaymentId: uuid("online_payment_id"),
+  amountPaise: paise("amount_paise").notNull(),
+  reason: text("reason").notNull(),
+  lowersFees: boolean("lowers_fees").notNull(),
+  refundedOn: date("refunded_on").notNull(),
+  method: paymentMethod("method").notNull(),
+  reference: text("reference"),
+  number: integer("number").notNull(),
+  refundNo: text("refund_no").notNull(),
+  studentName: text("student_name").notNull(),
+  ...taxColumns(),
+  status: refundStatus("status").notNull(),
+  providerId: text("provider_id"),
+  problem: text("problem"),
+  tries: integer("tries").notNull(),
+  nextTryAt: time("next_try_at").notNull(),
+  madeBy: text("made_by").notNull(),
+  madeByName: text("made_by_name").notNull(),
+  cancelReason: text("cancel_reason"),
+  cancelledAt: time("cancelled_at"),
+  createdAt: createdAt(),
+});
+
+export const taxSettings = pgTable("tax_settings", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  instituteId: uuid("institute_id").notNull(),
+  isOn: boolean("is_on").notNull().default(false),
+  legalName: text("legal_name").notNull(),
+  rate: numeric("rate", { precision: 4, scale: 2, mode: "number" }).notNull().default(18),
+  sac: text("sac").notNull().default("999293"),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+/** What Inveon prints on its own invoices. There is one row. */
+export const inveonDetails = pgTable("inveon_details", {
+  onlyRow: boolean("only_row").primaryKey().default(true),
+  legalName: text("legal_name"),
+  address: text("address"),
+  gstin: text("gstin"),
+  rate: numeric("rate", { precision: 4, scale: 2, mode: "number" }).notNull(),
+  sac: text("sac").notNull(),
+  updatedAt: updatedAt(),
+});
+
+type Party = { name: string; address: string | null; gstin: string | null; sac?: string };
+
+/** Inveon's invoice to an institute, made when a subscription is paid. */
+export const subscriptionInvoices = pgTable("subscription_invoices", {
+  id: uuid("id").primaryKey(),
+  instituteId: uuid("institute_id").notNull(),
+  number: integer("number").notNull(),
+  invoiceNo: text("invoice_no").notNull(),
+  invoicedOn: date("invoiced_on").notNull(),
+  seller: jsonb("seller").$type<Party>().notNull(),
+  buyer: jsonb("buyer").$type<Party>().notNull(),
+  description: text("description").notNull(),
+  amountPaise: paise("amount_paise").notNull(),
+  ...taxColumns(),
   createdAt: createdAt(),
 });
 
@@ -504,7 +594,7 @@ export const staffPunches = pgTable("staff_punches", {
 
 // Messages --------------------------------------------------------------------------
 
-export const messageKind = pgEnum("message_kind", ["fee_due", "missed_class", "call_list", "test", "invitation", "subscription", "offer"]);
+export const messageKind = pgEnum("message_kind", ["fee_due", "missed_class", "call_list", "test", "invitation", "subscription", "offer", "receipt", "refund", "notice"]);
 export type MessageKind = (typeof messageKind.enumValues)[number];
 export const messageChannel = pgEnum("message_channel", ["email", "whatsapp"]);
 export type MessageChannel = (typeof messageChannel.enumValues)[number];
@@ -516,6 +606,7 @@ export const messageSettings = pgTable("message_settings", {
   feeDays: smallint("fee_days").array().notNull().default([]),
   missedClass: boolean("missed_class").notNull().default(false),
   callList: boolean("call_list").notNull().default(false),
+  receipts: boolean("receipts").notNull().default(false),
   sendAt: clockTime("send_at").notNull().default("09:00"),
   whatsappPhoneId: text("whatsapp_phone_id"),
   whatsappLanguage: text("whatsapp_language").notNull().default("en"),
@@ -607,7 +698,7 @@ export const paymentSecrets = pgTable("payment_secrets", {
   updatedAt: updatedAt(),
 });
 
-export const onlinePurpose = pgEnum("online_purpose", ["fee", "subscription"]);
+export const onlinePurpose = pgEnum("online_purpose", ["fee", "subscription", "course"]);
 export const onlineStatus = pgEnum("online_status", ["new", "open", "paid", "closed"]);
 export type OnlineStatus = (typeof onlineStatus.enumValues)[number];
 
@@ -1086,7 +1177,8 @@ export type EntityType =
   | "message_settings" | "export"
   | "payment_settings" | "subscription" | "support_visit"
   | "assignment" | "submission" | "quiz" | "paper_result" | "live_class" | "certificate"
-  | "staff_pay" | "salary" | "offer" | "lead_account" | "ai_settings";
+  | "staff_pay" | "salary" | "offer" | "lead_account" | "ai_settings"
+  | "refund" | "tax_settings";
 
 export const auditEntries = pgView("audit_entries", {
   id: bigint("id", { mode: "number" }).notNull(),

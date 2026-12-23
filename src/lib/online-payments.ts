@@ -3,7 +3,7 @@ import { sql, type SQL } from "drizzle-orm";
 import { asUser, asVisitor } from "@/db";
 import { env } from "./env";
 import { logError } from "./log-error";
-import { cancelLink, createLink, getLink, PaymentProblem, type Account, type Link } from "./razorpay";
+import { cancelLink, createLink, getLink, getRefund, PaymentProblem, sendRefund, type Account, type Link } from "./razorpay";
 import { unseal } from "./seal";
 
 const AT_ONCE = 5;
@@ -77,6 +77,44 @@ export async function checkOpenPayments() {
 /** Looks at one link now, when someone returns from paying. */
 export async function checkPayment(id: string) {
   for (const payment of await claim(id)) await check(payment);
+}
+
+type WaitingRefund = Keys & { id: string; attempt: number; provider_id: string | null; payment_reference: string; amount: string; refund_no: string };
+
+/** Sends one refund, or asks how far it is. */
+async function moveRefund(refund: WaitingRefund) {
+  const finish = (state: string, id: string | null, problem: string | null = null) =>
+    asVisitor((tx) => tx.execute(sql`select finish_refund(${refund.id}, ${id}, ${state}, ${problem})`));
+  const account = instituteAccount(refund);
+  try {
+    if (!account) throw new PaymentProblem("The account that took this payment is no longer connected.");
+    // A new try after a refusal needs a new key and a new receipt number.
+    const receipt = refund.attempt ? `${refund.refund_no}-${refund.attempt}` : refund.refund_no;
+    const answer = refund.provider_id
+      ? await getRefund(account, refund.provider_id)
+      : await sendRefund(account, refund.payment_reference, { key: `${refund.id}-${refund.attempt}`, amount: Number(refund.amount), receipt });
+    await finish(answer.state, answer.id, answer.state === "failed" ? "The bank did not accept the refund." : null);
+  } catch (error) {
+    if (!(error instanceof PaymentProblem)) return logError("A refund could not be sent", error);
+    // While a refund is on its way, a refused question says nothing about the money.
+    if (!error.temporary && !refund.provider_id) await finish("failed", null, error.message);
+  }
+}
+
+const claimRefunds = (id: string | null) =>
+  asVisitor(async (tx) => (await tx.execute<WaitingRefund>(sql`select * from claim_refunds(${AT_ONCE}, ${id})`)).rows);
+
+export async function sendRefunds() {
+  for (;;) {
+    const waiting = await claimRefunds(null);
+    await Promise.all(waiting.map(moveRefund));
+    if (waiting.length < AT_ONCE) return;
+  }
+}
+
+/** Sends one refund right after someone asked for it. */
+export async function sendRefundNow(id: string) {
+  for (const refund of await claimRefunds(id)) await moveRefund(refund);
 }
 
 /** Returns the address where the person can pay. `start` writes the payment down, or finds the open one. */
