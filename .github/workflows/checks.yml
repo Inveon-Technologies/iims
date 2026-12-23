@@ -7,7 +7,8 @@ permissions:
   contents: read
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # A deploy at the end of a run on main must not be cut off.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   checks:
@@ -53,14 +54,58 @@ jobs:
 
   live-site:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 20
+    services:
+      registry:
+        image: registry:2
+        ports: ["5000:5000"]
+    env:
+      IIMS_IMAGE: localhost:5000/iims
     steps:
       - uses: actions/checkout@v4
       - name: Install the live site, as on a new server
         run: |
-          sudo IIMS_REPOSITORY="$GITHUB_WORKSPACE" DOMAIN=localhost SMTP_HOST=127.0.0.1 SMTP_PORT=2525 SMTP_USER=someone \
-            SMTP_PASSWORD='p@ss:%$/1' MAIL_ADDRESS=no-reply@example.com deploy/install.sh
+          sudo IIMS_REPOSITORY="$GITHUB_WORKSPACE" IIMS_IMAGE="$IIMS_IMAGE" SERVER_ADDRESS=127.0.0.1 DOMAIN=localhost \
+            SMTP_HOST=127.0.0.1 SMTP_PORT=2525 SMTP_USER=someone SMTP_PASSWORD='p@ss:%$/1' \
+            MAIL_ADDRESS=no-reply@example.com deploy/deploy.sh
           curl --insecure --fail --retry 10 --retry-all-errors --retry-delay 2 https://localhost/api/health
           sudo ls /opt/iims/deploy/backups/ | grep dump
+      - name: Update it over ssh, as GitHub does
+        run: |
+          sudo systemctl start ssh
+          sudo git config --system safe.directory '*'
+          export DEPLOY_KEY VERSION
+          DEPLOY_KEY="$(sudo SERVER_ADDRESS=127.0.0.1 /opt/iims/deploy/deploy.sh key)"
+          VERSION="$(git rev-parse HEAD)"
+          for part in app migrate; do
+            sudo docker tag "$IIMS_IMAGE-$part:local" "$IIMS_IMAGE-$part:$VERSION"
+            sudo docker push -q "$IIMS_IMAGE-$part:$VERSION"
+          done
+          deploy/send.sh
+          curl --insecure --fail https://localhost/api/health
+          sudo docker compose -f /opt/iims/deploy/compose.yaml ps --format '{{.Image}}' | grep -F "app:$VERSION"
+      - name: Keep the running version when a new one does not start
+        run: |
+          running="$(git rev-parse HEAD)"
+          git -c user.name=test -c user.email=test@example.com commit -q --allow-empty -m "A version that does not start"
+          export DEPLOY_KEY VERSION
+          DEPLOY_KEY="$(sudo SERVER_ADDRESS=127.0.0.1 /opt/iims/deploy/deploy.sh key)"
+          VERSION="$(git rev-parse HEAD)"
+          sudo docker tag "$IIMS_IMAGE-migrate:$running" "$IIMS_IMAGE-migrate:$VERSION"
+          printf 'FROM %s\nCMD ["false"]\n' "$IIMS_IMAGE-app:$running" | sudo docker build -q -t "$IIMS_IMAGE-app:$VERSION" -
+          for part in app migrate; do sudo docker push -q "$IIMS_IMAGE-$part:$VERSION"; done
+          if deploy/send.sh; then echo "A broken version was accepted." >&2; exit 1; fi
+          curl --insecure --fail https://localhost/api/health
+          sudo docker compose -f /opt/iims/deploy/compose.yaml ps --format '{{.Image}}' | grep -F "app:$running"
       - if: failure()
         run: sudo docker compose -f /opt/iims/deploy/compose.yaml logs
+
+  deploy:
+    needs: [checks, live-site]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/deploy.yml
+    secrets:
+      DEPLOY_KEY: ${{ secrets.DEPLOY_KEY }}

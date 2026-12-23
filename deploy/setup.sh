@@ -12,6 +12,14 @@ secret() { openssl rand -hex 24; }
 cat > "$file" <<ENV
 DOMAIN=$domain
 
+# "web" serves the site on ports 80 and 443. Empty when another web server passes the address on to APP_PORT.
+COMPOSE_PROFILES=${COMPOSE_PROFILES-web}
+APP_PORT=${APP_PORT:-3000}
+
+# GitHub sets the version with every deploy. "local" means the site is built on this server.
+IIMS_IMAGE=${IIMS_IMAGE:-ghcr.io/inveon-technologies/iims}
+IIMS_VERSION=local
+
 # Made for this server. Keep a copy in a password manager.
 # After losing AUTH_SECRET, institutes have to enter their WhatsApp, Facebook and Razorpay secrets again.
 AUTH_SECRET=$(openssl rand -hex 32)
