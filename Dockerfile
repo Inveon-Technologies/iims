@@ -1,12 +1,14 @@
-FROM node:22-slim AS build
+FROM node:22-slim AS source
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .
+
+FROM source AS build
 RUN npm run build
 
 # Applies database changes. Run it once before starting each new version.
-FROM build AS migrate
+FROM source AS migrate
 USER node
 CMD ["npm", "run", "db:migrate"]
 
@@ -17,5 +19,5 @@ COPY --from=build --chown=node:node /app/.next/standalone ./
 COPY --from=build --chown=node:node /app/.next/static ./.next/static
 USER node
 EXPOSE 3000
-HEALTHCHECK CMD ["node", "-e", "fetch('http://localhost:3000/api/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+HEALTHCHECK --interval=15s --start-period=60s --start-interval=1s CMD ["node", "-e", "fetch('http://localhost:3000/api/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
 CMD ["node", "server.js"]
