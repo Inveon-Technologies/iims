@@ -19,6 +19,7 @@ export const columns = {
   admittedOn: ["Admission date", "admitted on", "date of admission", "joining date"],
   fees: ["Fees to pay", "balance", "fees due", "pending fees"],
   dueOn: ["Pay by", "due date", "due on", "fees due on"],
+  birthDate: ["Date of birth", "birth date", "dob"],
   whatsapp: ["Agreed to WhatsApp", "whatsapp"],
 } as const;
 type Column = keyof typeof columns;
@@ -89,6 +90,8 @@ export function readStudents(text: string, { courses, batches, existing, today }
     const batch = batches.find((item) => item.courseId === course?.id && same(item.name, get("batch")));
     if (get("batch") && course && !batch) problems.push(`There is no open batch “${get("batch")}” of this course in the branch.`);
     const admittedOn = parseDay(get("admittedOn"));
+    const birthDate = parseDay(get("birthDate"));
+    if (get("birthDate") && !birthDate) problems.push("Date of birth: write it like 04/01/2012.");
     if (!admittedOn) problems.push("Admission date: write it like 04/01/2027.");
     else if (admittedOn > today) problems.push("The admission date is in the future.");
 
@@ -112,7 +115,7 @@ export function readStudents(text: string, { courses, batches, existing, today }
     return {
       line, name: get("name"), phone: get("phone"), course: get("course"), batch: get("batch"), admittedOn, problems, exists,
       student: parsed.success && course && admittedOn && problems.length === 0
-        ? { ...parsed.data, courseId: course.id, batchId: batch?.id ?? null, admittedOn, fees }
+        ? { ...parsed.data, birthDate, courseId: course.id, batchId: batch?.id ?? null, admittedOn, fees }
         : undefined,
     };
   });

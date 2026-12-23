@@ -234,6 +234,19 @@ export const studentForm = z.object({
   guardianPhone: z.union([z.literal(""), requiredPhone], "Enter a valid phone number.").default("").transform((value) => value || null),
   emailOk: ticked,
   whatsappOk: ticked,
+  birthDate: optionalDay.refine((date) => date === null || (date >= "1900-01-01" && date <= new Date().toISOString().slice(0, 10)), "Enter a date of birth."),
+  consentBy: optionalText(120),
+  consentHow: optionalText(200),
+  consentOn: optionalDay,
+}).superRefine((student, context) => {
+  const parts = ["consentBy", "consentHow", "consentOn"] as const;
+  if (parts.every((part) => student[part] === null)) return;
+  for (const part of parts) if (student[part] === null) context.addIssue({ code: "custom", path: [part], message: "Fill in all three, or none." });
+});
+
+export const safetyForm = z.object({
+  staffTwoStep: ticked,
+  studentDevices: z.union([z.literal("").transform(() => null), z.coerce.number("Enter a number.").int("Enter a whole number.").min(1, "Use 1 or more.").max(10, "Use at most 10.")]).default(null),
 });
 
 /** Days from the due date on which a fee reminder can go out. */
@@ -262,7 +275,7 @@ export const whatsappForm = z.object({
 
 export const testPhoneForm = z.object({ phone: requiredPhone });
 
-export const admissionForm = studentForm.extend({
+export const admissionForm = studentForm.safeExtend({
   courseId: z.uuid("Choose a course."),
   batchId: optionalId,
   admittedOn: day,

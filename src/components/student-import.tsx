@@ -32,7 +32,7 @@ export function StudentImport({
   const [branchId, setBranchId] = useState(branches[0].id);
   const [checked, setChecked] = useState("");
   const [fileError, setFileError] = useState<string>();
-  const sample = [headings, ["Asha Patil", "9876543210", "asha@example.com", "Ravi Patil", "9876500000", courses[0], "", "04/01/2027", "12000", "01/02/2027", "Yes"]];
+  const sample = [headings, ["Asha Patil", "9876543210", "asha@example.com", "Ravi Patil", "9876500000", courses[0], "", "04/01/2027", "12000", "01/02/2027", "", "Yes"]];
   // The result on the screen belongs to one text and branch. After a change, it has to be checked again.
   const current = `${branchId} ${text}`;
   const rows = checked === current ? state.rows : undefined;

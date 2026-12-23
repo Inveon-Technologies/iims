@@ -63,6 +63,12 @@ const fieldLabels: Record<string, string> = {
   offers_ok: "choice about offers",
   details: "details",
   on_form: "place on the form",
+  birth_date: "date of birth",
+  consent_by: "parent's consent",
+  consent_how: "parent's consent",
+  consent_on: "parent's consent",
+  staff_two_step: "sign-in rules",
+  student_devices: "sign-in rules",
 };
 
 const feeLabels: Record<string, string> = {

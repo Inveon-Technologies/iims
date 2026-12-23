@@ -9,6 +9,7 @@ const authTables = {
   user: schema.user,
   session: schema.session,
   account: schema.account,
+  twoFactor: schema.twoFactor,
   verification: schema.verification,
   rateLimit: schema.rateLimit,
 };

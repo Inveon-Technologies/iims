@@ -34,7 +34,7 @@ export const sheets = {
   students: {
     title: "Students", about: "Every admission with contact details, course and what is still to pay", monthly: false,
     query: ({ instituteId, branchId }) => sql`
-      select a.admission_no, a.name, a.phone, a.email, a.guardian_name, a.guardian_phone, c.name as course, b.name as branch,
+      select a.admission_no, a.name, a.phone, a.email, a.guardian_name, a.guardian_phone, a.birth_date::text, a.consent_on::text, c.name as course, b.name as branch,
              a.admitted_on::text, case when a.membership_id is null then 'No' else 'Yes' end as login,
              f.total_paise - f.discount_paise as fees, p.paid, f.total_paise - f.discount_paise - coalesce(p.paid, 0) as balance
       from admissions a
@@ -52,7 +52,8 @@ export const sheets = {
       order by b.name, a.number`,
     columns: [
       ["Admission no.", get("admission_no")], ["Student name", get("name")], ["Phone", phone("phone")], ["Email", get("email")],
-      ["Parent name", get("guardian_name")], ["Parent phone", phone("guardian_phone")], ["Course", get("course")],
+      ["Parent name", get("guardian_name")], ["Parent phone", phone("guardian_phone")],
+      ["Date of birth", get("birth_date")], ["Parent agreed on", get("consent_on")], ["Course", get("course")],
       ["Branch", get("branch")], ["Admission date", get("admitted_on")], ["Has a login", get("login")],
       ["Fees", rupees("fees")], ["Paid", rupees("paid")], ["Balance", rupees("balance")],
     ],

@@ -22,6 +22,7 @@ export const user = auth.table("user", {
   email: text("email").notNull(),
   emailVerified: boolean("email_verified").notNull().default(false),
   image: text("image"),
+  twoFactorEnabled: boolean("two_factor_enabled").notNull().default(false),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });
@@ -51,6 +52,16 @@ export const account = auth.table("account", {
   password: text("password"),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
+});
+
+export const twoFactor = auth.table("two_factor", {
+  id: text("id").primaryKey(),
+  secret: text("secret").notNull(),
+  backupCodes: text("backup_codes").notNull(),
+  userId: text("user_id").notNull(),
+  verified: boolean("verified").notNull().default(true),
+  failedVerificationCount: integer("failed_verification_count").notNull().default(0),
+  lockedUntil: time("locked_until"),
 });
 
 export const verification = auth.table("verification", {
@@ -89,6 +100,9 @@ export const institutes = pgTable("institutes", {
   workingDays: smallint("working_days").array().notNull(),
   /** When the logo was last changed, or null without one. The picture has its own table and address. */
   logoAt: time("logo_at"),
+  /** Everyone who works here then signs in with a password and a code. */
+  staffTwoStep: boolean("staff_two_step").notNull().default(false),
+  studentDevices: integer("student_devices"),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });
@@ -359,6 +373,11 @@ export const admissions = pgTable("admissions", {
   whatsappOk: boolean("whatsapp_ok").notNull().default(false),
   admittedOn: date("admitted_on").notNull(),
   leftOn: date("left_on"),
+  birthDate: date("birth_date"),
+  /** The parent who agreed for a student under 18, and how. All three are set or none. */
+  consentBy: text("consent_by"),
+  consentHow: text("consent_how"),
+  consentOn: date("consent_on"),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });

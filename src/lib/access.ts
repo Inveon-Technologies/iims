@@ -7,6 +7,7 @@ import { z } from "zod";
 import { asUser } from "@/db";
 import { institutes, memberships, type StaffArea } from "@/db/schema";
 import { auth } from "./auth";
+import { hasSecondStep } from "./devices";
 
 export const getUser = cache(async () => {
   const session = await auth().api.getSession({ headers: await headers() });
@@ -31,6 +32,9 @@ export const requireInstitute = cache(async (slug: string) => {
       .where(and(eq(institutes.slug, slug), eq(memberships.userId, user.id), eq(memberships.status, "active"))),
   );
   if (rows.length === 0) notFound();
+  if (rows[0].institute.staffTwoStep && rows.some((row) => row.role !== "student" && row.role !== "teacher") && !(await hasSecondStep(user))) {
+    redirect("/account/security?needed=1");
+  }
 
   const isOwner = rows.some((row) => row.role === "owner");
   const adminBranchIds = rows.flatMap((row) => (row.role === "branch_admin" && row.branchId ? [row.branchId] : []));
