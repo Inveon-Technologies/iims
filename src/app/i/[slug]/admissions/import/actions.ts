@@ -9,21 +9,15 @@ import { admissions, batches, batchMembers, feePlans, memberDirectory } from "@/
 import { requireArea } from "@/lib/access";
 import { loadChoices } from "@/lib/choices";
 import { env } from "@/lib/env";
+import { formatDay } from "@/lib/dates";
 import type { FormState } from "@/lib/forms";
+import type { ImportState } from "@/lib/imports";
 import { rejected } from "@/lib/rejected";
 import { seal } from "@/lib/seal";
 import { createInvitation } from "@/lib/send-invitation";
-import { readStudents, studentKey, type ImportRow, type Student } from "@/lib/student-import";
+import { readStudents, studentKey, type Student } from "@/lib/student-import";
 import { today } from "@/lib/teaching";
 import { needsInvitation } from "@/lib/waiting-students";
-
-export type ImportState = {
-  error?: string;
-  /** What each row would do. Only what the page shows is sent back. */
-  rows?: Omit<ImportRow, "student">[];
-  added?: number;
-  skipped?: number;
-};
 
 async function addStudents(tx: Transaction, instituteId: string, branchId: string, students: Student[], members: Map<string, string>) {
   // Drizzle leaves out "fees", which is not a column of this table.
@@ -91,7 +85,8 @@ export async function importStudents(slug: string, _state: ImportState, form: Fo
       }
 
       const preview = rows.map(({ line, name, phone, course, batch, admittedOn, problems, exists }) => ({
-        line, name, phone, course, batch, admittedOn, problems, exists,
+        line, name, problems, exists,
+        details: [phone, course, batch, admittedOn && `admitted on ${formatDay(admittedOn)}`].filter(Boolean).join(", "),
       }));
       if (!save || rows.some((row) => row.problems.length > 0)) return { rows: preview };
       const students = rows.flatMap((row) => (row.exists || !row.student ? [] : [row.student]));

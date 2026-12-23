@@ -67,6 +67,7 @@ export default async function EnquiriesPage({ params, searchParams }: PageProps<
       <PageTitle title="Enquiries">
         <span className="flex gap-2">
           <ButtonLink href={`${base}/forms`} variant="secondary">Form links</ButtonLink>
+          <ButtonLink href={`${base}/import`} variant="secondary">Import a list</ButtonLink>
           <ButtonLink href={`${base}/new`}>Add an enquiry</ButtonLink>
         </span>
       </PageTitle>

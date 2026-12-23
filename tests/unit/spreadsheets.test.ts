@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import { parseCells, toCsv } from "@/lib/csv";
+import { enquiryKey, readEnquiries } from "@/lib/enquiry-import";
 import { parseDay, readStudents, studentKey } from "@/lib/student-import";
 
 test("a download keeps commas, quotes and Indian scripts, and cannot run formulas", () => {
@@ -61,4 +62,17 @@ test("a list without headings or with too many rows is refused as a whole", () =
   expect(readStudents("Asha,9876543210", lists)).toMatch(/Missing: Student name, Phone, Course, Admission date/);
   expect(readStudents("", lists)).toMatch(/Paste/);
   expect(() => read(...Array.from({ length: 501 }, () => "A,1"))).toThrow("at most 500");
+});
+
+test("enquiries are read with other headings, and nothing about where they came from is lost", () => {
+  const branchId = "7f1c1b0e-6f0a-4c39-9f57-0a4f2e9d5c11";
+  const readAll = (text: string) => readEnquiries(text, {
+    branchId, courses: [{ id: "0b0c4a52-54c0-4d1b-8d0b-6e5c4f6a7b11", name: "Python" }], today: "2027-01-10", existing: new Set([enquiryKey("Old One", "98765 00000")]),
+  });
+  const rows = readAll("Mobile,Full name,Remarks,Lead source,Course,Follow up\n9876543210,Asha,Evenings,Justdial,python,12/01/2027\n+91 98765 00000,old  one,,Referral,,\n9876543210,ASHA,,,Physics,soon");
+  if (typeof rows === "string") throw new Error(rows);
+  expect(rows[0].enquiry).toMatchObject({ name: "Asha", message: "Evenings\nSource: Justdial", source: "other", courseId: "0b0c4a52-54c0-4d1b-8d0b-6e5c4f6a7b11", nextCallOn: "2027-01-12" });
+  expect(rows[1]).toMatchObject({ exists: true, enquiry: { source: "referral", nextCallOn: "2027-01-10" } });
+  expect(rows[2].problems).toHaveLength(3);
+  expect(readAll("Name\nAsha")).toMatch(/Phone/);
 });

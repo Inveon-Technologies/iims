@@ -3,9 +3,8 @@ import type { Choice } from "./choices";
 import { parseCells } from "./csv";
 import { phoneKey } from "./enquiries";
 import { studentForm } from "./forms";
+import { MAX_ROWS } from "./imports";
 import { parseMoney } from "./money";
-
-export const MAX_ROWS = 500;
 
 /** The columns of the import, each with the other headings that people use for it. */
 export const columns = {
@@ -57,23 +56,29 @@ export const studentKey = (name: string, phone: string, courseId: string) =>
 
 type Lists = { courses: Choice[]; batches: (Choice & { courseId: string })[]; existing: Set<string>; today: string };
 
-export function readStudents(text: string, { courses, batches, existing, today }: Lists): ImportRow[] | string {
+/** Finds the columns by their headings, in any order. Returns words when the table cannot be read. */
+export function readTable<Name extends string>(text: string, columns: Record<Name, readonly string[]>, required: NoInfer<Name>[], many: string) {
   const [head, ...rows] = parseCells(text);
   if (!head) return "Paste the rows, or choose a file.";
-  const place = new Map<Column, number>();
-  for (const [column, names] of Object.entries(columns) as [Column, readonly string[]][]) {
+  const place = new Map<Name, number>();
+  for (const [column, names] of Object.entries(columns) as [Name, readonly string[]][]) {
     const index = head.cells.findIndex((cell) => names.some((name) => plain(name) === plain(cell)));
     if (index >= 0) place.set(column, index);
   }
   const missing = required.filter((column) => !place.has(column)).map((column) => columns[column][0]);
   if (missing.length > 0) return `The first row must hold the headings. Missing: ${missing.join(", ")}.`;
-  if (rows.length === 0) return "There are no students under the headings.";
-  if (rows.length > MAX_ROWS) return `Import at most ${MAX_ROWS} students at a time. This list has ${rows.length}.`;
+  if (rows.length === 0) return `There are no ${many} under the headings.`;
+  if (rows.length > MAX_ROWS) return `Import at most ${MAX_ROWS} ${many} at a time. This list has ${rows.length}.`;
+  return rows.map(({ line, cells }) => ({ line, get: (column: Name) => cells[place.get(column) ?? -1] ?? "" }));
+}
+
+export function readStudents(text: string, { courses, batches, existing, today }: Lists): ImportRow[] | string {
+  const table = readTable(text, columns, required, "students");
+  if (typeof table === "string") return table;
 
   const seen = new Map<string, number>();
   const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
-  return rows.map(({ line, cells }) => {
-    const get = (column: Column) => cells[place.get(column) ?? -1] ?? "";
+  return table.map(({ line, get }) => {
     const problems: string[] = [];
     const parsed = studentForm.safeParse({
       name: get("name"), phone: get("phone"), email: get("email"), guardianName: get("guardianName"),
