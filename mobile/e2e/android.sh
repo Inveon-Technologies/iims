@@ -2,10 +2,12 @@
 # Tries the app on a running Android emulator. The site must be running. Run from the main folder.
 set -euxo pipefail
 app=com.inveontechnologies.lms
+# A slow emulator says that its own home screen is not responding, on top of our app.
+adb shell settings put global hide_error_dialogs 1
 adb reverse tcp:3100 tcp:3100
 adb install mobile/android/app/build/outputs/apk/release/app-release.apk
 mkdir -p screens && cd screens
-trap 'adb exec-out screencap -p > last.png; maestro hierarchy | grep -E "\"(text|accessibilityText)\" : \".+\""; adb logcat -d | grep -E "chromium|ReactNativeJS|AndroidRuntime|eolocation" | tail -60; ../mobile/e2e/show-screens.sh' EXIT
+trap 'adb exec-out screencap -p > last.png; maestro hierarchy | grep -E "\"(text|accessibilityText)\" : \".+\""; adb logcat -d | grep -E " chromium|ReactNativeJS|AndroidRuntime|eolocation" | tail -60; ../mobile/e2e/show-screens.sh' EXIT
 maestro test ../mobile/e2e/sign-in.yaml
 # What the camera of a phone does with the code at the reception.
 for permission in CAMERA ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION; do adb shell pm grant $app android.permission.$permission; done
