@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Writes deploy/.env with new random passwords. Usage: deploy/setup.sh lms.example.com
+# Writes deploy/.env with new random passwords. Usage: deploy/setup.sh iims.example.com
 set -euo pipefail
-domain="${1:?Give the address of the site, such as lms.example.com}"
+domain="${1:?Give the address of the site, such as iims.example.com}"
 file="$(dirname "$0")/.env"
 if [ -e "$file" ]; then
   echo "$file exists already. New passwords would lock you out of the database, so nothing was changed." >&2

@@ -14,7 +14,7 @@ test("a new link asks for the exact amount and says nothing about the student", 
   const fetch = answer(200, { id: "plink_1", short_url: "https://rzp.io/i/1", status: "created" });
   const link = await createLink(account, {
     id: "0b0e8f1c-4f4e-4c53-9d0f-0d6f7c1f2a11", amount: 550050, description: "Fees for PUNE-0001",
-    expiresAt: new Date("2027-01-04T00:00:00Z"), callbackUrl: "https://lms.test/pay/1",
+    expiresAt: new Date("2027-01-04T00:00:00Z"), callbackUrl: "https://iims.test/pay/1",
   });
   expect(link).toEqual({ linkId: "plink_1", url: "https://rzp.io/i/1" });
   const [url, request] = fetch.mock.calls[0];

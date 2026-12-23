@@ -6,7 +6,7 @@ import { sendPush } from "@/lib/push";
 import { SendProblem } from "@/lib/whatsapp";
 
 beforeEach(() => {
-  vi.stubEnv("APP_URL", "https://lms.example.com");
+  vi.stubEnv("APP_URL", "https://iims.example.com");
   vi.stubEnv("AUTH_SECRET", "s".repeat(32));
   vi.stubEnv("DATABASE_APP_URL", "postgres://x");
   vi.stubEnv("DATABASE_AUTH_URL", "postgres://x");
@@ -21,7 +21,7 @@ test("the app's fingerprint key holds only for its own scan and its own phone", 
     const { privateKey, publicKey } = generateKeyPairSync("ed25519");
     return {
       publicKey: publicKey.export({ format: "jwk" }).x!,
-      sign: (challenge: string) => sign(null, Buffer.from(`inveon-lms:${challenge}`), privateKey).toString("base64url"),
+      sign: (challenge: string) => sign(null, Buffer.from(`iims:${challenge}`), privateKey).toString("base64url"),
     };
   };
   const mine = phone();

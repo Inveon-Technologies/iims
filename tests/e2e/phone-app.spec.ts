@@ -14,7 +14,7 @@ async function asApp(page: Page, tag: string) {
     if (key && key !== id) throw new Error("Another key");
     return {
       id, publicKey: key ? undefined : publicKey.export({ format: "jwk" }).x,
-      signature: sign(null, Buffer.from(`inveon-lms:${challenge}`), privateKey).toString("base64url"),
+      signature: sign(null, Buffer.from(`iims:${challenge}`), privateKey).toString("base64url"),
     };
   });
   await page.addInitScript((token) => {
@@ -35,7 +35,7 @@ async function asApp(page: Page, tag: string) {
     });
   }, `ExponentPushToken[${tag}]`);
   const session = await page.context().newCDPSession(page);
-  await session.send("Network.setUserAgentOverride", { userAgent: "Mozilla/5.0 (Linux; Android 16) Chrome/140 InveonLMS/1.0 (android)" });
+  await session.send("Network.setUserAgentOverride", { userAgent: "Mozilla/5.0 (Linux; Android 16) Chrome/140 IIMS/1.0 (android)" });
 }
 
 /** How many people get notifications on this phone. */

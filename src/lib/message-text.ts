@@ -6,17 +6,17 @@ import { INVITATION_DAYS } from "./invitations";
 /** The texts to register with WhatsApp. It only sends texts that it has approved, word for word. */
 export const templates = {
   fee_due: {
-    name: "lms_fee_due",
+    name: "iims_fee_due",
     text: "Fee reminder from {{institute}}: the fee of {{amount}} for {{student}} has the due date {{date}}. If you have already paid, please ignore this message.",
     sample: { institute: "Bright Academy", amount: "₹5,000", student: "Asha Patil", date: "4 Jan 2027" },
   },
   missed_class: {
-    name: "lms_missed_class",
+    name: "iims_missed_class",
     text: "Message from {{institute}}: {{student}} was marked absent in the class {{batch}} on {{date}}. Please contact us if this is a mistake.",
     sample: { institute: "Bright Academy", student: "Asha Patil", batch: "Morning batch", date: "4 Jan 2027" },
   },
   offer: {
-    name: "lms_offer",
+    name: "iims_offer",
     text: "Offer from {{institute}}: {{offer}}, until {{date}}. Reply to this message or call us to know more. To get no more offers, open {{link}} at any time.",
     sample: { institute: "Bright Academy", offer: "10% off for early admission", date: "4 Jan 2027", link: "https://example.com/stop/abc" },
   },

@@ -1,5 +1,5 @@
 # The whole live site on one server. See "Put it live" in the README.
-name: lms
+name: iims
 
 x-app-env: &app-env
   APP_URL: https://${DOMAIN}
@@ -84,7 +84,7 @@ services:
       - -c
       - |
         while true; do
-          bash /backup.sh /backups && find /backups -name 'lms-*.dump' -mtime +14 -delete
+          bash /backup.sh /backups && find /backups -name 'iims-*.dump' -mtime +14 -delete
           sleep 86400
         done
     depends_on:

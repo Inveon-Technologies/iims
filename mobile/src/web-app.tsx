@@ -122,7 +122,7 @@ export function WebApp({ site, version, onChangeSite }: { site: string; version:
             ref={web}
             source={{ uri: first }}
             originWhitelist={["*"]}
-            applicationNameForUserAgent={`InveonLMS/${version} (${Platform.OS})`}
+            applicationNameForUserAgent={`IIMS/${version} (${Platform.OS})`}
             injectedJavaScriptBeforeContentLoaded={script}
             onMessage={onMessage}
             onShouldStartLoadWithRequest={mayLoad}

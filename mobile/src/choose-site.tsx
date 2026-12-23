@@ -15,7 +15,7 @@ export function ChooseSite({ allowHttp, onChoose }: { allowHttp: boolean; onChoo
   };
   return (
     <KeyboardAvoidingView behavior="padding" style={styles.fill}>
-      <Message title="Test version" text="Type the address of your IIMS site, such as lms.example.com.">
+      <Message title="Test version" text="Type the address of your IIMS site, such as iims.example.com.">
         <TextInput
           accessibilityLabel="Site address" value={typed} onChangeText={setTyped} onSubmitEditing={choose}
           autoCapitalize="none" autoCorrect={false} keyboardType="url" returnKeyType="go" style={styles.input}

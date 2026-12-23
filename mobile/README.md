@@ -37,13 +37,13 @@ Run these in this folder, on any computer with Node.js 22. An iPhone app does no
 
 1. `npm install`, then `npx eas-cli@latest login`.
 2. Create a project on expo.dev. Put its ID and the site's address in `app-settings.json`:
-   `{ "siteUrl": "https://lms.example.com", "expoProjectId": "..." }`
+   `{ "siteUrl": "https://iims.example.com", "expoProjectId": "..." }`
 3. In Firebase, add an Android app with the package `com.inveontechnologies.iims`. Save its `google-services.json`
    on expo.dev as a file variable named `GOOGLE_SERVICES_JSON`, for the production environment. In Firebase, make a service
    account key and upload it with `npx eas-cli@latest credentials`, under Android, push notifications.
 4. `npx eas-cli@latest build --platform all --profile production`. Let it create the signing keys. It asks for the
    Apple login and sets up iPhone notifications too.
-5. Tell the site which app is its own, in `/opt/lms/deploy/.env`, then run the install line again:
+5. Tell the site which app is its own, in `/opt/iims/deploy/.env`, then run the install line again:
    - `APPLE_TEAM_ID`: on developer.apple.com, under Membership.
    - `ANDROID_CERTIFICATES`: the SHA-256 fingerprint in Play Console, under App signing.
 6. `npx eas-cli@latest submit --platform all`, then fill in the store pages.
