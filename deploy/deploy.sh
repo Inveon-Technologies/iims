@@ -7,12 +7,14 @@
 #   deploy.sh email    asks for the email account again
 #   deploy.sh key      shows the key for GitHub
 #   deploy.sh new-key  makes another key, for when someone else has seen the old one
+#   deploy.sh nginx    connects the site to another website's nginx, when that runs in a container
 #   deploy.sh update   GitHub runs this for each new version. It reads the version and a registry password.
 set -euo pipefail
 repository="${IIMS_REPOSITORY:-https://github.com/Inveon-Technologies/iims.git}"
 folder=/opt/iims
 settings="$folder/deploy/.env"
 key=/etc/iims/github-key
+nginx_file=/etc/nginx/conf.d/zz-iims.conf
 site=(docker compose -f "$folder/deploy/compose.yaml")
 say() { printf '\n%s\n' "$*"; }
 stop() { say "$*" >&2; exit 1; }
@@ -35,7 +37,20 @@ setting() { sed -n "s/^$1=//p" "$settings"; }
 
 port_used() { [ -n "$(ss -Hltn "sport = :$1")" ]; }
 
+# The container that has ports 80 or 443, when it is not ours.
+web_container() { docker ps --format '{{.Names}}|{{.Image}}|{{.Ports}}' | grep -E ':(80|443)->' | grep -v '^iims-' | head -n 1; }
+
+# Containers cannot reach 127.0.0.1 of the server. They can reach this address, and the internet cannot.
+inside_address() {
+  if [ -n "$(web_container)" ]; then
+    docker network inspect bridge --format '{{(index .IPAM.Config 0).Gateway}}'
+  else
+    echo 127.0.0.1
+  fi
+}
+
 own_address() {
+  [ -z "${SERVER_ADDRESS:-}" ] || { echo "$SERVER_ADDRESS"; return; }
   curl -4fsS --max-time 10 https://checkip.amazonaws.com 2> /dev/null || hostname -I | awk '{ print $1 }'
 }
 
@@ -101,6 +116,7 @@ write_settings() {
   # Another website on this server keeps ports 80 and 443, and passes this address on to the app.
   COMPOSE_PROFILES=web
   if port_used 80 || port_used 443; then COMPOSE_PROFILES=; fi
+  APP_ADDRESS="$(inside_address)"
   APP_PORT=3000
   while port_used "$APP_PORT"; do APP_PORT=$((APP_PORT + 1)); done
 
@@ -114,7 +130,8 @@ write_settings() {
   fi
 
   ask_email
-  SMTP_URL="$SMTP_URL" MAIL_FROM="$MAIL_FROM" COMPOSE_PROFILES="$COMPOSE_PROFILES" APP_PORT="$APP_PORT" \
+  SMTP_URL="$SMTP_URL" MAIL_FROM="$MAIL_FROM" COMPOSE_PROFILES="$COMPOSE_PROFILES" \
+    APP_ADDRESS="$APP_ADDRESS" APP_PORT="$APP_PORT" \
     "$folder/deploy/setup.sh" "$DOMAIN" > /dev/null
 }
 
@@ -144,7 +161,7 @@ connect_github() {
 
 # deploy/send.sh reads this on GitHub: where to sign in, how to recognise this server, and the key.
 print_key() {
-  echo "iims-deploy@${SERVER_ADDRESS:-$(own_address)} $(ssh_ports | head -n 1)"
+  echo "iims-deploy@$(own_address) $(ssh_ports | head -n 1)"
   echo "iims $(cut -d ' ' -f 1,2 /etc/ssh/ssh_host_ed25519_key.pub)"
   cat "$key"
 }
@@ -203,11 +220,126 @@ change_email() {
   check_email
 }
 
+# Another web server on this machine has to pass the address on to IIMS.
+show_other_website() { # domain
+  local name image
+  IFS='|' read -r name image _ <<< "$(web_container || true)"
+  if [ -n "$name" ]; then
+    say "Another website uses ports 80 and 443 here (container $name, $image), so it has to pass $1 on to IIMS.
+If that container runs nginx, with certbot in a container beside it, this connects them:
+  $folder/deploy/deploy.sh nginx"
+  else
+    say "Another website uses ports 80 and 443 here, so it has to pass $1 on to IIMS.
+With nginx, save this as /etc/nginx/conf.d/iims.conf, then run: nginx -t && systemctl reload nginx && certbot --nginx -d $1
+
+server {
+  listen 80;
+  server_name $1;
+$(nginx_location)
+}"
+  fi
+}
+
+nginx_location() {
+  echo "  client_max_body_size 50m;
+  location / {
+    proxy_pass http://$(setting APP_ADDRESS):$(setting APP_PORT);
+    proxy_http_version 1.1;
+    proxy_read_timeout 300s;
+    proxy_set_header Host \$host;
+    proxy_set_header X-Forwarded-Proto \$scheme;
+    proxy_set_header X-Forwarded-For \$remote_addr;
+  }"
+}
+
+# Puts the settings from standard input into the nginx container. Other websites depend on that nginx, so
+# it is reloaded only after its own test passes, and the settings from before come back otherwise.
+put_in_nginx() { # container
+  local before
+  before="$(docker exec "$1" cat "$nginx_file" 2> /dev/null || true)"
+  docker exec -i "$1" sh -c "cat > $nginx_file"
+  if docker exec "$1" nginx -t && docker exec "$1" nginx -s reload; then return 0; fi
+  if [ -n "$before" ]; then
+    docker exec -i "$1" sh -c "cat > $nginx_file" <<< "$before"
+  else
+    docker exec "$1" rm -f "$nginx_file"
+  fi
+  stop "nginx did not accept the settings for IIMS, so they were taken out again. The other websites were not touched."
+}
+
+# Connects the site to an nginx that runs in a container, with certbot in another one.
+connect_nginx() { # nginx container, certbot container: found by themselves when left out
+  local nginx="${1:-}" certbot="${2:-}" domain target here http v6=''
+  [ -e "$settings" ] || stop "The site is not installed yet."
+  [ "$(setting COMPOSE_PROFILES)" != web ] || stop "This site has ports 80 and 443 itself, so there is nothing to connect."
+  [ -n "$nginx" ] || nginx="$(web_container | cut -d '|' -f 1)" || true
+  [ -n "$certbot" ] || certbot="$(docker ps --format '{{.Names}}|{{.Image}}' | grep certbot | head -n 1 | cut -d '|' -f 1)" || true
+  [ -n "$nginx" ] && [ -n "$certbot" ] || stop "Give both containers: deploy.sh nginx <nginx container> <certbot container>"
+  domain="$(setting DOMAIN)"
+  target="http://$(setting APP_ADDRESS):$(setting APP_PORT)/api/health"
+  say "Connecting $domain through $nginx, with a certificate from $certbot…"
+
+  docker exec "$nginx" nginx -t 2> /dev/null || stop "The settings of $nginx have a fault already, so nothing was changed. See: docker exec $nginx nginx -t"
+  if docker exec "$nginx" grep -rlE "server_name[^;]*[[:space:]]${domain}[;[:space:]]" /etc/nginx 2> /dev/null | grep -vxF "$nginx_file"; then
+    stop "$nginx has settings for $domain already, in the file above. Nothing was changed."
+  fi
+  docker exec "$nginx" sh -c "wget -q -T 10 -O - $target || curl -fsS -m 10 $target" > /dev/null 2>&1 ||
+    stop "$nginx cannot reach IIMS at $target. Nothing was changed."
+  here="$(own_address)"
+  [ "$(getent ahostsv4 "$domain" | awk '{ print $1 }' | sort -u)" = "$here" ] ||
+    stop "$domain does not lead to this server yet. In the DNS settings, point it at $here, and in Cloudflare choose \"DNS only\". Wait a few minutes, then run this again. Nothing was changed."
+
+  # Listens on IPv6 only when the other websites do, because not every server has it.
+  docker exec "$nginx" grep -rqE '^[[:space:]]*listen[[:space:]]+\[::\]' /etc/nginx/conf.d && v6=yes
+  # Fingerprint machines often cannot use https.
+  http="server {
+  listen 80;${v6:+
+  listen [::]:80;}
+  server_name $domain;
+  location /.well-known/acme-challenge/ { root /var/www/certbot; }
+  location /iclock/ {
+    proxy_pass http://$(setting APP_ADDRESS):$(setting APP_PORT);
+    proxy_set_header Host \$host;
+    proxy_set_header X-Forwarded-For \$remote_addr;
+  }
+  location / { return 301 https://\$host\$request_uri; }
+}"
+  if ! docker exec "$nginx" test -e "/etc/letsencrypt/live/$domain/fullchain.pem"; then
+    put_in_nginx "$nginx" <<< "$http"
+    docker exec "$certbot" certbot certonly --webroot -w /var/www/certbot -d "$domain" --non-interactive --agree-tos --keep-until-expiring ||
+      stop "No certificate was given, so $domain does not open yet. The other websites were not touched."
+  fi
+  put_in_nginx "$nginx" <<< "$http
+server {
+  listen 443 ssl;${v6:+
+  listen [::]:443 ssl;}
+  server_name $domain;
+  ssl_certificate /etc/letsencrypt/live/$domain/fullchain.pem;
+  ssl_certificate_key /etc/letsencrypt/live/$domain/privkey.pem;
+$(nginx_location)
+}"
+  curl -fsS --noproxy '*' --retry 5 --retry-all-errors --retry-delay 2 --resolve "$domain:443:127.0.0.1" "https://$domain/api/health" > /dev/null ||
+    stop "The settings are in place, but https://$domain does not answer yet."
+  say "https://$domain works.
+Run this command again whenever $nginx is built again, because its settings start fresh then.
+To undo it: docker exec $nginx rm $nginx_file && docker exec $nginx nginx -s reload"
+}
+
+# Corrects servers that were set up beside a container before the script knew about them.
+correct_address() {
+  [ "$(setting COMPOSE_PROFILES)" != web ] || return 0
+  local address
+  address="$(inside_address)"
+  sed -i '/^APP_ADDRESS=/d' "$settings"
+  sed -i "s/^APP_PORT=/APP_ADDRESS=$address\n&/" "$settings"
+}
+
 install_site() {
   [ -e "$settings" ] || check_room
   install_tools
   [ -d "$folder/.git" ] || git clone -q "$repository" "$folder"
   [ -e "$settings" ] || write_settings
+  correct_address
   close_ports
   start_site
   connect_github
@@ -217,22 +349,7 @@ install_site() {
   local domain address
   domain="$(setting DOMAIN)"
   address="https://$domain"
-  if [ "$(setting COMPOSE_PROFILES)" != web ]; then
-    say "Another website uses ports 80 and 443 here, so it has to pass $domain on to IIMS.
-With nginx, save this as /etc/nginx/conf.d/iims.conf, then run: nginx -t && systemctl reload nginx && certbot --nginx -d $domain
-
-server {
-  listen 80;
-  server_name $domain;
-  client_max_body_size 50m;
-  location / {
-    proxy_pass http://127.0.0.1:$(setting APP_PORT);
-    proxy_set_header Host \$host;
-    proxy_set_header X-Forwarded-Proto \$scheme;
-    proxy_set_header X-Forwarded-For \$remote_addr;
-  }
-}"
-  fi
+  if [ "$(setting COMPOSE_PROFILES)" != web ]; then show_other_website "$domain"; fi
 
   say "The site is at $address. The first opening can take a minute, while it gets its certificate.
 1. Copy $settings to a password manager.
@@ -298,6 +415,7 @@ case "${1:-}" in
   email) change_email ;;
   key) if [ -t 1 ]; then show_key; else print_key; fi ;;
   new-key) replace_key ;;
+  nginx) connect_nginx "${@:2}" ;;
   update) update_site ;;
-  *) stop "Usage: deploy.sh [email | key | new-key | update]" ;;
+  *) stop "Usage: deploy.sh [email | key | new-key | nginx | update]" ;;
 esac
