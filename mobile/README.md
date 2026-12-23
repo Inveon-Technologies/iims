@@ -17,9 +17,10 @@ Set this up once, when the site is online:
 
 1. In GitHub, open Settings, **Secrets and variables**, Actions, **Variables**. Add `SITE_URL` with the address of the
    site, such as `https://iims.example.com`.
-2. Run `mobile/create-signing-key.sh` on the server, or on any computer with `openssl`. It shows the secret
-   `APP_SIGNING_KEY` to add on the same page, under **Secrets**. Keep a copy of the key in a password manager.
-3. Open **Actions**, **Android app (APK)**, **Run workflow**. After about ten minutes, the app is on `/app`.
+2. Run `mobile/create-signing-key.sh` on the server. It makes the signing key and shows the commands that send it
+   to GitHub as the secret `APP_SIGNING_KEY`. The key itself never shows on the screen. Keep a copy of the file
+   `mobile/signing-key.txt` somewhere safe outside the server, and never paste it anywhere.
+3. The last of those commands starts the build. You can also open **Actions**, **Android app (APK)**, **Run workflow**. After about ten minutes, the app is on `/app`.
 
 From then on, each change to this folder that reaches `main` publishes a new version by itself. People download it again
 from the same page and stay signed in. If the address of the site changes, change `SITE_URL` and run the workflow again.
