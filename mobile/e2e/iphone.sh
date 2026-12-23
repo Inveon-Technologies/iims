@@ -6,5 +6,5 @@ xcrun simctl boot "$phone"
 xcrun simctl bootstatus "$phone"
 xcrun simctl install "$phone" mobile/ios/build/Build/Products/Release-iphonesimulator/InveonLMS.app
 mkdir -p screens && cd screens
-trap 'xcrun simctl io "$phone" screenshot last.png' EXIT
+trap 'xcrun simctl io "$phone" screenshot last.png; maestro --device "$phone" hierarchy | grep -E "\"(text|accessibilityText)\" : \".+\""; ../mobile/e2e/show-screens.sh' EXIT
 maestro --device "$phone" test ../mobile/e2e/sign-in.yaml

@@ -19,6 +19,8 @@ const findLocation = () =>
       () => resolve(null),
       { enableHighAccuracy: true, timeout: 10_000, maximumAge: 0 },
     );
+    // The limit above starts only once the phone has allowed the question, and some phones never answer it.
+    setTimeout(() => resolve(null), 30_000);
   });
 
 /** The last step after scanning: a live selfie, or the fingerprint lock of the phone. */
