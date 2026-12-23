@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { SignOutButton } from "./auth-forms";
 
 export function PersonCard({ name, note }: { name: string; note?: string }) {
@@ -7,7 +8,10 @@ export function PersonCard({ name, note }: { name: string; note?: string }) {
       <div className="min-w-0 text-sm">
         <p className="truncate font-semibold">{name}</p>
         {note && <p className="truncate text-pine-200">{note}</p>}
-        <SignOutButton className="text-pine-200 hover:text-white lg:min-h-7" />
+        <p className="flex gap-4">
+          <Link href="/account" className="inline-flex min-h-11 items-center text-pine-200 underline hover:text-white lg:min-h-7">My account</Link>
+          <SignOutButton className="text-pine-200 hover:text-white lg:min-h-7" />
+        </p>
       </div>
     </div>
   );

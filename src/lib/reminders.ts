@@ -7,8 +7,9 @@ import { env } from "./env";
 import { checkLeads } from "./leads";
 import { logError } from "./log-error";
 import { sendMail } from "./mail";
-import { emailFor, whatsappFor } from "./message-text";
+import { emailFor, pushFor, whatsappFor } from "./message-text";
 import { checkOpenPayments } from "./online-payments";
+import { sendPush } from "./push";
 import { unseal } from "./seal";
 import { SendProblem, sendWhatsapp, whatsappNumber } from "./whatsapp";
 
@@ -41,6 +42,12 @@ async function deliver(message: Waiting): Promise<string | null> {
         : new SendProblem("The email service could not be reached.", true);
     }
     return null;
+  }
+  if (message.channel === "push") {
+    const { rows } = await asVisitor((tx) => tx.execute<{ token: string }>(sql`select token from message_devices(${message.id})`));
+    const { gone, providerId } = await sendPush(rows.map(({ token }) => token), pushFor(message));
+    for (const token of gone) await asVisitor((tx) => tx.execute(sql`select drop_push_device(${message.id}, ${token})`));
+    return providerId;
   }
   if (!message.phone_id || !message.sealed) throw new SendProblem("WhatsApp is not connected.");
   const token = unseal(AUTH_SECRET, message.sealed);

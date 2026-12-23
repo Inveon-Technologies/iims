@@ -69,7 +69,7 @@ export default async function MessagesPage({ params, searchParams }: PageProps<"
                 <p className="font-medium">{row.name}</p>
                 <p className="text-sm">{describe(row.kind, row.details)}</p>
                 <p className="text-sm break-words text-stone-600">
-                  {row.channel === "email" ? "Email" : "WhatsApp"} to {row.recipient}, {time.format(row.sentAt ?? row.createdAt)}
+                  {row.channel === "push" ? "Notification to the phone app" : `${row.channel === "email" ? "Email" : "WhatsApp"} to ${row.recipient}`}, {time.format(row.sentAt ?? row.createdAt)}
                 </p>
                 {row.problem && <p className="text-sm text-red-700">{row.problem}{row.status === "queued" && " We will try again."}</p>}
               </div>

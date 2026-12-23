@@ -1,0 +1,133 @@
+name: Phone app
+on:
+  pull_request:
+    paths: [mobile/**, .github/workflows/mobile.yml]
+  push:
+    branches: [main]
+    paths: [mobile/**, .github/workflows/mobile.yml]
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  # The test version asks for the site's address, and may open the test site, which has no https.
+  ALLOW_HTTP: "yes"
+  MAESTRO_CLI_NO_ANALYTICS: "1"
+
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: mobile/package-lock.json }
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npx expo install --check
+
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    services:
+      postgres:
+        image: postgres:16
+        env: { POSTGRES_PASSWORD: postgres }
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            mobile/package-lock.json
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - run: npm ci --prefix mobile
+      - name: Build the app
+        working-directory: mobile
+        run: |
+          npx expo prebuild --platform android --no-install
+          cd android && ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,x86_64
+      - uses: actions/upload-artifact@v4
+        with:
+          name: inveon-lms-android-test
+          path: mobile/android/app/build/outputs/apk/release/app-release.apk
+      - name: Start the website
+        run: |
+          npm ci
+          npm run build
+          npx playwright install --with-deps chromium
+          mobile/e2e/start-site.sh
+      - name: Get the test tool
+        run: |
+          curl -fsSL https://github.com/mobile-dev-inc/maestro/releases/latest/download/maestro.zip -o /tmp/maestro.zip
+          unzip -q /tmp/maestro.zip -d "$HOME" && echo "$HOME/maestro/bin" >> "$GITHUB_PATH"
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-front emulated -camera-back emulated
+          script: mobile/e2e/android.sh
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: android-screens, path: screens }
+
+  iphone:
+    runs-on: macos-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            mobile/package-lock.json
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - run: npm ci --prefix mobile
+      - name: Build the app
+        working-directory: mobile
+        run: |
+          sudo xcode-select --switch "$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)"
+          xcodebuild -version
+          npx expo prebuild --platform ios --no-install
+          (cd ios && pod install)
+          set -o pipefail
+          xcodebuild -workspace ios/InveonLMS.xcworkspace -scheme InveonLMS -configuration Release -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath ios/build ARCHS=arm64 CODE_SIGNING_ALLOWED=NO \
+            > /tmp/xcodebuild.log 2>&1 || { grep -E 'error:|FAILED' /tmp/xcodebuild.log | head -40; tail -40 /tmp/xcodebuild.log; exit 1; }
+      - name: Start the website
+        env:
+          TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
+        run: |
+          brew install postgresql@16 && brew services start postgresql@16
+          bin="$(brew --prefix postgresql@16)/bin"
+          for _ in $(seq 30); do "$bin/pg_isready" && break; sleep 1; done
+          "$bin/psql" postgres --command "create role postgres superuser login password 'postgres'"
+          npm ci
+          npm run build
+          npx playwright install chromium
+          mobile/e2e/start-site.sh
+      - name: Try it on an iPhone simulator
+        run: |
+          curl -fsSL https://github.com/mobile-dev-inc/maestro/releases/latest/download/maestro.zip -o /tmp/maestro.zip
+          unzip -q /tmp/maestro.zip -d "$HOME" && export PATH="$HOME/maestro/bin:$PATH"
+          mobile/e2e/iphone.sh
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: iphone-screens, path: screens }

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { AppShell, type NavGroup, type NavLink } from "@/components/institute-nav";
 import { PersonCard } from "@/components/person-card";
+import { PhoneNotifications } from "@/components/phone-notifications";
 import { SubscriptionNotice } from "@/components/subscription-notice";
 import { Mark } from "@/components/ui";
 import { requireInstitute } from "@/lib/access";
@@ -48,6 +49,7 @@ export default async function InstituteLayout({ children, params }: LayoutProps<
       }
     >
       {canManagePeople && <SubscriptionNotice slug={slug} userId={user.id} institute={institute} isOwner={isOwner} />}
+      <PhoneNotifications />
       {children}
     </AppShell>
   );

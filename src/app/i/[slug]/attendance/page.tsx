@@ -4,6 +4,7 @@ import Link from "next/link";
 import { z } from "zod";
 import { ActionForm, FormField, FormSelect } from "@/components/action-form";
 import { Evidence } from "@/components/evidence";
+import { ScanButton } from "@/components/scan-button";
 import { Badge, Button, ButtonLink, Card, PageTitle, RowButton } from "@/components/ui";
 import { asUser } from "@/db";
 import type { Transaction } from "@/db/as-user";
@@ -33,6 +34,7 @@ export default async function AttendancePage({ params, searchParams }: PageProps
   return (
     <div className="space-y-10">
       <PageTitle title="Attendance" />
+      {(!canManagePeople || roles.includes("branch_admin")) && <ScanButton />}
       {canManagePeople && <BranchDay {...context} asked={(await searchParams).day} canManageBranch={canManageBranch} />}
       {(roles.includes("teacher") || roles.includes("branch_admin")) && <OwnTimes {...context} />}
       {roles.includes("student") && <OwnClasses {...context} />}

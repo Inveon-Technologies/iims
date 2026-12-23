@@ -101,6 +101,26 @@ export function emailFor({ kind, name, institute, slug, details }: Waiting, appU
   }
 }
 
+/**
+ * What shows on a locked phone, where anyone can read it. So it names no amounts and no other people,
+ * and the page it opens has the rest.
+ */
+export function pushFor({ kind, institute, slug, details }: Waiting): { title: string; body: string; path: string } {
+  const at = (path: string) => `/i/${slug}/${path}`;
+  switch (kind) {
+    case "fee_due": {
+      const date = formatDay(String(details.due_on));
+      return { title: institute, body: details.overdue ? `A fee was due on ${date}.` : `A fee is due on ${date}.`, path: at("fees") };
+    }
+    case "missed_class":
+      return { title: institute, body: `You were marked absent on ${formatDay(String(details.held_on))}.`, path: at("attendance") };
+    case "call_list":
+      return { title: institute, body: details.count === 1 ? "1 call to make today" : `${details.count} calls to make today`, path: at("enquiries") };
+    default:
+      return { title: institute, body: "You have a new message.", path: `/i/${slug}` };
+  }
+}
+
 /** The approved text to use, and the words that go into its gaps. */
 export function whatsappFor({ kind, name, institute, details }: Waiting, appUrl: string): { template: string; words: Record<string, string> } {
   if (kind === "missed_class") {

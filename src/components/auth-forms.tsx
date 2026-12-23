@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type ReactNode, type SubmitEvent } from "react";
+import { stopNotifications } from "@/components/phone-notifications";
 import { authClient } from "@/lib/auth-client";
 import { Button, Field, Notice } from "./ui";
 
@@ -189,6 +190,7 @@ export function SignOutButton({ className = "text-stone-700" }: { className?: st
       type="button"
       className={`min-h-11 text-sm underline ${className}`}
       onClick={async () => {
+        await stopNotifications();
         await authClient.signOut();
         // A full page load clears everything the browser kept from the signed-in pages.
         // eslint-disable-next-line @next/next/no-location-assign-relative-destination
