@@ -43,6 +43,7 @@ services:
 
   # Applies database changes, then stops. The new version starts only when this succeeds.
   migrate:
+    image: ${IIMS_IMAGE}-migrate:${IIMS_VERSION}
     build: { context: .., target: migrate }
     environment:
       <<: *app-env
@@ -52,14 +53,19 @@ services:
 
   app:
     <<: *service
+    image: ${IIMS_IMAGE}-app:${IIMS_VERSION}
     build: { context: .., target: app }
     environment: *app-env
+    # Only this server can use it, such as another web server that passes the site's address on.
+    ports: ["127.0.0.1:${APP_PORT:-3000}:3000"]
     depends_on:
       migrate: { condition: service_completed_successfully }
 
   # Gets the https certificate by itself, and sets X-Forwarded-For.
+  # Left out when COMPOSE_PROFILES is empty, because another web server on this machine does its work.
   web:
     <<: *service
+    profiles: [web]
     image: caddy:2
     environment:
       DOMAIN: ${DOMAIN}

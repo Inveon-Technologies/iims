@@ -1,0 +1,225 @@
+#!/usr/bin/env bash
+# Puts the whole site on an Ubuntu 24.04 server with Docker, and connects the server to GitHub.
+# As root: bash <(curl -fsSL https://raw.githubusercontent.com/Inveon-Technologies/iims/main/deploy/deploy.sh)
+# Run it again after a change in deploy/.env, or to see the key for GitHub again.
+#
+#   deploy.sh          installs the site, or starts it again with the settings in deploy/.env
+#   deploy.sh key      prints only the key for GitHub
+#   deploy.sh update   GitHub runs this for each new version. It reads the version and a registry password.
+set -euo pipefail
+repository="${IIMS_REPOSITORY:-https://github.com/Inveon-Technologies/iims.git}"
+folder=/opt/iims
+settings="$folder/deploy/.env"
+key=/etc/iims/github-key
+site=(docker compose -f "$folder/deploy/compose.yaml")
+say() { printf '\n%s\n' "$*"; }
+stop() { say "$*" >&2; exit 1; }
+
+# Uses the setting when it is given already, and asks for it otherwise.
+ask() { # name, question, default
+  local value="${!1:-}"
+  while [ -z "$value" ]; do
+    read -rp "$2${3:+ [$3]}: " value || stop "No answer was given for: $2"
+    value="${value:-${3:-}}"
+  done
+  printf -v "$1" %s "$value"
+}
+
+setting() { sed -n "s/^$1=//p" "$settings"; }
+
+port_used() { [ -n "$(ss -Hltn "sport = :$1")" ]; }
+
+own_address() {
+  curl -4fsS --max-time 10 https://checkip.amazonaws.com 2> /dev/null || hostname -I | awk '{ print $1 }'
+}
+
+ssh_ports() { sshd -T | awk '$1 == "port" { print $2 }'; }
+
+install_tools() {
+  say "Installing what the server needs…"
+  export DEBIAN_FRONTEND=noninteractive
+  apt-get update -q
+  apt-get install -qy git curl openssl jq ufw sudo openssh-server
+  docker compose version > /dev/null 2>&1 || apt-get install -qy docker.io docker-compose-v2 docker-buildx
+}
+
+write_settings() {
+  say "A few questions. Press Enter to take the answer in [brackets]."
+  ask DOMAIN "Web address of the site" "$(hostname -f)"
+  [[ "$DOMAIN" =~ ^[A-Za-z0-9.-]+$ ]] || stop "Write only the address, such as iims.example.com."
+
+  # Another website on this server keeps ports 80 and 443, and passes this address on to the app.
+  COMPOSE_PROFILES=web
+  if port_used 80 || port_used 443; then COMPOSE_PROFILES=; fi
+  APP_PORT=3000
+  while port_used "$APP_PORT"; do APP_PORT=$((APP_PORT + 1)); done
+
+  if [ "$COMPOSE_PROFILES" = web ]; then
+    # A new server often lists its own name under a local address, which is fine too.
+    local here
+    here="$(own_address; hostname -I | tr ' ' '\n' | grep .)"
+    if ! grep -qxF -e 127.0.0.1 -e 127.0.1.1 -e "$here" <<< "$(getent ahostsv4 "$DOMAIN" | awk '{ print $1 }')"; then
+      stop "$DOMAIN does not lead to this server yet. Point it at $(head -n 1 <<< "$here"), wait a few minutes, then run this again."
+    fi
+  fi
+
+  ask SMTP_HOST "Email server" smtp-relay.brevo.com
+  ask SMTP_PORT "Email port" 587
+  ask SMTP_USER "Email login"
+  if [ -z "${SMTP_PASSWORD:-}" ]; then
+    read -rsp "Email password (it stays hidden while you type): " SMTP_PASSWORD
+    echo
+  fi
+  ask MAIL_ADDRESS "Address that emails come from"
+  [[ "$MAIL_ADDRESS" =~ ^[^[:space:]\"\<\>\$]+@[^[:space:]\"\<\>\$]+$ ]] || stop "$MAIL_ADDRESS is not an email address."
+  encode() { jq -rn --arg text "$1" '$text | @uri'; }
+  SMTP_URL="smtp://$(encode "$SMTP_USER"):$(encode "$SMTP_PASSWORD")@$SMTP_HOST:$SMTP_PORT" \
+    MAIL_FROM="IIMS <$MAIL_ADDRESS>" COMPOSE_PROFILES="$COMPOSE_PROFILES" APP_PORT="$APP_PORT" \
+    "$folder/deploy/setup.sh" "$DOMAIN" > /dev/null
+}
+
+# Leaves the firewall alone on a server that has other websites, because they may need other ports.
+close_ports() {
+  [ "$(setting COMPOSE_PROFILES)" = web ] || return 0
+  local port
+  for port in $(ssh_ports); do ufw allow "$port/tcp"; done
+  ufw allow 80/tcp && ufw allow 443
+  ufw --force enable
+}
+
+# GitHub signs in as a user of its own, whose key can start an update and nothing else.
+connect_github() {
+  local user=iims-deploy
+  id "$user" > /dev/null 2>&1 || useradd --create-home --shell /bin/bash --password '*' "$user"
+  echo "$user ALL=(root) NOPASSWD: $folder/deploy/deploy.sh update" > /etc/sudoers.d/iims-deploy
+  chmod 440 /etc/sudoers.d/iims-deploy
+  if [ ! -e "$key" ]; then
+    mkdir -p "$(dirname "$key")" && chmod 700 "$(dirname "$key")"
+    ssh-keygen -q -t ed25519 -N '' -C "$user" -f "$key"
+  fi
+  install -d -m 700 -o "$user" -g "$user" "/home/$user/.ssh"
+  echo "restrict,command=\"sudo $folder/deploy/deploy.sh update\" $(cat "$key.pub")" > "/home/$user/.ssh/authorized_keys"
+  chown "$user:$user" "/home/$user/.ssh/authorized_keys" && chmod 600 "/home/$user/.ssh/authorized_keys"
+}
+
+# deploy/send.sh reads this on GitHub: where to sign in, how to recognise this server, and the key.
+print_key() {
+  echo "iims-deploy@${SERVER_ADDRESS:-$(own_address)} $(ssh_ports | head -n 1)"
+  echo "iims $(cut -d ' ' -f 1,2 /etc/ssh/ssh_host_ed25519_key.pub)"
+  cat "$key"
+}
+
+start_site() {
+  if [ "$(setting IIMS_VERSION)" = local ]; then
+    git -C "$folder" pull -q --ff-only || say "Could not fetch the newest version, so the one on this server is used."
+    say "Building and starting the site. This takes about five minutes…"
+    "${site[@]}" up -d --build
+    docker image prune -f > /dev/null
+  else
+    say "Starting the site. GitHub brings the new versions, so nothing is built here…"
+    "${site[@]}" up -d --no-build
+  fi
+}
+
+install_site() {
+  install_tools
+  [ -d "$folder/.git" ] || git clone -q "$repository" "$folder"
+  [ -e "$settings" ] || write_settings
+  close_ports
+  start_site
+  connect_github
+
+  say "Checking the email login…"
+  "${site[@]}" run --rm -T migrate node -e 'require("nodemailer").createTransport(process.env.SMTP_URL).verify().then(() => console.log("Email works."), (error) => { console.error(error.message); process.exit(1); })' ||
+    say "The email login does not work, so nobody can sign up yet. Correct SMTP_URL in $settings, then run this again."
+
+  local domain address
+  domain="$(setting DOMAIN)"
+  address="https://$domain"
+  if [ "$(setting COMPOSE_PROFILES)" != web ]; then
+    say "Another website uses ports 80 and 443 here, so it has to pass $domain on to IIMS.
+With nginx, save this as /etc/nginx/conf.d/iims.conf, then run: nginx -t && systemctl reload nginx && certbot --nginx -d $domain
+
+server {
+  listen 80;
+  server_name $domain;
+  client_max_body_size 50m;
+  location / {
+    proxy_pass http://127.0.0.1:$(setting APP_PORT);
+    proxy_set_header Host \$host;
+    proxy_set_header X-Forwarded-Proto \$scheme;
+    proxy_set_header X-Forwarded-For \$remote_addr;
+  }
+}"
+  fi
+
+  say "The site is at $address. The first opening can take a minute, while it gets its certificate.
+1. Copy $settings to a password manager.
+2. Sign up on the site and confirm your email.
+3. Make yourself Inveon staff:
+   ${site[*]} run --rm migrate npm run inveon:staff -- add you@example.com
+4. Let GitHub update this site after every change. Open
+   https://github.com/Inveon-Technologies/iims/settings/secrets/actions/new
+   Name:   DEPLOY_KEY
+   Secret: everything between the two lines below. Do not send it to anyone.
+-------------------- copy from here --------------------"
+  print_key
+  echo "--------------------- to here --------------------------
+5. For the Android app, open https://github.com/Inveon-Technologies/iims/settings/variables/actions/new
+   Name:   SITE_URL
+   Value:  $address"
+}
+
+set_version() { sed -i "s/^IIMS_VERSION=.*/IIMS_VERSION=$1/" "$settings"; }
+
+# The database is saved before it changes. The site keeps running until the new images are here.
+switch_to() { # commit, version
+  git -C "$folder" checkout -q --detach "$1" && set_version "$2" &&
+    "${site[@]}" pull -q app migrate &&
+    "${site[@]}" run --rm -T --no-deps backup bash /backup.sh /backups &&
+    "${site[@]}" up -d --no-build --wait --wait-timeout 300
+}
+
+update_site() {
+  local version password='' old_version old_commit image
+  read -r version
+  read -r password || true
+  [[ "$version" =~ ^[0-9a-f]{40}$ ]] || stop "This is not a version: $version"
+  exec 9> /run/lock/iims-update
+  flock 9
+
+  # The password works only during this deploy, so it is not kept on the server.
+  DOCKER_CONFIG="$(mktemp -d)"
+  export DOCKER_CONFIG
+  trap 'rm -rf "$DOCKER_CONFIG"' EXIT
+  image="$(setting IIMS_IMAGE)"
+  if [ -n "$password" ]; then
+    docker login "${image%%/*}" --username github --password-stdin <<< "$password" > /dev/null 2>&1 ||
+      stop "GitHub did not let this server fetch the images."
+  fi
+
+  old_version="$(setting IIMS_VERSION)"
+  old_commit="$(git -C "$folder" rev-parse HEAD)"
+  git -C "$folder" fetch -q origin "$version"
+  if ! switch_to "$version" "$version"; then
+    "${site[@]}" logs --tail 50 migrate app >&2 || true
+    say "The new version did not start. Going back to the one before…" >&2
+    git -C "$folder" checkout -q --detach "$old_commit" && set_version "$old_version"
+    "${site[@]}" up -d --no-build --wait --wait-timeout 300 || stop "The version before did not start either. Look at the server."
+    stop "The site runs the version before. Its database was saved in $folder/deploy/backups."
+  fi
+
+  # Keeps this version and the one before.
+  docker image ls --format '{{.Repository}}:{{.Tag}}' |
+    { grep -F -e "$image-app:" -e "$image-migrate:" || true; } |
+    { grep -vF -e ":$version" -e ":$old_version" || true; } | xargs -r docker image rm > /dev/null || true
+  say "The site runs version ${version:0:7}."
+}
+
+[ "$(id -u)" = 0 ] || stop "Run this as root."
+case "${1:-}" in
+  '') install_site ;;
+  key) print_key ;;
+  update) update_site ;;
+  *) stop "Usage: deploy.sh [key | update]" ;;
+esac
