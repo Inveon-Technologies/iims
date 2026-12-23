@@ -35,6 +35,19 @@ own_address() {
 
 ssh_ports() { sshd -T | awk '$1 == "port" { print $2 }'; }
 
+# Building needs room. A small server gets extra memory from its disk.
+check_room() {
+  local disk memory
+  disk="$(df -BG --output=avail / | tail -n 1 | tr -dc 0-9)"
+  [ "$disk" -ge 12 ] || stop "Only $disk GB of disk is free, and the site needs 12 GB. Make the disk of the server larger (30 GB is good), restart the server, then run this again."
+  memory="$(free -m | awk '/^(Mem|Swap):/ { sum += $2 } END { print sum }')"
+  if [ "$memory" -lt 3500 ] && [ ! -e /swapfile ]; then
+    say "This server has little memory, so 4 GB of the disk is used as extra memory…"
+    fallocate -l 4G /swapfile && chmod 600 /swapfile && mkswap /swapfile > /dev/null && swapon /swapfile
+    echo '/swapfile none swap sw 0 0' >> /etc/fstab
+  fi
+}
+
 install_tools() {
   say "Installing what the server needs…"
   export DEBIAN_FRONTEND=noninteractive
@@ -45,8 +58,17 @@ install_tools() {
 
 write_settings() {
   say "A few questions. Press Enter to take the answer in [brackets]."
-  ask DOMAIN "Web address of the site" "$(hostname -f)"
+  # Suggests the server's own name only when it works on the internet. On Amazon it is an internal one.
+  local name
+  name="$(hostname -f 2> /dev/null || true)"
+  case "$name" in
+    *.internal | *.local | *.localdomain | localhost) name='' ;;
+    *.*) ;;
+    *) name='' ;;
+  esac
+  ask DOMAIN "Web address of the site, such as iims.example.com" "$name"
   [[ "$DOMAIN" =~ ^[A-Za-z0-9.-]+$ ]] || stop "Write only the address, such as iims.example.com."
+  [[ "$DOMAIN" != *.internal ]] || stop "$DOMAIN works only inside the hosting company. Give the address that people will open."
 
   # Another website on this server keeps ports 80 and 443, and passes this address on to the app.
   COMPOSE_PROFILES=web
@@ -122,6 +144,7 @@ start_site() {
 }
 
 install_site() {
+  [ -e "$settings" ] || check_room
   install_tools
   [ -d "$folder/.git" ] || git clone -q "$repository" "$folder"
   [ -e "$settings" ] || write_settings
@@ -216,7 +239,7 @@ update_site() {
   say "The site runs version ${version:0:7}."
 }
 
-[ "$(id -u)" = 0 ] || stop "Run this as root."
+[ "$(id -u)" = 0 ] || stop "Run this as root: type sudo -i, press Enter, then run the same line again."
 case "${1:-}" in
   '') install_site ;;
   key) print_key ;;
