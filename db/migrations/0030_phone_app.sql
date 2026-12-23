@@ -118,6 +118,7 @@ begin
   update invitations set revoked_at = now() where email = lower(v_email) and accepted_at is null and revoked_at is null;
   delete from inveon_staff where user_id = v_user;
   delete from push_devices where user_id = v_user;
+  delete from notice_reads where user_id = v_user;
 
   delete from auth.session where user_id = v_user;
   delete from auth.account where user_id = v_user;
