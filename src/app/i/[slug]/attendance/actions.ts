@@ -164,7 +164,7 @@ export async function confirmPresence(
   } catch (error) {
     return { error: explain(error) };
   }
-  refresh(slug);
+  // No refresh here: the scanned code is often too old by now, and the page would show that instead of this answer.
   return {
     success: place.kind === "class" ? "You are marked. Your teacher will approve it." : "Your time is recorded and waits for approval.",
   };
