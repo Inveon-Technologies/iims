@@ -222,6 +222,7 @@ first set-up, GitHub tests, builds and installs every change that is merged into
 3. **GitHub.** The script ends with a key. Save it as the
    [repository secret](https://github.com/Inveon-Technologies/iims/settings/secrets/actions/new) `DEPLOY_KEY`.
    The key can start an update on this server and nothing else. `/opt/iims/deploy/deploy.sh key` shows it again.
+   If someone else has seen it, `/opt/iims/deploy/deploy.sh new-key` replaces it.
 4. **First deploy.** Open [Deploy](https://github.com/Inveon-Technologies/iims/actions/workflows/deploy.yml) and press
    "Run workflow". From then on it runs by itself. GitHub's computers must be able to reach the server's SSH port.
    On Amazon, open ports 22, 80 and 443 to everyone in the security group, and give the server an Elastic IP.

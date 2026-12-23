@@ -5,7 +5,8 @@
 #
 #   deploy.sh          installs the site, or starts it again with the settings in deploy/.env
 #   deploy.sh email    asks for the email account again
-#   deploy.sh key      prints only the key for GitHub
+#   deploy.sh key      shows the key for GitHub
+#   deploy.sh new-key  makes another key, for when someone else has seen the old one
 #   deploy.sh update   GitHub runs this for each new version. It reads the version and a registry password.
 set -euo pipefail
 repository="${IIMS_REPOSITORY:-https://github.com/Inveon-Technologies/iims.git}"
@@ -148,6 +149,31 @@ print_key() {
   cat "$key"
 }
 
+# The key goes to GitHub only. It leaves the screen afterwards, so that it is not copied along with other lines.
+show_key() {
+  say "Open https://github.com/Inveon-Technologies/iims/settings/secrets/actions/new
+   Name:   DEPLOY_KEY
+   Secret: everything between the two lines below. Never paste it in a chat or an email.
+-------------------- copy from here --------------------"
+  print_key
+  echo "--------------------- to here --------------------------"
+  if [ -t 0 ] && [ -t 1 ]; then
+    read -rp "Press Enter when it is saved on GitHub. The key then leaves the screen. " || true
+    printf '\033[H\033[2J\033[3J'
+    say "To see the key again:             $folder/deploy/deploy.sh key
+If someone else has seen the key: $folder/deploy/deploy.sh new-key"
+  fi
+}
+
+# For when someone else has seen the key. The old one stops working at once.
+replace_key() {
+  [ -e "$settings" ] || stop "The site is not installed yet."
+  rm -f "$key" "$key.pub"
+  connect_github
+  say "The old key no longer works. Save this new one over it."
+  show_key
+}
+
 start_site() {
   if [ "$(setting IIMS_VERSION)" = local ]; then
     git -C "$folder" pull -q --ff-only || say "Could not fetch the newest version, so the one on this server is used."
@@ -213,16 +239,11 @@ server {
 2. Sign up on the site and confirm your email.
 3. Make yourself Inveon staff:
    ${site[*]} run --rm migrate npm run inveon:staff -- add you@example.com
-4. Let GitHub update this site after every change. Open
-   https://github.com/Inveon-Technologies/iims/settings/secrets/actions/new
-   Name:   DEPLOY_KEY
-   Secret: everything between the two lines below. Do not send it to anyone.
--------------------- copy from here --------------------"
-  print_key
-  echo "--------------------- to here --------------------------
-5. For the Android app, open https://github.com/Inveon-Technologies/iims/settings/variables/actions/new
+4. For the Android app, open https://github.com/Inveon-Technologies/iims/settings/variables/actions/new
    Name:   SITE_URL
-   Value:  $address"
+   Value:  $address
+5. Let GitHub update this site after every change, with the key below."
+  show_key
 }
 
 set_version() { sed -i "s/^IIMS_VERSION=.*/IIMS_VERSION=$1/" "$settings"; }
@@ -275,7 +296,8 @@ update_site() {
 case "${1:-}" in
   '') install_site ;;
   email) change_email ;;
-  key) print_key ;;
+  key) if [ -t 1 ]; then show_key; else print_key; fi ;;
+  new-key) replace_key ;;
   update) update_site ;;
-  *) stop "Usage: deploy.sh [email | key | update]" ;;
+  *) stop "Usage: deploy.sh [email | key | new-key | update]" ;;
 esac

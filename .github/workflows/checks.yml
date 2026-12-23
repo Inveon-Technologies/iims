@@ -84,6 +84,13 @@ jobs:
           deploy/send.sh
           curl --insecure --fail https://localhost/api/health
           sudo docker compose -f /opt/iims/deploy/compose.yaml ps --format '{{.Image}}' | grep -F "app:$VERSION"
+      - name: Replace the key, after which the old one is refused
+        run: |
+          export DEPLOY_KEY VERSION
+          DEPLOY_KEY="$(sudo SERVER_ADDRESS=127.0.0.1 /opt/iims/deploy/deploy.sh key)"
+          VERSION="$(git rev-parse HEAD)"
+          sudo SERVER_ADDRESS=127.0.0.1 /opt/iims/deploy/deploy.sh new-key > /dev/null
+          if deploy/send.sh; then echo "The old key still works." >&2; exit 1; fi
       - name: Keep the running version when a new one does not start
         run: |
           running="$(git rev-parse HEAD)"
