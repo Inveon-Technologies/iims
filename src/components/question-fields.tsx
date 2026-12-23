@@ -40,7 +40,7 @@ export function QuestionFields({ slug, values, places, labels }: { slug: string;
           ))}
         </FormSelect>
       </div>
-      <FormTextArea label="Question" name="body" required maxLength={2000} defaultValue={values.body} hint="Write a formula between dollar signs, such as $x^2 + \\frac{1}{2}$ or $\\sqrt{ab}$." />
+      <FormTextArea label="Question" name="body" required maxLength={2000} defaultValue={values.body} hint="Write a formula between dollar signs, such as $x^2 + \frac{1}{2}$ or $\sqrt{ab}$." />
       <PictureField slug={slug} saved={values.pictureId ?? null} />
       {(kind === "one" || kind === "many") && (
         <fieldset className="space-y-3">

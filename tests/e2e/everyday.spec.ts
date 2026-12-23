@@ -167,6 +167,13 @@ test("two-step sign-in, one device for students, consent of a parent, and a copy
   await expect(owner.getByRole("heading", { name: "Little Asha" })).toBeVisible();
   await expect(owner.getByText(/consent/i).first()).toBeVisible();
   await shot(owner, "4-consent");
+  await expect(owner.getByRole("button", { name: "Send invitation" })).toHaveCount(0);
+  await owner.getByText("Consent of a parent, for a student under 18").click();
+  await owner.getByLabel("Who agreed").fill("Ravi Patil");
+  await owner.getByLabel("How", { exact: true }).fill("Signed form");
+  await owner.getByLabel("On", { exact: true }).fill("2026-12-01");
+  await owner.getByRole("button", { name: "Save details" }).click();
+  await expect(owner.getByRole("button", { name: "Send invitation" })).toBeVisible();
 });
 
 test("enquiries come from a spreadsheet and from the institute's own website", async ({ browser, request }, info) => {

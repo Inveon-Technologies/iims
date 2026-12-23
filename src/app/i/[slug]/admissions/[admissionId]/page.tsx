@@ -94,6 +94,8 @@ export default async function AdmissionPage({ params }: PageProps<"/i/[slug]/adm
               <p>The student has joined and can sign in. If they leave, {canManagePeople ? "stop their access on the People page" : "ask the branch admin to stop their access"}.</p>
             ) : admission.leftOn ? (
               <p>The student left on {formatDay(admission.leftOn)}. They get no reminders and do not count in your plan.</p>
+            ) : consentMissing ? (
+              <p className="text-stone-700">The invitation can be sent once the consent of a parent is saved.</p>
             ) : admission.email ? (
               <>
                 <p className="mb-4 text-stone-700">
