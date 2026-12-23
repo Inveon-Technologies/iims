@@ -46,8 +46,7 @@ test("questions with pictures, formulas and AI drafts, a random quiz, and work t
   await shot(owner, "2-drafts");
   for (const box of await owner.getByRole("checkbox").all()) await box.check();
   await owner.getByRole("button", { name: "Add the ticked questions" }).click();
-  await expect(owner.getByRole("button", { name: "Add the ticked questions" })).toHaveCount(0);
-  await owner.goto(`${base}/questions`);
+  await expect(owner).toHaveURL(/\/questions(\?|$)/);
   await expect(owner.locator(".katex").nth(3)).toBeVisible();
   await shot(owner, "3-bank");
 
