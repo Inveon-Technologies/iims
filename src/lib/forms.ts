@@ -436,6 +436,18 @@ export const leaveForm = z
     if (leave.halfDay && leave.toOn !== leave.fromOn) context.addIssue({ code: "custom", path: ["toOn"], message: "Half a day is only for one day." });
   });
 
+export const machineForm = z.object({
+  branchId: z.uuid("Choose a branch."),
+  name: z.string().trim().min(2, "Enter at least 2 letters.").max(60, "Use at most 60 letters."),
+  serial: z.string().trim().toUpperCase().regex(/^[A-Z0-9_-]{5,40}$/, "Copy the serial number from the machine. It has letters and digits only."),
+});
+
+export const machineNumberForm = z.object({
+  membershipId: z.uuid("Choose a person."),
+  // Machines show 7 as 00007 on some screens.
+  number: z.string().trim().regex(/^0*[A-Za-z1-9][A-Za-z0-9]{0,23}$/, "Enter the number the machine shows for this person."),
+});
+
 export const punchForm = z.object({
   membershipId: z.uuid("Choose a person."),
   kind: z.enum(["in", "out"], "Choose start or finish."),

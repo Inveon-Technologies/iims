@@ -58,10 +58,12 @@ services:
   web:
     <<: *service
     image: caddy:2
-    command: caddy reverse-proxy --from ${DOMAIN} --to app:3000
+    environment:
+      DOMAIN: ${DOMAIN}
     ports: ["80:80", "443:443", "443:443/udp"]
     volumes:
       - certificates:/data
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
     depends_on:
       app: { condition: service_healthy }
 

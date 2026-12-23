@@ -149,6 +149,10 @@ export function describeChange({ action, entityType, changes, subject, context }
         return `asked for leave from ${formatDay(String(changes.from_on))} to ${formatDay(String(changes.to_on))}.`;
       case "advance":
         return `gave ${subject} an advance of ${formatMoney(Number(changes.amount_paise))}.`;
+      case "machine":
+        return `added the fingerprint machine ${subject}.`;
+      case "machine_number":
+        return `gave ${subject} the number ${changes.number} on the fingerprint machine.`;
       case "offer":
         return `made the offer ${subject}.`;
       case "lead_account":
@@ -176,6 +180,7 @@ export function describeChange({ action, entityType, changes, subject, context }
     if (entityType === "course" || entityType === "batch" || entityType === "enquiry_form") {
       return `${active ? "reopened" : "closed"} the ${entityType.replace("_", " ")} ${subject}.`;
     }
+    if (entityType === "machine") return `${active ? "turned on" : "turned off"} the fingerprint machine ${subject}.`;
     if (entityType === "offer") return `${active ? "brought back" : "ended"} the offer ${subject}.`;
     if (entityType === "lead_account") return `${active ? "turned on" : "turned off"} the leads from ${subject}.`;
     if (entityType === "live_class") return `${active ? "brought back" : "cancelled"} the class ${subject}.`;
@@ -221,6 +226,7 @@ export function describeChange({ action, entityType, changes, subject, context }
     if (newValue(changes.status) === "cancelled") return `cancelled a salary slip of ${subject}. Reason: ${newValue(changes.cancel_reason)}`;
     return `paid the salary of ${subject}, slip ${newValue(changes.slip_no)}.`;
   }
+  if (entityType === "machine_number") return `changed the number of ${subject} on the fingerprint machine to ${newValue(changes.number)}.`;
   if (entityType === "leave") return `set the leave of ${subject} to: ${(leaveLabels[newValue(changes.status) as LeaveStatus] ?? "changed").toLowerCase()}.`;
   if (entityType === "advance") return `cancelled an advance of ${subject}. Reason: ${newValue(changes.cancel_reason)}`;
   if (entityType === "refund") return `cancelled a refund of ${subject}. Reason: ${newValue(changes.cancel_reason)}`;

@@ -27,14 +27,16 @@ const nextDay = (day: string, step: number) => {
 
 export default async function AttendancePage({ params, searchParams }: PageProps<"/i/[slug]/attendance">) {
   const { slug } = await params;
-  const { user, institute, roles, can, canIn } = await requireInstitute(slug);
+  const { user, institute, roles, can, canIn, canManagePeople } = await requireInstitute(slug);
   const { date } = today(institute.timezone);
   const clock = new Intl.DateTimeFormat("en-IN", { timeStyle: "short", timeZone: institute.timezone });
   const isStaffMember = roles.some((role) => ["teacher", "branch_admin", "team"].includes(role));
   const context = { slug, userId: user.id, instituteId: institute.id, date, clock };
   return (
     <div className="space-y-10">
-      <PageTitle title="Attendance" />
+      <PageTitle title="Attendance">
+        {canManagePeople && <ButtonLink href={`/i/${slug}/attendance/machines`} variant="secondary">Fingerprint machines</ButtonLink>}
+      </PageTitle>
       {(can("salaries") || can("teaching")) && <BranchDay {...context} asked={(await searchParams).day} canIn={canIn} showStaff={can("salaries")} showClasses={can("teaching")} />}
       {can("salaries") && <Leave {...context} />}
       {isStaffMember && <OwnTimes {...context} />}

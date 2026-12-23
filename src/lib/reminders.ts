@@ -75,7 +75,7 @@ async function send(message: Waiting) {
 
 /** Writes down what is due, then sends everything that is waiting. */
 async function runReminders() {
-  await asVisitor((tx) => tx.execute(sql`select queue_messages(), queue_subscription_notices(), clear_old_selfies(), clear_unused_pictures()`));
+  await asVisitor((tx) => tx.execute(sql`select queue_messages(), queue_subscription_notices(), clear_old_selfies(), clear_unused_pictures(), clear_old_punches()`));
   for (;;) {
     const { rows } = await asVisitor((tx) => tx.execute<Waiting>(sql`select * from claim_messages(${AT_ONCE})`));
     await Promise.all(rows.map(send));

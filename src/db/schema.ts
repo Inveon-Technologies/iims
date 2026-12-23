@@ -503,7 +503,7 @@ export const feeInstalments = pgView("fee_instalments", {
 
 // Attendance ------------------------------------------------------------------------
 
-export const confirmMethod = pgEnum("confirm_method", ["selfie", "fingerprint", "manual"]);
+export const confirmMethod = pgEnum("confirm_method", ["selfie", "fingerprint", "manual", "machine"]);
 export const attendanceStatus = pgEnum("attendance_status", ["waiting", "present", "absent"]);
 export const punchKind = pgEnum("punch_kind", ["in", "out"]);
 export const punchStatus = pgEnum("punch_status", ["waiting", "approved", "declined"]);
@@ -588,6 +588,42 @@ export const staffPunches = pgTable("staff_punches", {
   punchedAt: time("punched_at").notNull().defaultNow(),
   day: date("day").notNull().default("2000-01-01"),
   ...evidence(),
+});
+
+/** Fingerprint machines. They know a person only by a number. */
+export const machines = pgTable("machines", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  instituteId: uuid("institute_id").notNull(),
+  branchId: uuid("branch_id").notNull(),
+  name: text("name").notNull(),
+  serial: text("serial").notNull(),
+  isActive: boolean("is_active").notNull().default(true),
+  lastSeenAt: time("last_seen_at"),
+  createdAt: createdAt(),
+});
+
+/** Changed only through set_machine_number. */
+export const machineNumbers = pgTable("machine_numbers", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  membershipId: uuid("membership_id").notNull(),
+  instituteId: uuid("institute_id").notNull(),
+  branchId: uuid("branch_id").notNull(),
+  number: text("number").notNull(),
+  name: text("name").notNull(),
+  createdAt: createdAt(),
+});
+
+export type MachineResult = "recorded" | "unknown" | "repeat" | "no_class" | "clock";
+/** Written only by receive_punches. Deleted after 90 days. */
+export const machinePunches = pgTable("machine_punches", {
+  id: bigint("id", { mode: "number" }).primaryKey(),
+  instituteId: uuid("institute_id").notNull(),
+  branchId: uuid("branch_id").notNull(),
+  machineId: uuid("machine_id").notNull(),
+  number: text("number").notNull(),
+  punchedAt: time("punched_at").notNull(),
+  receivedAt: time("received_at").notNull().defaultNow(),
+  result: text("result").$type<MachineResult>().notNull(),
 });
 
 // Change record --------------------------------------------------------------------
@@ -1289,7 +1325,7 @@ export type EntityType =
   | "payment_settings" | "subscription" | "support_visit"
   | "assignment" | "submission" | "quiz" | "paper_result" | "live_class" | "certificate"
   | "staff_pay" | "salary" | "offer" | "lead_account" | "ai_settings"
-  | "refund" | "tax_settings" | "leave" | "advance";
+  | "refund" | "tax_settings" | "leave" | "advance" | "machine" | "machine_number";
 
 export const auditEntries = pgView("audit_entries", {
   id: bigint("id", { mode: "number" }).notNull(),
