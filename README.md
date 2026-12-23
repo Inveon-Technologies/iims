@@ -227,6 +227,7 @@ first set-up, GitHub tests, builds and installs every change that is merged into
    On Amazon, open ports 22, 80 and 443 to everyone in the security group, and give the server an Elastic IP.
 5. Keep a copy of `/opt/iims/deploy/.env` in a password manager. The optional Razorpay, Claude and Google keys
    go in that file too. Run `/opt/iims/deploy/deploy.sh` after a change in it.
+   `/opt/iims/deploy/deploy.sh email` changes only the email account.
 6. Sign up on the site, confirm the email, then add yourself as Inveon staff:
    `docker compose -f /opt/iims/deploy/compose.yaml run --rm migrate npm run inveon:staff -- add you@example.com`
 7. Open the first plan at `/inveon/plans` when you want limits to start. None apply before that.

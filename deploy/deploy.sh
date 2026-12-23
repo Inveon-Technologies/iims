@@ -4,6 +4,7 @@
 # Run it again after a change in deploy/.env, or to see the key for GitHub again.
 #
 #   deploy.sh          installs the site, or starts it again with the settings in deploy/.env
+#   deploy.sh email    asks for the email account again
 #   deploy.sh key      prints only the key for GitHub
 #   deploy.sh update   GitHub runs this for each new version. It reads the version and a registry password.
 set -euo pipefail
@@ -15,10 +16,14 @@ site=(docker compose -f "$folder/deploy/compose.yaml")
 say() { printf '\n%s\n' "$*"; }
 stop() { say "$*" >&2; exit 1; }
 
-# Uses the setting when it is given already, and asks for it otherwise.
-ask() { # name, question, default
+# Uses the setting when it is given already, and asks for it otherwise. Asks again after a wrong answer.
+ask() { # name, question, default, pattern of a right answer, what to say about a wrong one
   local value="${!1:-}"
-  while [ -z "$value" ]; do
+  while true; do
+    if [ -n "$value" ]; then
+      [[ "$value" =~ ${4:-.} ]] && break
+      say "$value: $5"
+    fi
     read -rp "$2${3:+ [$3]}: " value || stop "No answer was given for: $2"
     value="${value:-${3:-}}"
   done
@@ -56,6 +61,28 @@ install_tools() {
   docker compose version > /dev/null 2>&1 || apt-get install -qy docker.io docker-compose-v2 docker-buildx
 }
 
+ask_email() {
+  local login_address=''
+  ask SMTP_HOST "Email server" smtp-relay.brevo.com '^[A-Za-z0-9.-]+$' "write only the server, such as smtp.gmail.com."
+  ask SMTP_PORT "Email port" 587 '^[0-9]+$' "the port is a number, such as 587."
+  ask SMTP_USER "Email login"
+  if [ "$SMTP_HOST" = smtp.gmail.com ] && [ -z "${SMTP_PASSWORD:-}" ]; then
+    say "Google needs an App Password here, not the normal password: https://myaccount.google.com/apppasswords"
+  fi
+  while [ -z "${SMTP_PASSWORD:-}" ]; do
+    read -rsp "Email password (it stays hidden while you type): " SMTP_PASSWORD || stop "No email password was given."
+    echo
+  done
+  # Google shows an App Password with spaces that are not part of it.
+  if [ "$SMTP_HOST" = smtp.gmail.com ]; then SMTP_PASSWORD="${SMTP_PASSWORD// /}"; fi
+  [[ "$SMTP_USER" != *@* ]] || login_address="$SMTP_USER"
+  ask MAIL_ADDRESS "Address that emails come from" "$login_address" '^[^[:space:]"<>$@]+@[^[:space:]"<>$@]+$' \
+    "this is not an email address. Write one such as support@example.com."
+  encode() { jq -rn --arg text "$1" '$text | @uri'; }
+  SMTP_URL="smtp://$(encode "$SMTP_USER"):$(encode "$SMTP_PASSWORD")@$SMTP_HOST:$SMTP_PORT"
+  MAIL_FROM="IIMS <$MAIL_ADDRESS>"
+}
+
 write_settings() {
   say "A few questions. Press Enter to take the answer in [brackets]."
   # Suggests the server's own name only when it works on the internet. On Amazon it is an internal one.
@@ -66,8 +93,8 @@ write_settings() {
     *.*) ;;
     *) name='' ;;
   esac
-  ask DOMAIN "Web address of the site, such as iims.example.com" "$name"
-  [[ "$DOMAIN" =~ ^[A-Za-z0-9.-]+$ ]] || stop "Write only the address, such as iims.example.com."
+  ask DOMAIN "Web address of the site, such as iims.example.com" "$name" '^[A-Za-z0-9.-]+$' \
+    "write only the address, such as iims.example.com."
   [[ "$DOMAIN" != *.internal ]] || stop "$DOMAIN works only inside the hosting company. Give the address that people will open."
 
   # Another website on this server keeps ports 80 and 443, and passes this address on to the app.
@@ -85,18 +112,8 @@ write_settings() {
     fi
   fi
 
-  ask SMTP_HOST "Email server" smtp-relay.brevo.com
-  ask SMTP_PORT "Email port" 587
-  ask SMTP_USER "Email login"
-  if [ -z "${SMTP_PASSWORD:-}" ]; then
-    read -rsp "Email password (it stays hidden while you type): " SMTP_PASSWORD
-    echo
-  fi
-  ask MAIL_ADDRESS "Address that emails come from"
-  [[ "$MAIL_ADDRESS" =~ ^[^[:space:]\"\<\>\$]+@[^[:space:]\"\<\>\$]+$ ]] || stop "$MAIL_ADDRESS is not an email address."
-  encode() { jq -rn --arg text "$1" '$text | @uri'; }
-  SMTP_URL="smtp://$(encode "$SMTP_USER"):$(encode "$SMTP_PASSWORD")@$SMTP_HOST:$SMTP_PORT" \
-    MAIL_FROM="IIMS <$MAIL_ADDRESS>" COMPOSE_PROFILES="$COMPOSE_PROFILES" APP_PORT="$APP_PORT" \
+  ask_email
+  SMTP_URL="$SMTP_URL" MAIL_FROM="$MAIL_FROM" COMPOSE_PROFILES="$COMPOSE_PROFILES" APP_PORT="$APP_PORT" \
     "$folder/deploy/setup.sh" "$DOMAIN" > /dev/null
 }
 
@@ -143,6 +160,23 @@ start_site() {
   fi
 }
 
+check_email() {
+  say "Checking the email login…"
+  "${site[@]}" run --rm -T migrate node -e 'require("nodemailer").createTransport(process.env.SMTP_URL).verify().then(() => console.log("Email works."), (error) => { console.error(error.message); process.exit(1); })' ||
+    say "The email login does not work, so nobody can sign up yet. Enter it again with: $folder/deploy/deploy.sh email"
+}
+
+# Asks only for the email account again.
+change_email() {
+  [ -e "$settings" ] || stop "The site is not installed yet."
+  ask_email
+  local new
+  new="$(sed -e '/^SMTP_URL=/d' -e '/^MAIL_FROM=/d' "$settings"; printf 'SMTP_URL=%s\nMAIL_FROM="%s"\n' "$SMTP_URL" "$MAIL_FROM")"
+  (umask 077 && printf '%s\n' "$new" > "$settings")
+  "${site[@]}" up -d --no-build
+  check_email
+}
+
 install_site() {
   [ -e "$settings" ] || check_room
   install_tools
@@ -152,9 +186,7 @@ install_site() {
   start_site
   connect_github
 
-  say "Checking the email login…"
-  "${site[@]}" run --rm -T migrate node -e 'require("nodemailer").createTransport(process.env.SMTP_URL).verify().then(() => console.log("Email works."), (error) => { console.error(error.message); process.exit(1); })' ||
-    say "The email login does not work, so nobody can sign up yet. Correct SMTP_URL in $settings, then run this again."
+  check_email
 
   local domain address
   domain="$(setting DOMAIN)"
@@ -242,7 +274,8 @@ update_site() {
 [ "$(id -u)" = 0 ] || stop "Run this as root: type sudo -i, press Enter, then run the same line again."
 case "${1:-}" in
   '') install_site ;;
+  email) change_email ;;
   key) print_key ;;
   update) update_site ;;
-  *) stop "Usage: deploy.sh [key | update]" ;;
+  *) stop "Usage: deploy.sh [email | key | update]" ;;
 esac
