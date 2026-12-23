@@ -205,7 +205,7 @@ tests need `npx playwright install chromium` once. All of this runs on every pul
 
 ## Put it live
 
-The whole site runs in Docker on one Linux server with 2 processors and 4 GB of memory or more. After the
+The whole site runs in Docker on one Linux server with 2 processors, 4 GB of memory and 30 GB of disk or more. After the
 first set-up, GitHub tests, builds and installs every change that is merged into `main`.
 
 1. **Address.** Point the site's address, such as `iims.example.com`, at the server's IP address with an A record.
@@ -222,10 +222,13 @@ first set-up, GitHub tests, builds and installs every change that is merged into
 3. **GitHub.** The script ends with a key. Save it as the
    [repository secret](https://github.com/Inveon-Technologies/iims/settings/secrets/actions/new) `DEPLOY_KEY`.
    The key can start an update on this server and nothing else. `/opt/iims/deploy/deploy.sh key` shows it again.
+   If someone else has seen it, `/opt/iims/deploy/deploy.sh new-key` replaces it.
 4. **First deploy.** Open [Deploy](https://github.com/Inveon-Technologies/iims/actions/workflows/deploy.yml) and press
    "Run workflow". From then on it runs by itself. GitHub's computers must be able to reach the server's SSH port.
+   On Amazon, open ports 22, 80 and 443 to everyone in the security group, and give the server an Elastic IP.
 5. Keep a copy of `/opt/iims/deploy/.env` in a password manager. The optional Razorpay, Claude and Google keys
    go in that file too. Run `/opt/iims/deploy/deploy.sh` after a change in it.
+   `/opt/iims/deploy/deploy.sh email` changes only the email account.
 6. Sign up on the site, confirm the email, then add yourself as Inveon staff:
    `docker compose -f /opt/iims/deploy/compose.yaml run --rm migrate npm run inveon:staff -- add you@example.com`
 7. Open the first plan at `/inveon/plans` when you want limits to start. None apply before that.
