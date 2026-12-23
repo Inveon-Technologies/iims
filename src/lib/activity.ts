@@ -155,6 +155,8 @@ export function describeChange({ action, entityType, changes, subject, context }
         return `added the fingerprint machine ${subject}.`;
       case "machine_number":
         return `gave ${subject} the number ${changes.number} on the fingerprint machine.`;
+      case "holiday":
+        return `added the holiday ${subject} to the calendar.`;
       case "offer":
         return `made the offer ${subject}.`;
       case "lead_account":

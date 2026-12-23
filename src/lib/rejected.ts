@@ -5,6 +5,8 @@ const PERMISSION_DENIED = "42501";
 
 // The subscription can refuse a new student on any screen that adds one.
 const limits: Record<string, string> = {
+  branch_limit: "Your plan has no room for another branch. The owner can choose a larger plan on the Subscription page.",
+  storage_full: "The storage of your plan is full. Remove files, or ask the owner to choose a larger plan on the Subscription page.",
   student_limit: "Your plan has no room for more students. The owner can choose a larger plan on the Subscription page.",
   subscription_ended: "The subscription has ended, so students cannot be added. The owner can renew it on the Subscription page.",
 };

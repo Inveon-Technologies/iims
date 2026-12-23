@@ -1,4 +1,4 @@
-import { CalendarDays, CircleAlert, ClipboardList, IndianRupee, ListChecks, PhoneCall, Users, UsersRound, type LucideIcon } from "lucide-react";
+import { Bell, CalendarDays, CircleAlert, ClipboardList, IndianRupee, ListChecks, PhoneCall, Users, UsersRound, type LucideIcon } from "lucide-react";
 import { and, count, eq, lte, sql } from "drizzle-orm";
 import { BatchCard } from "@/components/batch-card";
 import { BranchFigures } from "@/components/branch-figures";
@@ -11,10 +11,12 @@ import { assignments, branches, enquiries, liveClasses, memberships, quizzes } f
 import { requireInstitute } from "@/lib/access";
 import { isToDo } from "@/lib/assignments";
 import { loadBatches } from "@/lib/batch-list";
+import { holidayOn, loadHolidays } from "@/lib/calendar";
 import { loadBranchFigures } from "@/lib/dashboard";
 import { loadDue } from "@/lib/fees";
 import { loadLiveClasses } from "@/lib/live-classes";
 import { formatMoney } from "@/lib/money";
+import { countUnread } from "@/lib/notices";
 import { isToMark, isToTake } from "@/lib/quizzes";
 import { hasClassOn, today } from "@/lib/teaching";
 
@@ -24,7 +26,9 @@ export default async function OverviewPage({ params }: PageProps<"/i/[slug]">) {
 
   const inClasses = !isStaff || roles.includes("teacher") || can("teaching");
   const now = today(institute.timezone);
-  const { people, toDo, lessons, quizCount, branchCount, callCount, fees, list, roster, figuresByBranch } = await asUser(user.id, async (tx) => ({
+  const { people, off, unread, toDo, lessons, quizCount, branchCount, callCount, fees, list, roster, figuresByBranch } = await asUser(user.id, async (tx) => ({
+    off: await loadHolidays(tx, institute.id, now.date, now.date),
+    unread: await countUnread(tx, institute.id),
     people: await tx
       .select({ role: memberships.role, total: count() })
       .from(memberships)
@@ -57,7 +61,7 @@ export default async function OverviewPage({ params }: PageProps<"/i/[slug]">) {
   const total = (role: string) => people.find((row) => row.role === role)?.total ?? 0;
 
   const open = list.filter(({ batch }) => batch.isActive);
-  const classesToday = open.filter(({ batch }) => hasClassOn(batch, now));
+  const classesToday = open.filter(({ batch }) => hasClassOn(batch, now) && !holidayOn(off, batch.branchId, now.date));
   // A teacher's own students, each counted once even when they are in two batches.
   const openIds = new Set(open.map(({ batch }) => batch.id));
   const students = new Set(
@@ -92,6 +96,9 @@ export default async function OverviewPage({ params }: PageProps<"/i/[slug]">) {
             ? `${many(fees.students, "student has", "students have")} ${formatMoney(fees.due)} of fees due.`
             : `You have ${formatMoney(fees.due)} of fees to pay.`,
         }]
+      : []),
+    ...(unread > 0
+      ? [{ icon: Bell, text: `You have ${many(unread, "new notice", "new notices")}.`, href: `${base}/notices`, action: "Read" }]
       : []),
   ];
   const local = (options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-IN", { timeZone: institute.timezone, ...options });

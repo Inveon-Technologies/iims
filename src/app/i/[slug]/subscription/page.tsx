@@ -4,11 +4,12 @@ import Link from "next/link";
 import { ActionForm } from "@/components/action-form";
 import { Badge, Card, Notice, PageTitle } from "@/components/ui";
 import { asUser } from "@/db";
-import { onlinePayments, plans, subscriptionInvoices, subscriptions } from "@/db/schema";
+import { branches, onlinePayments, plans, subscriptionInvoices, subscriptions } from "@/db/schema";
 import { requireOwner } from "@/lib/access";
 import { formatDay } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
 import { inveonAccount } from "@/lib/online-payments";
+import { gigabytes, planLimits } from "@/lib/plans";
 import { today } from "@/lib/teaching";
 import { payPlan } from "./actions";
 
@@ -17,15 +18,17 @@ export const metadata: Metadata = { title: "Subscription" };
 export default async function SubscriptionPage({ params }: PageProps<"/i/[slug]/subscription">) {
   const { slug } = await params;
   const { user, institute } = await requireOwner(slug);
-  const { current, used, offers, paid } = await asUser(user.id, async (tx) => ({
+  const { current, used, storage, branchCount, offers, paid } = await asUser(user.id, async (tx) => ({
     current: (
       await tx
-        .select({ subscription: subscriptions, plan: plans.name })
+        .select({ subscription: subscriptions, plan: plans.name, limits: { branchLimit: plans.branchLimit, storageGb: plans.storageGb } })
         .from(subscriptions)
         .leftJoin(plans, eq(plans.id, subscriptions.planId))
         .where(eq(subscriptions.instituteId, institute.id))
     )[0],
     used: (await tx.execute<{ used: number }>(sql`select subscription_use(${institute.id}) as used`)).rows[0].used,
+    storage: Number((await tx.execute<{ size: string }>(sql`select get_storage(${institute.id}) as size`)).rows[0].size),
+    branchCount: await tx.$count(branches, and(eq(branches.instituteId, institute.id), eq(branches.isActive, true))),
     offers: await tx.select().from(plans).where(eq(plans.isActive, true)).orderBy(asc(plans.studentLimit), asc(plans.monthlyPaise)),
     paid: await tx
       .select({ payment: onlinePayments, plan: plans.name, invoiceNo: subscriptionInvoices.invoiceNo })
@@ -36,7 +39,7 @@ export default async function SubscriptionPage({ params }: PageProps<"/i/[slug]/
       .orderBy(desc(onlinePayments.paidAt))
       .limit(24),
   }));
-  const { subscription, plan } = current;
+  const { subscription, plan, limits } = current;
   const ended = subscription.until < today(institute.timezone).date;
   const canPay = inveonAccount() !== null;
   const day = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: institute.timezone });
@@ -54,6 +57,8 @@ export default async function SubscriptionPage({ params }: PageProps<"/i/[slug]/
     ["Plan", plan ?? "Free trial"],
     [ended ? "Ended on" : "Last day", formatDay(subscription.until)],
     ["Students", `${used} of ${subscription.studentLimit}`],
+    ["Branches", limits?.branchLimit ? `${branchCount} of ${limits.branchLimit}` : String(branchCount)],
+    ["Files", limits?.storageGb ? `${gigabytes(storage)} of ${limits.storageGb} GB` : `${gigabytes(storage)} GB`],
   ];
   return (
     <>
@@ -91,9 +96,9 @@ export default async function SubscriptionPage({ params }: PageProps<"/i/[slug]/
                   <h3 className="flex flex-wrap items-center gap-2 font-semibold">
                     {offer.name} {offer.id === subscription.planId && !ended && <Badge>Your plan</Badge>}
                   </h3>
-                  <p className="mb-4 text-stone-700">Up to {offer.studentLimit.toLocaleString("en-IN")} students</p>
-                  {used > offer.studentLimit ? (
-                    <p className="mt-auto text-sm text-stone-600">You have more students than this plan allows.</p>
+                  <p className="mb-4 text-stone-700">Up to {offer.studentLimit.toLocaleString("en-IN")} students{planLimits(offer) && `. ${planLimits(offer)}`}</p>
+                  {used > offer.studentLimit || (offer.branchLimit !== null && branchCount > offer.branchLimit) ? (
+                    <p className="mt-auto text-sm text-stone-600">You have more {used > offer.studentLimit ? "students" : "branches"} than this plan allows.</p>
                   ) : (
                     canPay && (
                       <div className="mt-auto space-y-3">

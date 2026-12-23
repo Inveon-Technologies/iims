@@ -147,9 +147,37 @@ export const newBatchForm = z.object({
 
 export const noteForm = z.object({
   title: z.string().trim().min(2, "Enter at least 2 characters.").max(200, "Use at most 200 characters."),
-  url: secureLink.max(1000, "This link is too long."),
+  url: z.union([z.literal("").transform(() => null), secureLink.max(1000, "This link is too long.")]).default(null),
+  body: optionalText(20_000).refine((text) => text === null || text.length > 1, "Enter at least 2 characters."),
   topicId: z.union([z.literal(""), z.uuid()]).default("").transform((value) => value || null),
+}).superRefine((note, context) => {
+  if (!note.url && !note.body) context.addIssue({ code: "custom", path: ["url"], message: "Add a link or write the note below." });
+  if (note.url && note.body) context.addIssue({ code: "custom", path: ["url"], message: "Use a link or text, not both. A link can also stand in the text." });
 });
+
+const emptyId = z.union([z.literal("").transform(() => null), z.uuid("Choose from the list.")]);
+
+export const noticeForm = z.object({
+  title: z.string().trim().min(2, "Enter at least 2 characters.").max(150, "Use at most 150 characters."),
+  body: z.string().trim().min(2, "Enter at least 2 characters.").max(4000, "Use at most 4,000 characters."),
+  // "all", or the kind and id of one branch or batch.
+  place: z.string().regex(/^(all|(branch|batch):[0-9a-f-]{36})$/, "Choose who gets it."),
+  audience: z.enum(["everyone", "students", "staff"], "Choose who gets it."),
+  byEmail: z.literal("on").optional().transform(Boolean),
+});
+
+export const holidayForm = z
+  .object({
+    name: z.string().trim().min(2, "Enter at least 2 characters.").max(100, "Use at most 100 characters."),
+    fromOn: day,
+    toOn: z.union([z.literal(""), day]).default(""),
+    branchId: emptyId.default(null),
+  })
+  .transform((form) => ({ ...form, toOn: form.toOn || form.fromOn }))
+  .refine(({ fromOn, toOn }) => toOn >= fromOn, { message: "The last day is before the first.", path: ["toOn"] })
+  .refine(({ fromOn, toOn }) => Date.parse(toOn) - Date.parse(fromOn) <= 120 * 86_400_000, { message: "Use at most 120 days.", path: ["toOn"] });
+
+export const copyCourseForm = z.object({ name, separate: z.literal("on").optional().transform(Boolean) });
 
 const requiredPhone = z
   .string()
@@ -481,6 +509,8 @@ export const planForm = z.object({
   studentLimit: students,
   monthlyPaise: price,
   yearlyPaise: z.union([z.literal("").transform(() => null), price]).default(null),
+  branchLimit: z.union([z.literal("").transform(() => null), students.max(10_000, "This is too many.")]).default(null),
+  storageGb: z.union([z.literal("").transform(() => null), students.max(100_000, "This is too much.")]).default(null),
 });
 
 export const trialForm = z.object({

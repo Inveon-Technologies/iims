@@ -1,8 +1,8 @@
 "use client";
 
 import {
-  BookOpen, Building2, CalendarCheck, ChartColumn, ClipboardList, CreditCard, GraduationCap, History, House, IndianRupee, LayoutGrid, ListChecks, Menu,
-  MessageSquare, PhoneCall, Settings, Tag, TrendingUp, UserPlus, Users, Video, Wallet, X, type LucideIcon,
+  Bell, BookOpen, Building2, CalendarCheck, CalendarDays, ChartColumn, ClipboardList, CreditCard, GraduationCap, History, House, IndianRupee, LayoutGrid, ListChecks, Menu,
+  MessageSquare, PhoneCall, Search, Settings, Tag, TrendingUp, UserPlus, Users, Video, Wallet, X, type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -12,10 +12,10 @@ const icons = {
   Overview: House, Batches: Users, Courses: BookOpen, Classes: Video, Assignments: ClipboardList, Quizzes: ListChecks, Attendance: CalendarCheck,
   Progress: TrendingUp, Branches: Building2, Fees: IndianRupee, Enquiries: PhoneCall, Admissions: UserPlus, Messages: MessageSquare,
   People: GraduationCap, Reports: ChartColumn, Activity: History, Subscription: CreditCard, Settings, Institutes: Building2, Plans: LayoutGrid,
-  Offers: Tag, Salaries: Wallet,
+  Offers: Tag, Salaries: Wallet, Calendar: CalendarDays, Notices: Bell, Search,
 } satisfies Record<string, LucideIcon>;
 
-export type NavLink = { href: string; label: keyof typeof icons };
+export type NavLink = { href: string; label: keyof typeof icons; count?: number };
 export type NavGroup = { title?: string; links: NavLink[] };
 
 function useCurrent(home: string) {
@@ -32,7 +32,7 @@ function GroupedLinks({ name, groups, onChoose }: { name: string; groups: NavGro
         <div key={title ?? index}>
           {title && <p className="mb-1 px-3 text-xs font-medium text-pine-200">{title}</p>}
           <ul className="space-y-0.5">
-            {links.map(({ href, label }) => {
+            {links.map(({ href, label, count }) => {
               const Icon = icons[label];
               return (
                 <li key={href}>
@@ -44,6 +44,7 @@ function GroupedLinks({ name, groups, onChoose }: { name: string; groups: NavGro
                   >
                     <Icon aria-hidden className="size-[1.125rem] shrink-0 text-pine-200 group-aria-[current=page]:text-teal-700" />
                     {label}
+                    {count ? <span className="ml-auto rounded-full bg-marigold-500 px-2 text-xs font-semibold text-pine-950 tabular-nums">{count}<span className="sr-only"> new</span></span> : null}
                   </Link>
                 </li>
               );
@@ -62,6 +63,7 @@ export function AppShell({ name, brand, person, groups, main, children }: {
   const menu = useRef<HTMLDialogElement>(null);
   const pathname = usePathname();
   const isCurrent = useCurrent(groups[0].links[0].href);
+  const hasNew = groups.some(({ links }) => links.some(({ count }) => count));
   const close = () => menu.current?.close();
   // Also closes it after the browser's back button.
   useEffect(() => menu.current?.close(), [pathname]);
@@ -96,7 +98,10 @@ export function AppShell({ name, brand, person, groups, main, children }: {
           );
         })}
         <button type="button" onClick={() => menu.current?.showModal()} className="flex min-h-16 flex-col items-center justify-center gap-1 text-xs text-stone-600">
-          <span className="grid h-7 w-12 place-items-center"><Menu aria-hidden className="size-5" /></span>
+          <span className="relative grid h-7 w-12 place-items-center">
+            <Menu aria-hidden className="size-5" />
+            {hasNew && <span aria-hidden className="absolute top-0.5 right-2.5 size-2.5 rounded-full bg-marigold-500 ring-2 ring-white" />}
+          </span>
           Menu
         </button>
       </nav>

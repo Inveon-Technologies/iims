@@ -1,14 +1,14 @@
 "use server";
 
 import { randomUUID } from "node:crypto";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
 import { asUser } from "@/db";
 import { databaseError, type Transaction } from "@/db/as-user";
 import { batches, batchMembers, batchNotes, topicProgress } from "@/db/schema";
-import { requireInstitute } from "@/lib/access";
+import { requireId, requireInstitute } from "@/lib/access";
 import { batchForm, formValues, invalid, newBatchForm, noteForm, type FormState } from "@/lib/forms";
 import { rejected } from "@/lib/rejected";
 import { today } from "@/lib/teaching";
@@ -160,6 +160,23 @@ export async function addNote(slug: string, batchId: string, _state: FormState, 
   }
   refresh(slug);
   return { success: "Note shared with the batch." };
+}
+
+export async function copyNotes(slug: string, batchId: string, _state: FormState, form: FormData): Promise<FormState> {
+  const { user } = await requireInstitute(slug);
+  requireId(batchId);
+  const values = formValues(form);
+  const from = z.uuid().safeParse(values.from);
+  if (!from.success) return { error: "Check the highlighted fields.", fields: { from: "Choose a batch." }, values };
+  let copied: number;
+  try {
+    const { rows } = await asUser(user.id, (tx) => tx.execute<{ copied: number }>(sql`select copy_notes(${from.data}, ${batchId}) as copied`));
+    copied = rows[0].copied;
+  } catch (error) {
+    return rejected(error, values);
+  }
+  refresh(slug);
+  return { success: copied === 0 ? "There was nothing new to copy." : copied === 1 ? "1 note copied." : `${copied} notes copied.` };
 }
 
 export async function removeNote(slug: string, id: string) {

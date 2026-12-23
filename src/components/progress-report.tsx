@@ -1,4 +1,4 @@
-import { CalendarCheck, Star, TrendingUp } from "lucide-react";
+import { Award, CalendarCheck, Star, TrendingUp } from "lucide-react";
 import Link from "next/link";
 import { formatMarks } from "@/lib/assignments";
 import { pointRules, type StudentProgress } from "@/lib/progress";
@@ -10,7 +10,7 @@ const monthName = (key: string) =>
   new Intl.DateTimeFormat("en-IN", { month: "short", year: "2-digit", timeZone: "UTC" }).format(new Date(`${key}-01T00:00:00Z`));
 
 export function ProgressReport({ slug, progress, timezone }: { slug: string; progress: StudentProgress; timezone: string }) {
-  const { points, presence, marked, months } = progress;
+  const { points, badges, presence, marked, months } = progress;
   const day = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: timezone });
   const average = marked.length ? Math.round(marked.reduce((sum, { percent }) => sum + percent, 0) / marked.length) : null;
   return (
@@ -26,6 +26,23 @@ export function ProgressReport({ slug, progress, timezone }: { slug: string; pro
           note={`From ${marked.length} marked ${marked.length === 1 ? "piece" : "pieces"} of work`}
         />
       </dl>
+      <Card>
+        <h2 className="text-lg font-bold">Badges</h2>
+        <p className="text-sm text-stone-600">{badges.filter(({ earned }) => earned).length} of {badges.length} earned</p>
+        <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {badges.map(({ name, text, need, have, earned }) => (
+            <li key={name} className="flex items-center gap-3">
+              <span className={`grid size-11 shrink-0 place-items-center rounded-full ${earned ? "bg-marigold-200 text-marigold-900" : "bg-stone-100 text-stone-500"}`}>
+                <Award aria-hidden className="size-5" />
+              </span>
+              <span className="min-w-0">
+                <span className="block font-medium">{name}</span>
+                <span className="block text-sm text-stone-600">{earned ? `Earned. ${text}` : `${text}${need > 1 ? `, ${have} so far` : ""}`}</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      </Card>
       {months.length > 1 && (
         <Card>
           <h2 className="text-lg font-bold">Average marks each month</h2>

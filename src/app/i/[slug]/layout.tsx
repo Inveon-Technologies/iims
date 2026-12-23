@@ -3,14 +3,17 @@ import { AppShell, type NavGroup, type NavLink } from "@/components/institute-na
 import { PersonCard } from "@/components/person-card";
 import { SubscriptionNotice } from "@/components/subscription-notice";
 import { Mark } from "@/components/ui";
+import { asUser } from "@/db";
 import { requireInstitute } from "@/lib/access";
 import { logoPath } from "@/lib/logo";
+import { countUnread } from "@/lib/notices";
 import { roleLabels } from "@/lib/roles";
 
 export default async function InstituteLayout({ children, params }: LayoutProps<"/i/[slug]">) {
   const { slug } = await params;
   const { institute, isOwner, isStaff, canManagePeople, can, roles, user } = await requireInstitute(slug);
   const isStudent = roles.includes("student");
+  const unread = await asUser(user.id, (tx) => countUnread(tx, institute.id));
   const to = (label: NavLink["label"]): NavLink => ({ label, href: label === "Overview" ? `/i/${slug}` : `/i/${slug}/${label === "Classes" ? "live" : label.toLowerCase()}` });
   const only = (allowed: boolean, ...labels: NavLink["label"][]) => (allowed ? labels.map(to) : []);
 
@@ -19,7 +22,7 @@ export default async function InstituteLayout({ children, params }: LayoutProps<
   const punches = roles.some((role) => role !== "owner") && isStaff;
 
   const groups: NavGroup[] = [
-    { links: [to("Overview")] },
+    { links: [to("Overview"), to("Calendar"), { ...to("Notices"), count: unread }, to("Search")] },
     {
       title: isStaff ? "Teaching" : "Learning",
       links: [

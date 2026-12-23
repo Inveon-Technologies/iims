@@ -252,7 +252,10 @@ export const batchNotes = pgTable("batch_notes", {
   batchId: uuid("batch_id").notNull(),
   topicId: uuid("topic_id"),
   title: text("title").notNull(),
-  url: text("url").notNull(),
+  /** A note is one of three: a link, written text, or a file in note_files. */
+  url: text("url"),
+  body: text("body"),
+  fileName: text("file_name"),
   isActive: boolean("is_active").notNull().default(true),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
@@ -692,6 +695,9 @@ export const plans = pgTable("plans", {
   studentLimit: integer("student_limit").notNull(),
   monthlyPaise: paise("monthly_paise").notNull(),
   yearlyPaise: paise("yearly_paise"),
+  /** Empty for no limit. */
+  branchLimit: integer("branch_limit"),
+  storageGb: integer("storage_gb"),
   isActive: boolean("is_active").notNull().default(true),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
@@ -1332,6 +1338,53 @@ export const questionRequests = pgTable("question_requests", {
   closedAt: time("closed_at"),
 });
 
+// Notices, holidays and files of notes --------------------------------------------------
+
+export const noticeAudience = pgEnum("notice_audience", ["everyone", "students", "staff"]);
+export type NoticeAudience = (typeof noticeAudience.enumValues)[number];
+
+export const notices = pgTable("notices", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  instituteId: uuid("institute_id").notNull(),
+  /** Empty for the whole institute. */
+  branchId: uuid("branch_id"),
+  batchId: uuid("batch_id"),
+  audience: noticeAudience("audience").notNull().default("everyone"),
+  title: text("title").notNull(),
+  body: text("body").notNull(),
+  byEmail: boolean("by_email").notNull().default(false),
+  /** The database fills in who wrote it. */
+  createdBy: text("created_by").notNull(),
+  createdByName: text("created_by_name").notNull(),
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: createdAt(),
+});
+
+export const noticeReads = pgTable("notice_reads", {
+  userId: text("user_id").notNull(),
+  instituteId: uuid("institute_id").notNull(),
+  readAt: time("read_at").notNull().defaultNow(),
+});
+
+export const holidays = pgTable("holidays", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  instituteId: uuid("institute_id").notNull(),
+  branchId: uuid("branch_id"),
+  name: text("name").notNull(),
+  fromOn: date("from_on").notNull(),
+  toOn: date("to_on").notNull(),
+  createdAt: createdAt(),
+});
+
+export const noteFiles = pgTable("note_files", {
+  noteId: uuid("note_id").primaryKey(),
+  instituteId: uuid("institute_id").notNull(),
+  batchId: uuid("batch_id").notNull(),
+  kind: fileKind("kind").notNull(),
+  size: integer("size").notNull(),
+  content: bytes("content").notNull(),
+});
+
 export type EntityType =
   | "institute" | "branch" | "member" | "invitation"
   | "course" | "subject" | "course_subject" | "chapter" | "topic"
@@ -1343,7 +1396,7 @@ export type EntityType =
   | "payment_settings" | "subscription" | "support_visit"
   | "assignment" | "submission" | "quiz" | "paper_result" | "live_class" | "certificate"
   | "staff_pay" | "salary" | "offer" | "lead_account" | "ai_settings"
-  | "refund" | "tax_settings" | "leave" | "advance" | "machine" | "machine_number" | "course_sale";
+  | "refund" | "tax_settings" | "leave" | "advance" | "machine" | "machine_number" | "course_sale" | "holiday";
 
 export const auditEntries = pgView("audit_entries", {
   id: bigint("id", { mode: "number" }).notNull(),

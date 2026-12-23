@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { z } from "zod";
 import { ActionForm } from "@/components/action-form";
 import { BranchFields } from "@/components/branch-fields";
-import { Button, Card, PageTitle } from "@/components/ui";
+import { Card, PageTitle } from "@/components/ui";
 import { asUser } from "@/db";
 import { branches } from "@/db/schema";
 import { requireManager } from "@/lib/access";
@@ -41,9 +41,7 @@ export default async function BranchPage({ params }: PageProps<"/i/[slug]/branch
               ? "Its records stay, but nobody new can be invited to it. You can reopen it at any time."
               : "People can be invited to it again."}
           </p>
-          <form action={setBranchActive.bind(null, slug, branch.id, !branch.isActive)}>
-            <Button variant="secondary">{branch.isActive ? "Close branch" : "Reopen branch"}</Button>
-          </form>
+          <ActionForm action={setBranchActive.bind(null, slug, branch.id, !branch.isActive)} submit={branch.isActive ? "Close branch" : "Reopen branch"} variant="secondary" />
         </Card>
       )}
     </>

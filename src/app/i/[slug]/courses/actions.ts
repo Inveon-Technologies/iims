@@ -1,13 +1,13 @@
 "use server";
 
-import { and, asc, eq, max } from "drizzle-orm";
+import { and, asc, eq, max, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { asUser } from "@/db";
 import type { Transaction } from "@/db/as-user";
 import { chapters, courses, courseSubjects, subjects, topics } from "@/db/schema";
-import { requireOwner } from "@/lib/access";
-import { courseForm, formValues, invalid, itemForm, itemListForm, subjectForm, type FormState } from "@/lib/forms";
+import { requireId, requireOwner } from "@/lib/access";
+import { copyCourseForm, courseForm, formValues, invalid, itemForm, itemListForm, subjectForm, type FormState } from "@/lib/forms";
 import { rejected } from "@/lib/rejected";
 
 const taken: Parameters<typeof rejected>[2] = {
@@ -30,6 +30,25 @@ export async function createCourse(slug: string, _state: FormState, form: FormDa
   } catch (error) {
     return rejected(error, values, taken);
   }
+  redirect(`/i/${slug}/courses/${id}`);
+}
+
+export async function copyCourse(slug: string, courseId: string, _state: FormState, form: FormData): Promise<FormState> {
+  const { user } = await requireOwner(slug);
+  requireId(courseId);
+  const values = formValues(form);
+  const parsed = copyCourseForm.safeParse(values);
+  if (!parsed.success) return invalid(parsed.error, values);
+  let id: string;
+  try {
+    const { rows } = await asUser(user.id, (tx) =>
+      tx.execute<{ id: string }>(sql`select copy_course(${courseId}, ${parsed.data.name}, ${parsed.data.separate}) as id`),
+    );
+    id = rows[0].id;
+  } catch (error) {
+    return rejected(error, values, taken);
+  }
+  revalidatePath(`/i/${slug}`, "layout");
   redirect(`/i/${slug}/courses/${id}`);
 }
 

@@ -9,7 +9,11 @@ import { Notice } from "./ui";
 const LONGEST_SIDE = 2000;
 
 /** Sends chosen photos and PDFs one after another, and says which ones did not arrive. */
-export function FileUpload({ action, label }: { action: string; label: string }) {
+export function FileUpload({ action, label, hint = "Photos or PDF files up to 5 MB, 10 at most.", extra = {} }: {
+  action: string; label: string; hint?: string;
+  /** Sent along with the name of each file. */
+  extra?: Record<string, string>;
+}) {
   const id = useId();
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
@@ -30,7 +34,7 @@ export function FileUpload({ action, label }: { action: string; label: string })
     }
     if (body.size > MAX_FILE_BYTES) return "This file is larger than 5 MB.";
     try {
-      const response = await fetch(`${action}?${new URLSearchParams({ name })}`, {
+      const response = await fetch(`${action}?${new URLSearchParams({ ...extra, name })}`, {
         method: "POST",
         headers: { "Content-Type": isPdf ? "application/pdf" : "image/jpeg" },
         body,
@@ -78,7 +82,7 @@ export function FileUpload({ action, label }: { action: string; label: string })
           aria-describedby={`${id}-hint`}
           className="block min-h-11 w-full text-sm file:mr-3 file:min-h-11 file:rounded-md file:border file:border-solid file:border-stone-300 file:bg-white file:px-4 file:text-sm file:font-medium"
         />
-        <p id={`${id}-hint`} className="mt-1.5 text-sm text-stone-600">Photos or PDF files up to 5 MB, 10 at most.</p>
+        <p id={`${id}-hint`} className="mt-1.5 text-sm text-stone-600">{hint}</p>
       </div>
       <p role="status" className="text-sm">{progress}</p>
     </div>

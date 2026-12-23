@@ -2,13 +2,13 @@ import type { Metadata } from "next";
 import { and, asc, eq } from "drizzle-orm";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ActionForm, FormField, FormTextArea } from "@/components/action-form";
+import { ActionForm, FormCheckbox, FormField, FormTextArea } from "@/components/action-form";
 import { Badge, Button, Card, PageTitle, RowButton, SelectField } from "@/components/ui";
 import { asUser } from "@/db";
 import { courses, subjects } from "@/db/schema";
 import { requireId, requireStaff } from "@/lib/access";
 import { loadSyllabus } from "@/lib/teaching";
-import { addSubject, createSubject, removeSubject, setCourseActive, updateCourse } from "../actions";
+import { addSubject, copyCourse, createSubject, removeSubject, setCourseActive, updateCourse } from "../actions";
 
 export const metadata: Metadata = { title: "Course" };
 
@@ -113,6 +113,17 @@ export default async function CoursePage({ params }: PageProps<"/i/[slug]/course
                     No new batch can use a closed course. Its current batches carry on.
                   </p>
                 </form>
+              </div>
+            </details>
+          </Card>
+          <Card className="mt-6">
+            <details className="-my-2.5">
+              <summary className="cursor-pointer py-2.5 font-semibold">Copy this course</summary>
+              <div className="mt-4">
+                <ActionForm action={copyCourse.bind(null, slug, course.id)} submit="Copy course">
+                  <FormField label="Name of the new course" name="name" required maxLength={120} />
+                  <FormCheckbox label="Give the copy its own subjects, so that changes to them do not reach this course" name="separate" />
+                </ActionForm>
               </div>
             </details>
           </Card>

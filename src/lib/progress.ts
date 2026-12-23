@@ -2,6 +2,7 @@ import "server-only";
 import { asc, desc, eq, inArray, sql } from "drizzle-orm";
 import type { Transaction } from "@/db/as-user";
 import { batches, certificates, courses, memberships } from "@/db/schema";
+import { earnedBadges } from "./badges";
 import { loadProgress } from "./teaching";
 
 /** What earns points. The numbers here are the ones that are counted below. */
@@ -15,7 +16,7 @@ export const pointRules = [
   ["Marks for an exam on paper", "up to 20"],
 ] as const;
 
-type Row = { kind: "class" | "assignment" | "quiz" | "exam"; id: string; name: string; batch_id: string; at: Date; points: number; marks: number | null; highest: number | null };
+type Row = { kind: "class" | "assignment" | "quiz" | "exam"; id: string; name: string; batch_id: string; at: Date; points: number; marks: number | null; highest: number | null; on_time: boolean };
 
 /**
  * Everything that counts for a student. Points are worked out each time from what really
@@ -25,18 +26,18 @@ async function loadEvents(tx: Transaction, memberIds: string[], batchId?: string
   const mine = sql`membership_id = any(${sql.param(memberIds)}::uuid[])`;
   const here = (table: string) => (batchId ? sql`and ${sql.raw(table)}.batch_id = ${batchId}` : sql``);
   const { rows } = await tx.execute<Omit<Row, "at"> & { at: string }>(sql`
-    select 'class' as kind, s.id, '' as name, a.batch_id, s.created_at as at, 10::float8 as points, null::float8 as marks, null::float8 as highest
+    select 'class' as kind, s.id, '' as name, a.batch_id, s.created_at as at, 10::float8 as points, null::float8 as marks, null::float8 as highest, false as on_time
       from attendance a join class_sessions s on s.id = a.session_id
       where a.${mine} and a.status = 'present' ${here("a")}
     union all
     select 'assignment', w.id, w.name, s.batch_id, s.handed_in_at,
         (case when s.is_late then 5 else 10 end + coalesce(round(10 * s.marks / w.max_marks), 0))::float8,
-        s.marks::float8, w.max_marks::float8
+        s.marks::float8, w.max_marks::float8, not s.is_late
       from submissions s join assignments w on w.id = s.assignment_id
       where s.${mine} and w.is_active and s.handed_in_at is not null and s.status in ('handed_in', 'returned') ${here("s")}
     union all
     select 'quiz', q.id, q.name, a.batch_id, a.started_at,
-        (5 + greatest(0, round(15 * m.marks / nullif(h.marks, 0))))::float8, m.marks::float8, h.marks::float8
+        (5 + greatest(0, round(15 * m.marks / nullif(h.marks, 0))))::float8, m.marks::float8, h.marks::float8, false
       from attempts a join quizzes q on q.id = a.quiz_id
       cross join lateral (select coalesce(sum(x.marks), 0) as marks from answer_marks x where x.attempt_id = a.id) m
       cross join lateral (
@@ -45,7 +46,7 @@ async function loadEvents(tx: Transaction, memberIds: string[], batchId?: string
       where a.${mine} and q.is_active and (q.released_at is not null or (q.auto_release and q.closes_at < now())) ${here("a")}
     union all
     select 'exam', q.id, q.name, p.batch_id, q.opens_at,
-        round(20 * p.marks / q.paper_marks)::float8, p.marks::float8, q.paper_marks::float8
+        round(20 * p.marks / q.paper_marks)::float8, p.marks::float8, q.paper_marks::float8, false
       from paper_results p join quizzes q on q.id = p.quiz_id
       where p.${mine} and q.is_active and q.released_at is not null and p.marks is not null ${here("p")}
     order by at desc
@@ -84,8 +85,13 @@ export async function loadStudentProgress(tx: Transaction, instituteId: string, 
   const month = new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit" });
   const byMonth = new Map<string, number[]>();
   for (const event of marked) byMonth.set(month.format(event.at), [...(byMonth.get(month.format(event.at)) ?? []), event.percent]);
+  const points = events.reduce((sum, event) => sum + event.points, 0);
   return {
-    points: events.reduce((sum, event) => sum + event.points, 0),
+    points,
+    badges: earnedBadges({
+      classes: events.filter((event) => event.kind === "class").length, attendance: presence[0],
+      onTime: events.filter((event) => event.on_time).length, percents: marked.map((event) => event.percent), points,
+    }),
     presence: presence[0],
     marked,
     months: [...byMonth]

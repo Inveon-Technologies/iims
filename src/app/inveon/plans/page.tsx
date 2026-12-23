@@ -6,6 +6,7 @@ import { asUser } from "@/db";
 import { inveonDetails, plans, trialSettings } from "@/db/schema";
 import { requireInveon } from "@/lib/access";
 import { formatMoney, moneyInput } from "@/lib/money";
+import { planLimits } from "@/lib/plans";
 import { saveInveonDetails, savePlan, saveTrial, setPlanActive } from "../actions";
 
 export const metadata: Metadata = { title: "Plans" };
@@ -25,6 +26,8 @@ function PlanFields({ plan }: { plan?: Plan }) {
         hint="Leave empty to offer months only"
         defaultValue={plan?.yearlyPaise ? moneyInput(plan.yearlyPaise) : ""}
       />
+      <FormField label="Branches allowed" name="branchLimit" type="number" min={1} hint="Leave empty for no limit" defaultValue={plan?.branchLimit ?? ""} />
+      <FormField label="Storage for files (GB)" name="storageGb" type="number" min={1} hint="Leave empty for no limit" defaultValue={plan?.storageGb ?? ""} />
     </div>
   );
 }
@@ -53,6 +56,7 @@ export default async function PlansPage() {
             <p className="text-stone-700">
               Up to {plan.studentLimit.toLocaleString("en-IN")} students, {formatMoney(plan.monthlyPaise)} for 1 month
               {plan.yearlyPaise && `, ${formatMoney(plan.yearlyPaise)} for 12 months`}
+              {planLimits(plan) && `. ${planLimits(plan)}`}
             </p>
             <details>
               <summary className="cursor-pointer py-2.5 text-teal-800 underline">Change {plan.name}</summary>
