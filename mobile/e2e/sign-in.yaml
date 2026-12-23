@@ -1,4 +1,4 @@
-appId: com.inveontechnologies.lms
+appId: com.inveontechnologies.iims
 ---
 - launchApp:
     clearState: true

@@ -211,8 +211,8 @@ test("a paid subscription gets one invoice, once Inveon has given its details", 
   expect(await own("select legal_name from inveon_details")).toEqual([{ legal_name: null }]);
   await own("update inveon_details set legal_name = 'Inveon', gstin = '27ABCDE1234F1Z5'");
   await subscribe();
-  expect(await run("ownerA", "select invoice_no, taxable_paise, cgst_paise, igst_paise, seller ->> 'name' as seller from subscription_invoices")).toEqual([
-    { invoice_no: "INV-0001", taxable_paise: "100000", cgst_paise: "9000", igst_paise: "0", seller: "Inveon" },
+  expect(await run("ownerA", "select invoice_no, description, taxable_paise, cgst_paise, igst_paise, seller ->> 'name' as seller from subscription_invoices")).toEqual([
+    { invoice_no: "INV-0001", description: "IIMS, Small, 1 month", taxable_paise: "100000", cgst_paise: "9000", igst_paise: "0", seller: "Inveon" },
   ]);
   for (const who of ["adminA1", "ownerB"]) expect(await p.count(who, "select 1 from subscription_invoices"), who).toBe(0);
 });

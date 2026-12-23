@@ -3,7 +3,7 @@ import { connection } from "next/server";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: { default: "Inveon LMS", template: "%s · Inveon LMS" },
+  title: { default: "IIMS: Inveon Institute Management System", template: "%s · IIMS" },
   description: "Run every branch of your institute in one place.",
 };
 

@@ -12,7 +12,7 @@ const schema = z.object({
   DATABASE_APP_URL: z.string().min(1),
   DATABASE_AUTH_URL: z.string().min(1),
   SMTP_URL: optional,
-  MAIL_FROM: z.string().default("Inveon LMS <no-reply@example.com>"),
+  MAIL_FROM: z.string().default("IIMS <no-reply@example.com>"),
   // Saves emails to a folder instead of sending them. For development and tests.
   MAIL_DIR: optional,
   WHATSAPP_API_URL: z.url().default("https://graph.facebook.com/v26.0"),
@@ -20,7 +20,7 @@ const schema = z.object({
   EXPO_PUSH_URL: z.url().default("https://exp.host/--/api/v2/push/send"),
   EXPO_ACCESS_TOKEN: optional,
   // Proof for Apple and Google that the phone app belongs to this site, so that links open in it.
-  APP_ID: z.string().default("com.inveontechnologies.lms"),
+  APP_ID: z.string().default("com.inveontechnologies.iims"),
   APPLE_TEAM_ID: optional,
   ANDROID_CERTIFICATES: optional,
   // Facebook and Instagram leads. Each institute saves its own page and token.

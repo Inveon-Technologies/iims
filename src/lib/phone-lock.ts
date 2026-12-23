@@ -33,7 +33,7 @@ export async function phoneLockOptions(ticket: string, person: { id: string; nam
     return { challenge: text, known };
   }
   const setup = await generateRegistrationOptions({
-    rpName: "Inveon LMS",
+    rpName: "IIMS",
     rpID,
     challenge,
     userName: person.name,

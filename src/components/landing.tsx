@@ -16,7 +16,9 @@ export function Landing() {
     <>
       <div className="relative isolate overflow-hidden bg-pine-900 text-white">
         <header className="mx-auto flex max-w-6xl items-center justify-between px-4 py-4 sm:px-6">
-          <p className="text-lg font-bold">Inveon LMS</p>
+          <p className="text-lg leading-tight font-bold">
+            IIMS <span className="block text-xs font-normal text-stone-100 sm:text-sm">Inveon Institute Management System</span>
+          </p>
           <ButtonLink href="/sign-in" variant="secondary">Sign in</ButtonLink>
         </header>
         <div className="mx-auto max-w-6xl px-4 pt-10 pb-72 sm:px-6 sm:pt-16 lg:pb-60">
