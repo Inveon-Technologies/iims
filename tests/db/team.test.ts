@@ -102,7 +102,7 @@ test("whoever does salaries pays teachers, but not themselves or an admin", asyn
   const share = JSON.stringify([{ branch_id: people.branchA1, percent: 100 }]);
   const pay = async (person: string, whom: string) => {
     const member = await id(whom);
-    return people.as(person, (db) => db.query("select set_staff_pay($1, 100000, $2)", [member, share]));
+    return people.as(person, (db) => db.query("select set_staff_pay($1, 100000, 0, 0, 0, $2)", [member, share]));
   };
   await pay("payroll", "teacherA1");
   for (const whom of ["payroll", "adminA1", "studentA1"]) await expect(pay("payroll", whom)).rejects.toThrow();

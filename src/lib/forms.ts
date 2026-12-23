@@ -349,10 +349,18 @@ export const inveonForm = z.object({ legalName, address: optionalText(500), gsti
 const percent = z.string().trim().regex(/^\d{1,3}(\.\d{1,2})?$/, "Enter a percentage.").transform(Number);
 
 /** The percentages arrive as share_ and the id of each branch. Empty ones are left out. */
+const orNone = z.string().default("").transform((value) => value.trim() || "0");
+const payRate = orNone.pipe(rupees).refine((value) => value <= 100_000_000, "This is too much.");
+
 export const payForm = z
-  .object({ monthly: rupees })
+  .object({
+    monthly: orNone.pipe(rupees),
+    hour: payRate,
+    class: payRate,
+    fees: orNone.pipe(percent).refine((value) => value <= 100, "Enter at most 100."),
+  })
   .loose()
-  .transform(({ monthly, ...rest }, context) => {
+  .transform(({ monthly, hour, class: perClass, fees, ...rest }, context) => {
     const shares: { branch_id: string; percent: number }[] = [];
     for (const [key, value] of Object.entries(rest)) {
       if (!key.startsWith("share_") || String(value).trim() === "") continue;
@@ -364,7 +372,7 @@ export const payForm = z
     if (shares.reduce((sum, share) => sum + Math.round(share.percent * 100), 0) !== 10_000) {
       context.addIssue({ code: "custom", path: ["shares"], message: "The percentages must add up to 100." });
     }
-    return { monthly, shares };
+    return { monthly, hour, perClass, fees, shares };
   });
 
 export const offerForm = z
@@ -400,10 +408,31 @@ export const salaryLinesForm = z
   });
 
 export const paySalaryForm = z
-  .object({ method: z.enum(staffMethods, "Choose how it was paid."), reference: optionalText(100), paidOn: day })
+  .object({ now: rupees, method: z.enum(staffMethods, "Choose how it was paid."), reference: optionalText(100), paidOn: day })
   .refine((payment) => payment.method === "cash" || payment.reference, {
     message: "Enter the reference or cheque number.",
     path: ["reference"],
+  });
+
+export const advanceForm = z
+  .object({
+    membershipId: z.uuid("Choose a person."),
+    amount: rupees.refine((value) => value > 0, "Enter more than zero."),
+    monthly: z.union([z.literal("").transform(() => null), rupees.refine((value) => value > 0, "Enter more than zero.")]).default(null),
+    givenOn: day,
+    method: payWay,
+    reference: optionalText(100),
+    note: optionalText(200),
+  })
+  .refine((advance) => advance.method === "cash" || advance.reference, { message: "Enter the reference or cheque number.", path: ["reference"] });
+
+export const leaveForm = z
+  .object({ fromOn: day, toOn: optionalDay, halfDay: ticked, reason: z.string().trim().min(2, "Say why.").max(500, "Use at most 500 characters.") })
+  .transform((leave) => ({ ...leave, toOn: leave.toOn ?? leave.fromOn }))
+  .superRefine((leave, context) => {
+    if (leave.toOn < leave.fromOn) context.addIssue({ code: "custom", path: ["toOn"], message: "End on or after the first day." });
+    else if (Date.parse(leave.toOn) - Date.parse(leave.fromOn) > 180 * 86_400_000) context.addIssue({ code: "custom", path: ["toOn"], message: "Ask for at most 180 days at once." });
+    if (leave.halfDay && leave.toOn !== leave.fromOn) context.addIssue({ code: "custom", path: ["toOn"], message: "Half a day is only for one day." });
   });
 
 export const punchForm = z.object({

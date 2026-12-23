@@ -43,7 +43,7 @@ export default async function SalariesPage({ params, searchParams }: PageProps<"
       .where(
         and(
           eq(staffPay.instituteId, institute.id),
-          sql`${staffPay.monthlyPaise} > 0`,
+          sql`(${staffPay.monthlyPaise} > 0 or ${staffPay.hourPaise} > 0 or ${staffPay.classPaise} > 0 or ${staffPay.feePercent} > 0)`,
           sql`not exists (select 1 from salaries s where s.membership_id = ${staffPay.membershipId} and s.month = ${month} and s.status <> 'cancelled')`,
         ),
       )
@@ -62,9 +62,9 @@ export default async function SalariesPage({ params, searchParams }: PageProps<"
       <Filters filters={[{ label: "Month", name: "month", value: month, options: months.map((id) => ({ id, name: formatMonth(id) })) }]} />
       {!anyPay && (
         <Card className="mb-6">
-          <h2 className="mb-1 text-lg font-bold">Start with the monthly pay</h2>
+          <h2 className="mb-1 text-lg font-bold">Start with the pay</h2>
           <p className="mb-4 max-w-prose text-stone-700">
-            Enter what each teacher earns in a month. After that, you prepare all salaries of a month with one button.
+            Enter what each teacher earns by month, hour, class or share of the fees. After that, you prepare all salaries of a month with one button.
           </p>
           <ButtonLink href={`/i/${slug}/salaries/pay`}>Enter the pay</ButtonLink>
         </Card>

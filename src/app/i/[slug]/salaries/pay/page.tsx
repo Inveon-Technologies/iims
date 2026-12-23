@@ -5,8 +5,8 @@ import { Badge, Card, PageTitle } from "@/components/ui";
 import { asUser } from "@/db";
 import { branches, memberDirectory, staffPay } from "@/db/schema";
 import { requireArea } from "@/lib/access";
-import { formatMoney } from "@/lib/money";
 import { roleLabels } from "@/lib/roles";
+import { payInWords } from "@/lib/salaries";
 import { SalaryTabs } from "../tabs";
 
 export const metadata: Metadata = { title: "Pay and splits" };
@@ -38,6 +38,7 @@ export default async function PayPage({ params }: PageProps<"/i/[slug]/salaries/
         <ul className="divide-y divide-stone-200">
           {people.map((person) => {
             const own = byMember.get(person.id);
+            const words = own && payInWords(own);
             const elsewhere = !own && byUser.get(person.userId);
             return (
               <li key={person.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-3">
@@ -46,16 +47,18 @@ export default async function PayPage({ params }: PageProps<"/i/[slug]/salaries/
                     {person.name} {person.status === "suspended" && <Badge muted>Access stopped</Badge>}
                   </p>
                   <p className="text-sm text-stone-600">
-                    {roleLabels[person.role]}, {branchName.get(person.branchId ?? "")}
+                    {roleLabels[person.role]}, {person.branchId ? branchName.get(person.branchId) : "all branches"}
                     {own && own.shares.length > 1 && `. Shared: ${own.shares.map((share) => `${branchName.get(share.branch_id)} ${share.percent}%`).join(", ")}`}
                   </p>
                 </div>
                 {elsewhere ? (
                   <p className="text-sm text-stone-600">Paid by {branchName.get(elsewhere.branchId)}</p>
+                ) : !person.branchId && !isOwner ? (
+                  <p className="text-sm text-stone-600">Paid by the owner</p>
                 ) : (
                   <p className="flex items-center gap-4">
-                    <span className={own?.monthlyPaise ? "font-medium tabular-nums" : "text-sm text-stone-600"}>
-                      {own?.monthlyPaise ? `${formatMoney(own.monthlyPaise)} a month` : "No salary set"}
+                    <span className={words ? "font-medium tabular-nums" : "text-sm text-stone-600"}>
+                      {words ?? "No salary set"}
                     </span>
                     <Link href={`/i/${slug}/salaries/pay/${person.id}`} aria-label={`Set the salary of ${person.name}`} className="inline-flex min-h-11 items-center text-sm text-teal-800 underline">
                       {own ? "Change" : "Set"}

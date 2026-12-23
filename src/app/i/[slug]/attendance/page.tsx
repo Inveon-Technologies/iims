@@ -1,18 +1,19 @@
 import type { Metadata } from "next";
-import { and, asc, desc, eq, gte, inArray, lt, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, lt, ne, or, sql } from "drizzle-orm";
 import Link from "next/link";
 import { z } from "zod";
-import { ActionForm, FormField, FormSelect } from "@/components/action-form";
+import { ActionForm, FormCheckbox, FormField, FormSelect, RowForm } from "@/components/action-form";
 import { Evidence } from "@/components/evidence";
 import { Badge, Button, ButtonLink, Card, PageTitle, RowButton } from "@/components/ui";
 import { asUser } from "@/db";
 import type { Transaction } from "@/db/as-user";
-import { attendance, batches, branches, classSessions, memberDirectory, memberships, staffPunches, type StaffArea } from "@/db/schema";
+import { attendance, batches, branches, classSessions, leaveRequests, memberDirectory, memberships, staffPunches, type StaffArea } from "@/db/schema";
 import { requireInstitute } from "@/lib/access";
 import { formatMinutes, workedMinutes } from "@/lib/attendance";
 import { addMonths } from "@/lib/money";
 import { formatDay, today } from "@/lib/teaching";
-import { addPunch, decidePunches } from "./actions";
+import { addPunch, askLeave, decideLeave, decidePunches } from "./actions";
+import { leaveLabels } from "@/lib/salaries";
 
 export const metadata: Metadata = { title: "Attendance" };
 
@@ -29,12 +30,15 @@ export default async function AttendancePage({ params, searchParams }: PageProps
   const { user, institute, roles, can, canIn } = await requireInstitute(slug);
   const { date } = today(institute.timezone);
   const clock = new Intl.DateTimeFormat("en-IN", { timeStyle: "short", timeZone: institute.timezone });
+  const isStaffMember = roles.some((role) => ["teacher", "branch_admin", "team"].includes(role));
   const context = { slug, userId: user.id, instituteId: institute.id, date, clock };
   return (
     <div className="space-y-10">
       <PageTitle title="Attendance" />
       {(can("salaries") || can("teaching")) && <BranchDay {...context} asked={(await searchParams).day} canIn={canIn} showStaff={can("salaries")} showClasses={can("teaching")} />}
-      {roles.some((role) => ["teacher", "branch_admin", "team"].includes(role)) && <OwnTimes {...context} />}
+      {can("salaries") && <Leave {...context} />}
+      {isStaffMember && <OwnTimes {...context} />}
+      {isStaffMember && <OwnLeave {...context} />}
       {roles.includes("student") && <OwnClasses {...context} />}
     </div>
   );
@@ -253,6 +257,93 @@ async function OwnTimes({ userId, instituteId, date, clock }: Context) {
                   {punch.status !== "approved" && <Badge muted>{punch.status === "waiting" ? "Waiting" : "Declined"}</Badge>}
                 </p>
               ))}
+            </li>
+          ))}
+        </ul>
+      </Card>
+    </section>
+  );
+}
+
+type LeaveRow = typeof leaveRequests.$inferSelect;
+const leaveDays = ({ fromOn, toOn, halfDay }: LeaveRow) =>
+  halfDay ? `half of ${formatDay(fromOn)}` : fromOn === toOn ? formatDay(fromOn) : `${formatDay(fromOn)} to ${formatDay(toOn)}`;
+
+/** For those who approve times: who asked for leave, and who is away. */
+async function Leave({ slug, userId, instituteId, date }: Context) {
+  // The owner decides about branch admins, and nobody about themselves. The database checks both.
+  const list = await asUser(userId, (tx) =>
+    tx
+      .select()
+      .from(leaveRequests)
+      .where(
+        and(
+          eq(leaveRequests.instituteId, instituteId), ne(leaveRequests.userId, userId),
+          or(eq(leaveRequests.status, "waiting"), and(inArray(leaveRequests.status, ["paid", "unpaid"]), gte(leaveRequests.toOn, date))),
+        ),
+      )
+      .orderBy(sql`${leaveRequests.status} <> 'waiting'`, asc(leaveRequests.fromOn))
+      .limit(100),
+  );
+  if (list.length === 0) return null;
+  return (
+    <section>
+      <h2 className="mb-3 text-lg font-bold">Leave</h2>
+      <Card className="max-w-2xl">
+        <ul className="divide-y divide-stone-200">
+          {list.map((leave) => (
+            <li key={leave.id} className="py-3">
+              <p className="flex flex-wrap items-center gap-2">
+                <span className="font-medium">{leave.name}</span> {leaveDays(leave)}
+                <Badge tone={leave.status === "waiting" ? "alert" : "normal"}>{leaveLabels[leave.status]}</Badge>
+              </p>
+              <p className="text-sm break-words text-stone-600">{leave.reason}</p>
+              <div className="flex flex-wrap gap-x-6">
+                {leave.status !== "paid" && <RowForm action={decideLeave.bind(null, slug, leave.id, "paid")} submit="Approve with pay" label={`Approve the leave of ${leave.name} with pay`} />}
+                {leave.status !== "unpaid" && <RowForm action={decideLeave.bind(null, slug, leave.id, "unpaid")} submit="Approve without pay" label={`Approve the leave of ${leave.name} without pay`} />}
+                <RowForm action={decideLeave.bind(null, slug, leave.id, "declined")} submit="Decline" label={`Decline the leave of ${leave.name}`} />
+              </div>
+            </li>
+          ))}
+        </ul>
+      </Card>
+    </section>
+  );
+}
+
+async function OwnLeave({ slug, userId, instituteId, date }: Context) {
+  const list = await asUser(userId, (tx) =>
+    tx.select().from(leaveRequests).where(and(eq(leaveRequests.instituteId, instituteId), eq(leaveRequests.userId, userId)))
+      .orderBy(desc(leaveRequests.fromOn)).limit(30),
+  );
+  return (
+    <section>
+      <h2 className="mb-3 text-lg font-bold">My leave</h2>
+      <Card className="max-w-2xl">
+        <details className="-my-2.5" open={list.length === 0}>
+          <summary className="cursor-pointer py-2.5 font-semibold">Ask for leave</summary>
+          <div className="mt-3 mb-4">
+            <ActionForm action={askLeave.bind(null, slug)} submit="Ask for leave">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <FormField label="First day" name="fromOn" type="date" required defaultValue={date} />
+                <FormField label="Last day" name="toOn" type="date" hint="Leave empty for one day" />
+              </div>
+              <FormCheckbox label="Only half a day" name="halfDay" />
+              <FormField label="Reason for the leave" name="reason" required maxLength={500} />
+            </ActionForm>
+          </div>
+        </details>
+        <ul className="mt-2 divide-y divide-stone-200">
+          {list.map((leave) => (
+            <li key={leave.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
+              <div>
+                <p>{leaveDays(leave)}</p>
+                <p className="text-sm break-words text-stone-600">{leave.reason}</p>
+              </div>
+              <div className="flex items-center gap-4">
+                <Badge muted={leave.status === "declined" || leave.status === "withdrawn"} tone={leave.status === "waiting" ? "alert" : undefined}>{leaveLabels[leave.status]}</Badge>
+                {leave.status === "waiting" && <RowForm action={decideLeave.bind(null, slug, leave.id, "withdrawn")} submit="Take back" label={`Take back the leave of ${leaveDays(leave)}`} />}
+              </div>
             </li>
           ))}
         </ul>

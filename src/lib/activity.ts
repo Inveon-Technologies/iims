@@ -1,8 +1,9 @@
-import type { CallOutcome, EntityType, MemberRole, StaffArea } from "@/db/schema";
+import type { CallOutcome, EntityType, LeaveStatus, MemberRole, StaffArea } from "@/db/schema";
 import { outcomeLabels } from "./enquiries";
 import { formatDay } from "./dates";
 import { formatMoney } from "./money";
 import { areaLabels, roleLabels } from "./roles";
+import { leaveLabels, payInWords } from "./salaries";
 
 type Entry = {
   action: "created" | "updated";
@@ -72,6 +73,11 @@ const feeLabels: Record<string, string> = {
 const newValue = (change: unknown) => (change as { to?: unknown } | undefined)?.to;
 const roleName = (role: unknown) => (roleLabels[role as MemberRole] ?? "member").toLowerCase();
 
+const readPay = (from: Record<string, unknown>) => ({
+  monthlyPaise: Number(from.monthly_paise ?? 0), hourPaise: Number(from.hour_paise ?? 0),
+  classPaise: Number(from.class_paise ?? 0), feePercent: Number(from.fee_percent ?? 0),
+});
+
 /** Turns one stored change into words that follow the person's name. */
 export function describeChange({ action, entityType, changes, subject, context }: Entry): string {
   if (action === "created") {
@@ -135,7 +141,11 @@ export function describeChange({ action, entityType, changes, subject, context }
       case "live_class":
         return `planned the class ${changes.name}.`;
       case "staff_pay":
-        return `set the salary of ${subject} to ${formatMoney(Number(changes.monthly_paise))} a month.`;
+        return `set the pay of ${subject} to ${payInWords(readPay(changes)) ?? "nothing"}.`;
+      case "leave":
+        return `asked for leave from ${formatDay(String(changes.from_on))} to ${formatDay(String(changes.to_on))}.`;
+      case "advance":
+        return `gave ${subject} an advance of ${formatMoney(Number(changes.amount_paise))}.`;
       case "offer":
         return `made the offer ${subject}.`;
       case "lead_account":
@@ -198,14 +208,18 @@ export function describeChange({ action, entityType, changes, subject, context }
     return marks === null ? `took back the marks of ${subject} to ask for the work again.` : `corrected the marks of ${subject} to ${marks}.`;
   }
   if (entityType === "staff_pay") {
-    const monthly = newValue(changes.monthly_paise);
-    if (monthly === undefined) return `changed how the branches share the salary of ${subject}.`;
-    return `changed the salary of ${subject} to ${formatMoney(Number(monthly))} a month.`;
+    if (!["monthly_paise", "hour_paise", "class_paise", "fee_percent"].some((name) => name in changes)) {
+      return `changed how the branches share the salary of ${subject}.`;
+    }
+    const now = payInWords(readPay(Object.fromEntries(Object.entries(changes).map(([name, change]) => [name, newValue(change)]))));
+    return now ? `changed the pay of ${subject}: now ${now}.` : `ended a part of the pay of ${subject}.`;
   }
   if (entityType === "salary") {
     if (newValue(changes.status) === "cancelled") return `cancelled a salary slip of ${subject}. Reason: ${newValue(changes.cancel_reason)}`;
     return `paid the salary of ${subject}, slip ${newValue(changes.slip_no)}.`;
   }
+  if (entityType === "leave") return `set the leave of ${subject} to: ${(leaveLabels[newValue(changes.status) as LeaveStatus] ?? "changed").toLowerCase()}.`;
+  if (entityType === "advance") return `cancelled an advance of ${subject}. Reason: ${newValue(changes.cancel_reason)}`;
   if (entityType === "refund") return `cancelled a refund of ${subject}. Reason: ${newValue(changes.cancel_reason)}`;
   if (entityType === "tax_settings") return "is_on" in changes ? `turned ${newValue(changes.is_on) ? "on" : "off"} GST on receipts.` : "changed the GST details.";
   if (entityType === "ai_settings") return `turned ${newValue(changes.is_on) ? "on" : "off"} the AI assistant.`;

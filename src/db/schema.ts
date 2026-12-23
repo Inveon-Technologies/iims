@@ -1016,12 +1016,21 @@ export const staffPay = pgTable("staff_pay", {
   name: text("name").notNull(),
   ownerOnly: boolean("owner_only").notNull(),
   monthlyPaise: paise("monthly_paise").notNull(),
+  hourPaise: paise("hour_paise").notNull(),
+  classPaise: paise("class_paise").notNull(),
+  feePercent: numeric("fee_percent", { mode: "number" }).notNull(),
   shares: jsonb("shares").$type<PayShare[]>().notNull(),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });
 
-/** Changed only through the functions of 0014_salaries.sql. Once paid, it is a slip that never changes. */
+/** One part of what a month is worth. `quantity` is in minutes, classes, days of leave or paise of fees. */
+export type BasisItem = {
+  kind: "monthly" | "leave" | "hours" | "classes" | "fees" | "pending" | "advance";
+  quantity?: number; rate?: number; amount: number;
+};
+
+/** Changed only through the functions of 0021_flexible_pay.sql. Once paid, it is a slip that never changes. */
 export const salaries = pgTable("salaries", {
   id: uuid("id").primaryKey().defaultRandom(),
   instituteId: uuid("institute_id").notNull(),
@@ -1032,7 +1041,10 @@ export const salaries = pgTable("salaries", {
   role: memberRole("role").notNull(),
   ownerOnly: boolean("owner_only").notNull(),
   monthlyPaise: paise("monthly_paise").notNull(),
+  basis: jsonb("basis").$type<BasisItem[]>().notNull(),
   lines: jsonb("lines").$type<SalaryLine[]>().notNull(),
+  /** Not paid yet, and part of the next salary. */
+  laterPaise: paise("later_paise").notNull(),
   netPaise: paise("net_paise").notNull(),
   shares: jsonb("shares").$type<SalaryShare[]>().notNull(),
   status: salaryStatus("status").notNull(),
@@ -1047,6 +1059,56 @@ export const salaries = pgTable("salaries", {
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });
+
+export const leaveStatus = pgEnum("leave_status", ["waiting", "paid", "unpaid", "declined", "withdrawn"]);
+export type LeaveStatus = (typeof leaveStatus.enumValues)[number];
+
+/** Changed only through ask_leave and decide_leave. */
+export const leaveRequests = pgTable("leave_requests", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  instituteId: uuid("institute_id").notNull(),
+  branchId: uuid("branch_id"),
+  membershipId: uuid("membership_id").notNull(),
+  userId: text("user_id").notNull(),
+  name: text("name").notNull(),
+  ownerOnly: boolean("owner_only").notNull(),
+  fromOn: date("from_on").notNull(),
+  toOn: date("to_on").notNull(),
+  halfDay: boolean("half_day").notNull(),
+  reason: text("reason").notNull(),
+  status: leaveStatus("status").notNull(),
+  decidedByName: text("decided_by_name"),
+  decidedAt: time("decided_at"),
+  createdAt: createdAt(),
+});
+
+/** Changed only through give_advance and cancel_advance. */
+export const staffAdvances = pgTable("staff_advances", {
+  id: uuid("id").primaryKey(),
+  instituteId: uuid("institute_id").notNull(),
+  branchId: uuid("branch_id").notNull(),
+  membershipId: uuid("membership_id").notNull(),
+  name: text("name").notNull(),
+  ownerOnly: boolean("owner_only").notNull(),
+  amountPaise: paise("amount_paise").notNull(),
+  monthlyPaise: paise("monthly_paise"),
+  givenOn: date("given_on").notNull(),
+  method: paymentMethod("method").notNull(),
+  reference: text("reference"),
+  note: text("note"),
+  madeByName: text("made_by_name").notNull(),
+  cancelReason: text("cancel_reason"),
+  cancelledAt: time("cancelled_at"),
+  createdAt: createdAt(),
+});
+
+export const advanceBalances = pgView("advance_balances", {
+  instituteId: uuid("institute_id").notNull(),
+  membershipId: uuid("membership_id").notNull(),
+  name: text("name").notNull(),
+  givenPaise: paise("given_paise").notNull(),
+  openPaise: paise("open_paise").notNull(),
+}).existing();
 
 /** What each branch pays of the salaries that were paid. */
 export const salaryCosts = pgView("salary_costs", {
@@ -1178,7 +1240,7 @@ export type EntityType =
   | "payment_settings" | "subscription" | "support_visit"
   | "assignment" | "submission" | "quiz" | "paper_result" | "live_class" | "certificate"
   | "staff_pay" | "salary" | "offer" | "lead_account" | "ai_settings"
-  | "refund" | "tax_settings";
+  | "refund" | "tax_settings" | "leave" | "advance";
 
 export const auditEntries = pgView("audit_entries", {
   id: bigint("id", { mode: "number" }).notNull(),
