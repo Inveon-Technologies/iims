@@ -10,12 +10,24 @@ appId: com.inveontechnologies.lms
 - pressKey: Enter
 - extendedWaitUntil: { visible: "Forgot your password\\?", timeout: 60000 }
 - takeScreenshot: 2-sign-in
-- tapOn: "Email"
-- inputText: "tara@example.com"
+# The first tap in a page opens the keyboard slowly, and letters typed before that are lost.
+- retry:
+    maxRetries: 2
+    commands:
+      - tapOn: "Email"
+      - waitForAnimationToEnd: { timeout: 5000 }
+      - eraseText
+      - inputText: "tara@example.com"
+      - assertVisible: "tara@example.com"
 - tapOn: "Password"
+- waitForAnimationToEnd: { timeout: 5000 }
 - inputText: "correct horse battery"
 - takeScreenshot: 3-keyboard
 - pressKey: Enter
+- runFlow:
+    when: { platform: iOS }
+    commands:
+      - tapOn: { text: "Not Now", optional: true }
 - extendedWaitUntil: { visible: "Bright Academy.*", timeout: 60000 }
 - tapOn: "Bright Academy.*"
 - extendedWaitUntil: { visible: "Turn on notifications", timeout: 60000 }
