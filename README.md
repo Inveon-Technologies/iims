@@ -227,6 +227,10 @@ first set-up, GitHub tests, builds and installs every change that is merged into
 7. Open the first plan at `/inveon/plans` when you want limits to start. None apply before that.
 8. Copy `/opt/iims/deploy/backups` to storage in another place every day, and point an uptime monitor at
    `/api/health`. Set `ERROR_WEBHOOK_URL` for error alerts.
+9. For the Android app, save the site's address as the
+   [repository variable](https://github.com/Inveon-Technologies/iims/settings/variables/actions/new) `SITE_URL`, as the
+   script shows. Then run `/opt/iims/mobile/create-signing-key.sh` and follow what it shows. `mobile/README.md` has
+   the full steps.
 
 Each deploy saves the database, applies its changes, then starts the new version. If that does not start,
 the server goes back to the version before, and the deploy shows as failed on GitHub. Changes to the
