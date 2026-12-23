@@ -61,7 +61,7 @@ export default async function AttendPage({ params, searchParams }: PageProps<"/i
       .select({ id: memberships.id, branch: branches.name })
       .from(memberships)
       .innerJoin(branches, eq(branches.id, memberships.branchId))
-      .where(and(mine, inArray(memberships.role, ["teacher", "branch_admin"]), eq(memberships.branchId, id)));
+      .where(and(mine, inArray(memberships.role, ["teacher", "branch_admin", "team"]), eq(memberships.branchId, id)));
     if (!member) return null;
     const [last] = await tx
       .select({ kind: staffPunches.kind })

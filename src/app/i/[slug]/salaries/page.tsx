@@ -19,8 +19,8 @@ export const metadata: Metadata = { title: "Salaries" };
 
 export default async function SalariesPage({ params, searchParams }: PageProps<"/i/[slug]/salaries">) {
   const { slug } = await params;
-  const { user, institute, canManagePeople, canManageBranch } = await requireStaff(slug);
-  if (!canManagePeople) return <OwnSalaries slug={slug} userId={user.id} instituteId={institute.id} />;
+  const { user, institute, can, canIn } = await requireStaff(slug);
+  if (!can("salaries")) return <OwnSalaries slug={slug} userId={user.id} instituteId={institute.id} />;
 
   const months = recentMonths(today(institute.timezone).date);
   const query = await searchParams;
@@ -43,7 +43,7 @@ export default async function SalariesPage({ params, searchParams }: PageProps<"
       .where(
         and(
           eq(staffPay.instituteId, institute.id),
-          sql`${staffPay.monthlyPaise} > 0`,
+          sql`(${staffPay.monthlyPaise} > 0 or ${staffPay.hourPaise} > 0 or ${staffPay.classPaise} > 0 or ${staffPay.feePercent} > 0)`,
           sql`not exists (select 1 from salaries s where s.membership_id = ${staffPay.membershipId} and s.month = ${month} and s.status <> 'cancelled')`,
         ),
       )
@@ -62,9 +62,9 @@ export default async function SalariesPage({ params, searchParams }: PageProps<"
       <Filters filters={[{ label: "Month", name: "month", value: month, options: months.map((id) => ({ id, name: formatMonth(id) })) }]} />
       {!anyPay && (
         <Card className="mb-6">
-          <h2 className="mb-1 text-lg font-bold">Start with the monthly pay</h2>
+          <h2 className="mb-1 text-lg font-bold">Start with the pay</h2>
           <p className="mb-4 max-w-prose text-stone-700">
-            Enter what each teacher earns in a month. After that, you prepare all salaries of a month with one button.
+            Enter what each teacher earns by month, hour, class or share of the fees. After that, you prepare all salaries of a month with one button.
           </p>
           <ButtonLink href={`/i/${slug}/salaries/pay`}>Enter the pay</ButtonLink>
         </Card>
@@ -120,7 +120,7 @@ export default async function SalariesPage({ params, searchParams }: PageProps<"
                     <li key={item.salaryId} className="flex justify-between gap-4 py-0.5">
                       <span>
                         {item.name}{item.percent < 100 && `, ${item.percent}%`}
-                        {!canManageBranch(item.paidByBranchId) && " (paid by another branch)"}
+                        {!canIn("salaries", item.paidByBranchId) && " (paid by another branch)"}
                       </span>
                       <span className="tabular-nums">{formatMoney(item.amountPaise)}</span>
                     </li>

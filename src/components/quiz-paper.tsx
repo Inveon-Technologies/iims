@@ -1,11 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { handInQuiz, saveAnswer, type Answer } from "@/app/i/[slug]/quizzes/actions";
 import type { QuestionKind } from "@/db/schema";
 import { Button, Card, Notice } from "./ui";
 
-type Question = { id: string; kind: QuestionKind; body: string; options: string[]; marks: number; answer: Answer };
+/** Texts arrive ready, because the page draws the formulas. */
+type Question = { id: string; kind: QuestionKind; body: ReactNode; picture: ReactNode; options: ReactNode[]; marks: number; answer: Answer };
 type SaveState = "saving" | "saved" | string;
 
 const TYPING_PAUSE_MS = 1200;
@@ -128,6 +129,7 @@ export function QuizPaper({ slug, quizId, secondsLeft, questions }: {
                 <span className="mb-1 block text-sm text-stone-600">Question {index + 1}, {question.marks} {question.marks === 1 ? "mark" : "marks"}</span>
                 <span id={`text-${question.id}`} className="block font-medium break-words whitespace-pre-wrap">{question.body}</span>
               </legend>
+              {question.picture}
               <AnswerInput question={question} answer={answers[question.id]} change={(answer, pause) => change(question.id, answer, pause)} flush={() => void send(question.id)} />
             </fieldset>
             <p role="status" className={`mt-2 min-h-5 text-sm ${["saving", "saved", undefined].includes(states[question.id]) ? "text-stone-600" : "text-red-700"}`}>

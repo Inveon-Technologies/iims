@@ -22,7 +22,7 @@ export function Card({ children, className = "" }: { children: ReactNode; classN
   return (
     // A list alone in a card starts and ends at the same distance as any other text.
     <section
-      className={`rounded-2xl border border-stone-200 bg-white p-5 shadow-card sm:p-6 print:shadow-none [&>ul:first-child>li:first-child]:pt-0 [&>ul:last-child>li:last-child]:pb-0 ${className}`}
+      className={`min-w-0 rounded-2xl border border-stone-200 bg-white p-5 shadow-card sm:p-6 print:shadow-none [&>ul:first-child>li:first-child]:pt-0 [&>ul:last-child>li:last-child]:pb-0 ${className}`}
     >
       {children}
     </section>
@@ -169,7 +169,12 @@ export function Progress({ done, total }: { done: number; total: number }) {
 }
 
 /** The first letter of an institute on its own colour. */
-export function Mark({ name, color, className = "size-10" }: { name: string; color: string; className?: string }) {
+/** The institute's logo, or its first letter on its colour. */
+export function Mark({ name, color, logo, className = "size-10" }: { name: string; color: string; logo?: string | null; className?: string }) {
+  if (logo) {
+    // eslint-disable-next-line @next/next/no-img-element -- it is already small, and comes from the database
+    return <img src={logo} alt="" className={`shrink-0 rounded-xl bg-white object-contain ${className}`} />;
+  }
   return (
     <span
       aria-hidden

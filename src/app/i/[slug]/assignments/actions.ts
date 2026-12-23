@@ -10,7 +10,7 @@ import { assignmentGuides, assignments, batches, submissions } from "@/db/schema
 import { requireId, requireInstitute } from "@/lib/access";
 import { env } from "@/lib/env";
 import { refused, splitMoment } from "@/lib/assignments";
-import { answerForm, assignmentForm, formValues, invalid, markForm, redoForm, type FormState } from "@/lib/forms";
+import { answerForm, assignmentForm, formValues, invalid, markForm, redoForm, scoresForm, type FormState } from "@/lib/forms";
 import { rejected } from "@/lib/rejected";
 
 const refresh = (slug: string) => revalidatePath(`/i/${slug}`, "layout");
@@ -131,7 +131,7 @@ export const takeBack = async (slug: string, id: string): Promise<FormState> =>
 /** Saves marks, or asks for the work again, and opens the next student who is waiting. */
 async function mark(
   slug: string, id: string, membershipId: string, seen: string | null,
-  values: Record<string, string>, marks: number | null, feedback: string | null,
+  values: Record<string, string>, marks: number | null, feedback: string | null, scores: number[] | null = null,
 ): Promise<FormState> {
   const { user } = await requireInstitute(slug);
   requireId(id);
@@ -139,7 +139,7 @@ async function mark(
   let next: string | undefined;
   try {
     next = await asUser(user.id, async (tx) => {
-      await tx.execute(sql`select mark_work(${id}, ${membershipId}, ${marks}, ${feedback}, ${seen}::timestamptz)`);
+      await tx.execute(sql`select mark_work(${id}, ${membershipId}, ${marks}, ${feedback}, ${seen}::timestamptz, ${sql.param(scores)}::numeric[])`);
       const [waiting] = await tx
         .select({ membershipId: submissions.membershipId })
         .from(submissions)
@@ -159,6 +159,13 @@ export async function giveMarks(
   slug: string, id: string, membershipId: string, seen: string | null, _state: FormState, form: FormData,
 ): Promise<FormState> {
   const values = formValues(form);
+  const count = Object.keys(values).filter((name) => /^score\d+$/.test(name)).length;
+  if (count > 0) {
+    const parsed = scoresForm(count).safeParse(values);
+    if (!parsed.success) return invalid(parsed.error, values);
+    const { scores, feedback } = parsed.data;
+    return mark(slug, id, membershipId, seen, values, 0, feedback, scores);
+  }
   const parsed = markForm.safeParse(values);
   if (!parsed.success) return invalid(parsed.error, values);
   return mark(slug, id, membershipId, seen, values, parsed.data.marks, parsed.data.feedback);

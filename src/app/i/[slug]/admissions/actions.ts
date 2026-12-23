@@ -7,11 +7,12 @@ import { z } from "zod";
 import { asUser } from "@/db";
 import type { Transaction } from "@/db/as-user";
 import { admissions, batchMembers, branches, enquiries, memberDirectory } from "@/db/schema";
-import { requireId, requireManager } from "@/lib/access";
+import { requireId, requireArea } from "@/lib/access";
 import { admissionForm, formValues, invalid, studentForm, type FormState } from "@/lib/forms";
 import { rejected } from "@/lib/rejected";
 import { today } from "@/lib/teaching";
 import { createInvitation, mailInvitation } from "@/lib/send-invitation";
+import { isUnder18 } from "@/lib/waiting-students";
 
 const taken: Parameters<typeof rejected>[2] = {
   admissions_batch_fkey: ["batchId", "Choose a batch of this course and branch."],
@@ -41,7 +42,7 @@ export async function admitStudent(
   _state: FormState,
   form: FormData,
 ): Promise<FormState> {
-  const { user, institute } = await requireManager(slug);
+  const { user, institute } = await requireArea(slug, "admissions");
   const values = formValues(form);
   const parsed = admissionForm.safeParse(values);
   if (!parsed.success) return invalid(parsed.error, values);
@@ -75,6 +76,8 @@ export async function admitStudent(
           });
       }
       if (student || !email) return { id };
+      // They are invited once the consent is written down.
+      if (isUnder18(parsed.data.birthDate, today(institute.timezone).date) && !parsed.data.consentOn) return { id };
       // Joining with this invitation connects the login to the admission and fills the batch.
       const token = await createInvitation(tx, {
         instituteId: institute.id, branchId, email, role: "student", invitedBy: user.id,
@@ -103,7 +106,7 @@ export async function updateAdmission(
   _state: FormState,
   form: FormData,
 ): Promise<FormState> {
-  const { user, institute } = await requireManager(slug);
+  const { user, institute } = await requireArea(slug, "admissions");
   const values = formValues(form);
   const parsed = studentForm.safeParse(values);
   if (!parsed.success) return invalid(parsed.error, values);
@@ -124,7 +127,7 @@ export async function updateAdmission(
 
 /** Sends the invitation again, or for the first time when the email was added later. */
 export async function inviteStudent(slug: string, admissionId: string): Promise<FormState> {
-  const { user, institute } = await requireManager(slug);
+  const { user, institute } = await requireArea(slug, "admissions");
   let result: { token: string; email: string; branch: string } | string;
   try {
     result = await asUser(user.id, async (tx) => {
@@ -167,7 +170,7 @@ export async function inviteStudent(slug: string, admissionId: string): Promise<
 
 /** For someone without a login. Marking them as left makes room in the institute's plan. */
 export async function setLeft(slug: string, admissionId: string, left: boolean): Promise<FormState> {
-  const { user, institute } = await requireManager(slug);
+  const { user, institute } = await requireArea(slug, "admissions");
   requireId(admissionId);
   try {
     await asUser(user.id, (tx) =>

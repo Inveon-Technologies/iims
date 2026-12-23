@@ -3,7 +3,7 @@ import { ActionForm, FormField, FormSelect } from "@/components/action-form";
 import { EnquiryFields } from "@/components/enquiry-fields";
 import { Card, Notice, PageTitle } from "@/components/ui";
 import { asUser } from "@/db";
-import { requireManager } from "@/lib/access";
+import { requireArea } from "@/lib/access";
 import { loadChoices } from "@/lib/choices";
 import { manualSources, sourceLabels, staffOffersLabel } from "@/lib/enquiries";
 import { today } from "@/lib/teaching";
@@ -13,7 +13,7 @@ export const metadata: Metadata = { title: "Add an enquiry" };
 
 export default async function NewEnquiryPage({ params }: PageProps<"/i/[slug]/enquiries/new">) {
   const { slug } = await params;
-  const access = await requireManager(slug);
+  const access = await requireArea(slug, "enquiries");
   const { branchList, courseList } = await asUser(access.user.id, (tx) => loadChoices(tx, access));
 
   return (

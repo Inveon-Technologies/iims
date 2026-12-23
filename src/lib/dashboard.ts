@@ -17,7 +17,8 @@ export async function loadBranchFigures(tx: Transaction, instituteId: string, da
   const { rows } = await tx.execute<Record<keyof BranchRow, unknown>>(sql`
     with zone as (select timezone from institutes where id = ${instituteId})
     select b.id, b.name, b.is_active as open, s.students, e.enquiries, a.admissions,
-           p.collected, p.before as "collectedBefore", f.overdue, t.present, t.marked
+           coalesce(p.collected, 0) - coalesce(r.refunded, 0) as collected,
+           coalesce(p.before, 0) - coalesce(r.before, 0) as "collectedBefore", f.overdue, t.present, t.marked
     from branches b
     left join (
       -- Students with a login, and those who were admitted but have not signed in yet.
@@ -42,6 +43,11 @@ export async function loadBranchFigures(tx: Transaction, instituteId: string, da
              sum(amount_paise) filter (where paid_on < ${month}) as before
       from payments where institute_id = ${instituteId} and cancelled_at is null and paid_on >= ${before} group by 1
     ) p on p.branch_id = b.id
+    left join (
+      select branch_id, sum(amount_paise) filter (where refunded_on >= ${month}) as refunded,
+             sum(amount_paise) filter (where refunded_on < ${month}) as before
+      from refunds where institute_id = ${instituteId} and cancelled_at is null and payment_id is not null and refunded_on >= ${before} group by 1
+    ) r on r.branch_id = b.id
     left join (
       select branch_id, sum(amount_paise - paid_paise) as overdue from fee_instalments
       where institute_id = ${instituteId} and due_on < ${date} and paid_paise < amount_paise group by 1

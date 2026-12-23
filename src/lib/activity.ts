@@ -1,8 +1,9 @@
-import type { CallOutcome, EntityType, MemberRole } from "@/db/schema";
+import type { CallOutcome, EntityType, LeaveStatus, MemberRole, StaffArea } from "@/db/schema";
 import { outcomeLabels } from "./enquiries";
 import { formatDay } from "./dates";
 import { formatMoney } from "./money";
-import { roleLabels } from "./roles";
+import { areaLabels, roleLabels } from "./roles";
+import { leaveLabels, payInWords } from "./salaries";
 
 type Entry = {
   action: "created" | "updated";
@@ -24,6 +25,8 @@ const fieldLabels: Record<string, string> = {
   brand_color: "colour",
   timezone: "time zone",
   working_days: "working days",
+  logo_at: "logo",
+  gstin: "GST number",
   description: "description",
   position: "place in the list",
   starts_on: "start date",
@@ -43,6 +46,8 @@ const fieldLabels: Record<string, string> = {
   topic_id: "topic",
   instructions: "instructions",
   max_marks: "highest marks",
+  criteria: "marks by criteria",
+  auto_return: "marking by the AI assistant",
   due_at: "deadline",
   allow_late: "rule about late work",
   opens_at: "start",
@@ -53,10 +58,17 @@ const fieldLabels: Record<string, string> = {
   paper_marks: "highest marks",
   wrong_marks: "marks for wrong answers",
   shuffle: "order of questions",
+  draw: "questions for each student",
   auto_release: "rule about results",
   offers_ok: "choice about offers",
   details: "details",
   on_form: "place on the form",
+  birth_date: "date of birth",
+  consent_by: "parent's consent",
+  consent_how: "parent's consent",
+  consent_on: "parent's consent",
+  staff_two_step: "sign-in rules",
+  student_devices: "sign-in rules",
 };
 
 const feeLabels: Record<string, string> = {
@@ -64,10 +76,16 @@ const feeLabels: Record<string, string> = {
   discount_paise: "discount",
   discount_reason: "discount",
   instalments: "instalments",
+  tax_state: "state for GST",
 };
 
 const newValue = (change: unknown) => (change as { to?: unknown } | undefined)?.to;
 const roleName = (role: unknown) => (roleLabels[role as MemberRole] ?? "member").toLowerCase();
+
+const readPay = (from: Record<string, unknown>) => ({
+  monthlyPaise: Number(from.monthly_paise ?? 0), hourPaise: Number(from.hour_paise ?? 0),
+  classPaise: Number(from.class_paise ?? 0), feePercent: Number(from.fee_percent ?? 0),
+});
 
 /** Turns one stored change into words that follow the person's name. */
 export function describeChange({ action, entityType, changes, subject, context }: Entry): string {
@@ -111,6 +129,10 @@ export function describeChange({ action, entityType, changes, subject, context }
       case "payment":
         if (changes.received_by === null) return `of ${formatMoney(Number(changes.amount_paise))} from ${subject}, receipt ${changes.receipt_no}.`;
         return `took ${formatMoney(Number(changes.amount_paise))} from ${subject}, receipt ${changes.receipt_no}.`;
+      case "refund":
+        return `gave ${formatMoney(Number(changes.amount_paise))} back to ${subject}, refund ${changes.refund_no}. Reason: ${changes.reason}`;
+      case "tax_settings":
+        return `turned ${changes.is_on ? "on" : "off"} GST on receipts.`;
       case "message_settings":
         return "set up the reminders.";
       case "payment_settings":
@@ -128,7 +150,19 @@ export function describeChange({ action, entityType, changes, subject, context }
       case "live_class":
         return `planned the class ${changes.name}.`;
       case "staff_pay":
-        return `set the salary of ${subject} to ${formatMoney(Number(changes.monthly_paise))} a month.`;
+        return `set the pay of ${subject} to ${payInWords(readPay(changes)) ?? "nothing"}.`;
+      case "leave":
+        return `asked for leave from ${formatDay(String(changes.from_on))} to ${formatDay(String(changes.to_on))}.`;
+      case "advance":
+        return `gave ${subject} an advance of ${formatMoney(Number(changes.amount_paise))}.`;
+      case "course_sale":
+        return `put a place in the batch ${subject} on sale for ${formatMoney(Number(changes.price_paise))}.`;
+      case "machine":
+        return `added the fingerprint machine ${subject}.`;
+      case "machine_number":
+        return `gave ${subject} the number ${changes.number} on the fingerprint machine.`;
+      case "holiday":
+        return `added the holiday ${subject} to the calendar.`;
       case "offer":
         return `made the offer ${subject}.`;
       case "lead_account":
@@ -138,6 +172,10 @@ export function describeChange({ action, entityType, changes, subject, context }
       case "batch_note":
         return `shared the note ${changes.title} with the batch ${context}.`;
     }
+  }
+  if (entityType === "member" && "areas" in changes) {
+    const list = ((newValue(changes.areas) ?? []) as StaffArea[]).map((area) => areaLabels[area].name.toLowerCase());
+    return list.length === 0 ? `took the extra work from ${subject}.` : `gave ${subject} this work: ${list.join(", ")}.`;
   }
   if (entityType === "member") {
     return `${newValue(changes.status) === "suspended" ? "stopped" : "restored"} access for ${subject}.`;
@@ -152,6 +190,8 @@ export function describeChange({ action, entityType, changes, subject, context }
     if (entityType === "course" || entityType === "batch" || entityType === "enquiry_form") {
       return `${active ? "reopened" : "closed"} the ${entityType.replace("_", " ")} ${subject}.`;
     }
+    if (entityType === "course_sale") return `${active ? "started" : "stopped"} the online sale of the batch ${subject}.`;
+    if (entityType === "machine") return `${active ? "turned on" : "turned off"} the fingerprint machine ${subject}.`;
     if (entityType === "offer") return `${active ? "brought back" : "ended"} the offer ${subject}.`;
     if (entityType === "lead_account") return `${active ? "turned on" : "turned off"} the leads from ${subject}.`;
     if (entityType === "live_class") return `${active ? "brought back" : "cancelled"} the class ${subject}.`;
@@ -187,14 +227,22 @@ export function describeChange({ action, entityType, changes, subject, context }
     return marks === null ? `took back the marks of ${subject} to ask for the work again.` : `corrected the marks of ${subject} to ${marks}.`;
   }
   if (entityType === "staff_pay") {
-    const monthly = newValue(changes.monthly_paise);
-    if (monthly === undefined) return `changed how the branches share the salary of ${subject}.`;
-    return `changed the salary of ${subject} to ${formatMoney(Number(monthly))} a month.`;
+    if (!["monthly_paise", "hour_paise", "class_paise", "fee_percent"].some((name) => name in changes)) {
+      return `changed how the branches share the salary of ${subject}.`;
+    }
+    const now = payInWords(readPay(Object.fromEntries(Object.entries(changes).map(([name, change]) => [name, newValue(change)]))));
+    return now ? `changed the pay of ${subject}: now ${now}.` : `ended a part of the pay of ${subject}.`;
   }
   if (entityType === "salary") {
     if (newValue(changes.status) === "cancelled") return `cancelled a salary slip of ${subject}. Reason: ${newValue(changes.cancel_reason)}`;
     return `paid the salary of ${subject}, slip ${newValue(changes.slip_no)}.`;
   }
+  if (entityType === "machine_number") return `changed the number of ${subject} on the fingerprint machine to ${newValue(changes.number)}.`;
+  if (entityType === "course_sale") return `changed the online sale of the batch ${subject}.`;
+  if (entityType === "leave") return `set the leave of ${subject} to: ${(leaveLabels[newValue(changes.status) as LeaveStatus] ?? "changed").toLowerCase()}.`;
+  if (entityType === "advance") return `cancelled an advance of ${subject}. Reason: ${newValue(changes.cancel_reason)}`;
+  if (entityType === "refund") return `cancelled a refund of ${subject}. Reason: ${newValue(changes.cancel_reason)}`;
+  if (entityType === "tax_settings") return "is_on" in changes ? `turned ${newValue(changes.is_on) ? "on" : "off"} GST on receipts.` : "changed the GST details.";
   if (entityType === "ai_settings") return `turned ${newValue(changes.is_on) ? "on" : "off"} the AI assistant.`;
   if (entityType === "lead_account") return `changed where the leads from ${subject} go.`;
   if (entityType === "certificate") return `cancelled a certificate of ${subject}.`;

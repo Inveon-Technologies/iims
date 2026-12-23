@@ -8,7 +8,7 @@ let member: Record<string, string>;
 const call = (person: string | null, query: string, values: unknown[] = [], keep = false) =>
   people.as(person, async (db) => (await db.query(query, values)).rows, keep);
 const setPay = (person: string, who: string, rupees: number, shares: [string, number][], keep = false) =>
-  call(person, "select set_staff_pay($1, $2, $3)", [
+  call(person, "select set_staff_pay($1, $2, 0, 0, 0, $3)", [
     member[who], rupees * 100, JSON.stringify(shares.map(([branch_id, percent]) => ({ branch_id, percent }))),
   ], keep);
 const prepare = async (person: string, keep = false, month = "2026-11-01") =>
@@ -16,7 +16,7 @@ const prepare = async (person: string, keep = false, month = "2026-11-01") =>
 const find = async (name: string, status = "draft") =>
   (await people.owner.query("select * from salaries where name = $1 and status = $2", [name, status])).rows[0];
 const pay = (person: string, id: string, net: unknown, keep = false, day = "2026-12-01") =>
-  call(person, "select pay_salary($1, $2, $3, 'upi', 'UTR1')", [id, net, day], keep);
+  call(person, "select pay_salary($1, $2, $2, $3, 'upi', 'UTR1')", [id, net, day], keep);
 
 beforeAll(async () => {
   people = await createPeople();

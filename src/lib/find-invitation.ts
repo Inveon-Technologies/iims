@@ -6,7 +6,7 @@ import { hashInvitationToken } from "./invitations";
 
 type Invitation = {
   instituteName: string;
-  branchName: string;
+  branchName: string | null;
   role: MemberRole;
   email: string;
   state: "open" | "accepted" | "revoked" | "expired";

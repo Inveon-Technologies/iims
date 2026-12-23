@@ -1,14 +1,14 @@
 "use server";
 
 import { randomUUID } from "node:crypto";
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { and, eq, isNull, notInArray, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
 import { asUser } from "@/db";
-import { batches, quizzes, type QuizMode } from "@/db/schema";
+import { batches, questions, quizQuestions, quizzes, type QuizMode } from "@/db/schema";
 import { requireId, requireInstitute } from "@/lib/access";
-import { examForm, formValues, givenMarks, invalid, questionMarks, quizForm, type FormState } from "@/lib/forms";
+import { examForm, formValues, givenMarks, invalid, questionMarks, quizForm, randomForm, type FormState } from "@/lib/forms";
 import { refused } from "@/lib/quizzes";
 
 const refresh = (slug: string) => revalidatePath(`/i/${slug}`, "layout");
@@ -108,6 +108,36 @@ export async function addQuestions(slug: string, id: string, _state: FormState, 
   if (!chosen.success || chosen.data.length === 0) return { error: "Tick at least one question.", values };
   requireId(id);
   const state = await call(slug, sql`select add_quiz_questions(${id}, ${sql.param(chosen.data)}::uuid[], ${marks.data})`, values);
+  if (state.error) return state;
+  redirect(`/i/${slug}/quizzes/${id}`);
+}
+
+/** Picks questions of a subject or topic that the quiz does not have yet. */
+export async function addRandomQuestions(slug: string, id: string, _state: FormState, form: FormData): Promise<FormState> {
+  const { user, institute } = await requireInstitute(slug);
+  requireId(id);
+  const values = formValues(form);
+  const parsed = randomForm.safeParse(values);
+  if (!parsed.success) return invalid(parsed.error, values);
+  const { place, count, marks } = parsed.data;
+  const chosen = await asUser(user.id, (tx) =>
+    tx
+      .select({ id: questions.id })
+      .from(questions)
+      .where(
+        and(
+          eq(questions.instituteId, institute.id), eq(questions.isActive, true), eq(questions.subjectId, place.subjectId),
+          place.topicId ? eq(questions.topicId, place.topicId) : undefined,
+          notInArray(questions.id, tx.select({ id: quizQuestions.questionId }).from(quizQuestions).where(eq(quizQuestions.quizId, id))),
+        ),
+      )
+      .orderBy(sql`random()`)
+      .limit(count),
+  );
+  if (chosen.length < count) {
+    return { error: "Check the highlighted fields.", fields: { count: `The bank has only ${chosen.length} more here.` }, values };
+  }
+  const state = await call(slug, sql`select add_quiz_questions(${id}, ${sql.param(chosen.map((question) => question.id))}::uuid[], ${marks})`, values);
   if (state.error) return state;
   redirect(`/i/${slug}/quizzes/${id}`);
 }

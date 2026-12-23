@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
-import { and, asc, desc, eq, inArray, isNotNull } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, ne, sql } from "drizzle-orm";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ActionForm, FormField, FormSelect } from "@/components/action-form";
+import { ActionForm, FormField, FormSelect, FormTextArea } from "@/components/action-form";
 import { Badge, ButtonLink, Card, PageTitle, Progress, RowButton } from "@/components/ui";
 import { LiveClassList } from "@/components/live-class-list";
+import { NoteFiles } from "@/components/note-files";
 import { QuizList } from "@/components/quiz-list";
 import { WorkBadge } from "@/components/work-badge";
 import { asUser } from "@/db";
@@ -14,13 +15,13 @@ import { formatMoment } from "@/lib/assignments";
 import { loadLiveClasses } from "@/lib/live-classes";
 import { loadQuizzes } from "@/lib/quizzes";
 import { formatDay, formatDays, formatTimes, loadSyllabus } from "@/lib/teaching";
-import { addBatchMembers, addNote, removeBatchMember, removeNote, setTopicDone } from "../actions";
+import { addBatchMembers, addNote, copyNotes, removeBatchMember, removeNote, setTopicDone } from "../actions";
 
 export const metadata: Metadata = { title: "Batch" };
 
 export default async function BatchPage({ params }: PageProps<"/i/[slug]/batches/[batchId]">) {
   const { slug, batchId } = await params;
-  const { user, institute, canManageBranch, teacherBranchIds } = await requireInstitute(slug);
+  const { user, institute, canTeachIn, teacherBranchIds, isOwner, adminBranchIds } = await requireInstitute(slug);
   requireId(batchId);
 
   const data = await asUser(user.id, async (tx) => {
@@ -32,7 +33,7 @@ export default async function BatchPage({ params }: PageProps<"/i/[slug]/batches
       .where(and(eq(batches.id, batchId), eq(batches.instituteId, institute.id)));
     if (!found) return null;
     const { branchId } = found.batch;
-    const manages = canManageBranch(branchId);
+    const manages = canTeachIn(branchId);
     const teaches = teacherBranchIds.includes(branchId);
     return {
       ...found,
@@ -49,6 +50,14 @@ export default async function BatchPage({ params }: PageProps<"/i/[slug]/batches
         .from(batchNotes)
         .where(and(eq(batchNotes.batchId, batchId), eq(batchNotes.isActive, true)))
         .orderBy(desc(batchNotes.createdAt)),
+      others: manages || teaches
+        ? await tx
+            .selectDistinct({ id: batches.id, name: batches.name })
+            .from(batches)
+            .innerJoin(batchNotes, and(eq(batchNotes.batchId, batches.id), eq(batchNotes.isActive, true)))
+            .where(and(ne(batches.id, batchId), eq(batches.instituteId, institute.id), sql`${batches.id} in (select app_private.led_batches())`))
+            .orderBy(asc(batches.name))
+        : [],
       work: await tx
         .select({ assignment: assignments, own: submissions })
         .from(assignments)
@@ -82,7 +91,7 @@ export default async function BatchPage({ params }: PageProps<"/i/[slug]/batches
   });
   if (!data) notFound();
 
-  const { batch, course, branch, manages, canEdit, syllabus, notes, roster } = data;
+  const { batch, course, branch, manages, canEdit, syllabus, notes, others, roster } = data;
   const completed = new Map(data.done.map((row) => [row.topicId, row.completedOn!]));
   const allTopics = syllabus.flatMap((subject) => subject.chapters.flatMap((chapter) => chapter.topics));
   const topicName = new Map(allTopics.map((topic) => [topic.id, topic.name]));
@@ -105,6 +114,9 @@ export default async function BatchPage({ params }: PageProps<"/i/[slug]/batches
             <ButtonLink href={`/i/${slug}/batches/${batch.id}/edit`} variant="secondary">
               Edit batch
             </ButtonLink>
+            {(isOwner || adminBranchIds.includes(batch.branchId)) && (
+              <ButtonLink href={`/i/${slug}/batches/${batch.id}/sell`} variant="secondary">Sell online</ButtonLink>
+            )}
           </div>
         )}
       </PageTitle>
@@ -288,9 +300,13 @@ export default async function BatchPage({ params }: PageProps<"/i/[slug]/batches
               {notes.map((note) => (
                 <li key={note.id} className="flex min-h-11 items-center justify-between gap-4 py-2">
                   <div>
-                    <a href={note.url} target="_blank" rel="noopener noreferrer" className="text-teal-800 underline">
-                      {note.title}
-                    </a>
+                    {note.body
+                      ? <Link href={`/i/${slug}/notes/${note.id}`} className="text-teal-800 underline">{note.title}</Link>
+                      : (
+                        <a href={note.url ?? `/i/${slug}/notes/${note.id}/file`} target="_blank" rel="noopener noreferrer" className="text-teal-800 underline">
+                          {note.title}
+                        </a>
+                      )}
                     {note.topicId && topicName.has(note.topicId) && (
                       <p className="text-sm text-stone-600">{topicName.get(note.topicId)}</p>
                     )}
@@ -314,10 +330,10 @@ export default async function BatchPage({ params }: PageProps<"/i/[slug]/batches
                     label="Link"
                     name="url"
                     type="url"
-                    required
                     placeholder="https://"
                     hint="For example a file in Google Drive. Make sure your students can open it."
                   />
+                  <FormTextArea label="Or write the note" name="body" maxLength={20000} rows={6} hint="Formulas go between dollar signs, such as $x^2$." />
                   <FormSelect label="Topic" name="topicId" defaultValue="">
                     <option value="">Whole batch</option>
                     {allTopics.map((topic) => (
@@ -325,6 +341,22 @@ export default async function BatchPage({ params }: PageProps<"/i/[slug]/batches
                         {topic.name}
                       </option>
                     ))}
+                  </FormSelect>
+                </ActionForm>
+              </details>
+            )}
+            {canEdit && (
+              <details>
+                <summary className="flex min-h-11 cursor-pointer items-center text-sm font-medium text-teal-800">Share files</summary>
+                <NoteFiles action={`/i/${slug}/batches/${batch.id}/notes`} topics={allTopics} />
+              </details>
+            )}
+            {canEdit && others.length > 0 && (
+              <details>
+                <summary className="flex min-h-11 cursor-pointer items-center text-sm font-medium text-teal-800">Copy notes from another batch</summary>
+                <ActionForm action={copyNotes.bind(null, slug, batch.id)} submit="Copy notes" variant="secondary">
+                  <FormSelect label="Batch" name="from" hint="Notes with a title that is here already are left out.">
+                    {others.map((other) => <option key={other.id} value={other.id}>{other.name}</option>)}
                   </FormSelect>
                 </ActionForm>
               </details>

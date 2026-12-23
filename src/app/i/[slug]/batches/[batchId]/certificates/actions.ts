@@ -6,12 +6,12 @@ import { z } from "zod";
 import { asUser } from "@/db";
 import { databaseError } from "@/db/as-user";
 import { certificates } from "@/db/schema";
-import { requireId, requireManager } from "@/lib/access";
+import { requireId, requireArea } from "@/lib/access";
 import type { FormState } from "@/lib/forms";
 import { rejected } from "@/lib/rejected";
 
 export async function giveCertificates(slug: string, batchId: string, _state: FormState, form: FormData): Promise<FormState> {
-  const { user } = await requireManager(slug);
+  const { user } = await requireArea(slug, "teaching");
   requireId(batchId);
   const chosen = z.array(z.uuid()).max(1000).safeParse(form.getAll("student"));
   if (!chosen.success || chosen.data.length === 0) return { error: "Tick at least one student." };
@@ -29,7 +29,7 @@ export async function giveCertificates(slug: string, batchId: string, _state: Fo
 }
 
 export async function cancelCertificate(slug: string, id: string): Promise<FormState> {
-  const { user, institute } = await requireManager(slug);
+  const { user, institute } = await requireArea(slug, "teaching");
   requireId(id);
   try {
     const { rowCount } = await asUser(user.id, (tx) =>

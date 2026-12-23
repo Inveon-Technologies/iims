@@ -6,7 +6,7 @@ import { contains, PAGE_SIZE, Pages, readPage, readText, Search } from "@/compon
 import { Badge, Card, PageTitle } from "@/components/ui";
 import { asUser } from "@/db";
 import { branches, payments } from "@/db/schema";
-import { requireManager } from "@/lib/access";
+import { requireArea } from "@/lib/access";
 import { formatMoney, methodLabels } from "@/lib/money";
 import { formatDay } from "@/lib/teaching";
 import { FeeTabs } from "../tabs";
@@ -15,7 +15,7 @@ export const metadata: Metadata = { title: "Receipts" };
 
 export default async function ReceiptsPage({ params, searchParams }: PageProps<"/i/[slug]/fees/receipts">) {
   const { slug } = await params;
-  const { user, institute } = await requireManager(slug);
+  const { user, institute } = await requireArea(slug, "fees");
   const query = await searchParams;
   const search = readText(query.q);
   const day = z.iso.date().safeParse(query.day).data;

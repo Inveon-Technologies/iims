@@ -3,9 +3,9 @@
 import { eq, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { asUser } from "@/db";
-import { plans, trialSettings } from "@/db/schema";
+import { inveonDetails, plans, trialSettings } from "@/db/schema";
 import { requireId, requireInveon } from "@/lib/access";
-import { formValues, invalid, planForm, subscriptionForm, trialForm, type FormState } from "@/lib/forms";
+import { formValues, inveonForm, invalid, planForm, subscriptionForm, trialForm, type FormState } from "@/lib/forms";
 import { rejected } from "@/lib/rejected";
 
 const taken: Parameters<typeof rejected>[2] = { plans_name_key: ["name", "Another plan has this name."] };
@@ -64,4 +64,14 @@ export async function saveSubscription(instituteId: string, _state: FormState, f
   }
   refresh();
   return { success: "Subscription saved. The institute sees this in its activity." };
+}
+
+export async function saveInveonDetails(_state: FormState, form: FormData): Promise<FormState> {
+  const user = await requireInveon();
+  const values = formValues(form);
+  const parsed = inveonForm.safeParse(values);
+  if (!parsed.success) return invalid(parsed.error, values);
+  await asUser(user.id, (tx) => tx.update(inveonDetails).set({ ...parsed.data, updatedAt: new Date() }).where(eq(inveonDetails.onlyRow, true)));
+  refresh();
+  return { success: "Saved. Every payment from now on gets an invoice with these details." };
 }

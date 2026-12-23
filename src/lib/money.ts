@@ -44,3 +44,5 @@ export const methodLabels: Record<PaymentMethod, string> = {
 export const methods = Object.keys(methodLabels) as [PaymentMethod, ...PaymentMethod[]];
 /** What staff can choose. An online payment writes its own receipt. */
 export const staffMethods = methods.filter((method) => method !== "online") as [PaymentMethod, ...PaymentMethod[]];
+
+export const refundLabels = { new: "Being sent", sent: "On its way", done: "Given back", failed: "Did not work" };

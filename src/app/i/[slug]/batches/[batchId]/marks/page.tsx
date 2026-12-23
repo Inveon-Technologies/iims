@@ -14,7 +14,7 @@ type Column = { id: string; href: string; name: string; when: Date; highest: num
 
 export default async function MarkSheetPage({ params }: PageProps<"/i/[slug]/batches/[batchId]/marks">) {
   const { slug, batchId } = await params;
-  const { user, institute, canManageBranch, teacherBranchIds } = await requireStaff(slug);
+  const { user, institute, canTeachIn, teacherBranchIds } = await requireStaff(slug);
   requireId(batchId);
   const data = await asUser(user.id, async (tx) => {
     const [batch] = await tx.select().from(batches).where(and(eq(batches.id, batchId), eq(batches.instituteId, institute.id)));
@@ -33,7 +33,7 @@ export default async function MarkSheetPage({ params }: PageProps<"/i/[slug]/bat
       quizMarks: await loadBatchMarks(tx, batchId),
     };
   });
-  if (!data || !(canManageBranch(data.batch.branchId) || teacherBranchIds.includes(data.batch.branchId))) notFound();
+  if (!data || !(canTeachIn(data.batch.branchId) || teacherBranchIds.includes(data.batch.branchId))) notFound();
 
   const columns = new Map<string, Column>();
   const add = (column: Omit<Column, "marks">, student: string, marks: number | null) => {

@@ -4,18 +4,13 @@ import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { asUser } from "@/db";
-import { databaseError } from "@/db/as-user";
 import { branches } from "@/db/schema";
 import { requireManager, requireOwner } from "@/lib/access";
 import { branchForm, formValues, invalid, type FormState } from "@/lib/forms";
+import { rejected } from "@/lib/rejected";
 
 function codeTaken(error: unknown, values: Record<string, string>): FormState {
-  if (databaseError(error)?.constraint !== "branches_institute_id_code_key") throw error;
-  return {
-    error: "Check the highlighted fields.",
-    fields: { code: "Another branch already uses this code." },
-    values,
-  };
+  return rejected(error, values, { branches_institute_id_code_key: ["code", "Another branch already uses this code."] });
 }
 
 export async function createBranch(slug: string, _state: FormState, form: FormData): Promise<FormState> {
@@ -56,13 +51,18 @@ export async function updateBranch(
   return { success: "Branch saved." };
 }
 
-export async function setBranchActive(slug: string, branchId: string, isActive: boolean) {
+export async function setBranchActive(slug: string, branchId: string, isActive: boolean): Promise<FormState> {
   const { user, institute } = await requireOwner(slug);
-  await asUser(user.id, (tx) =>
-    tx
-      .update(branches)
-      .set({ isActive, updatedAt: new Date() })
-      .where(and(eq(branches.id, branchId), eq(branches.instituteId, institute.id))),
-  );
+  try {
+    await asUser(user.id, (tx) =>
+      tx
+        .update(branches)
+        .set({ isActive, updatedAt: new Date() })
+        .where(and(eq(branches.id, branchId), eq(branches.instituteId, institute.id))),
+    );
+  } catch (error) {
+    return rejected(error, {});
+  }
   revalidatePath(`/i/${slug}`, "layout");
+  return {};
 }

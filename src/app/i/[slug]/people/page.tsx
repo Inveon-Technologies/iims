@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
 import { and, eq, gt, isNull } from "drizzle-orm";
-import { ActionForm, FormField, FormSelect, RowForm } from "@/components/action-form";
+import { ActionForm, RowForm } from "@/components/action-form";
+import { AreaFields, InviteFields } from "@/components/people-fields";
 import { Badge, Card, Notice, PageTitle } from "@/components/ui";
 import { asUser } from "@/db";
-import { branches, invitations, memberDirectory, memberPhones, type MemberRole } from "@/db/schema";
+import { branches, invitations, memberDirectory, memberPhones, type MemberRole, type StaffArea } from "@/db/schema";
 import { requireManager } from "@/lib/access";
-import { roleLabels } from "@/lib/roles";
+import { areaLabels, roleLabels } from "@/lib/roles";
 import { forgetPhone } from "../attendance/actions";
-import { cancelInvitation, invitePerson, setMemberStatus } from "./actions";
+import { cancelInvitation, invitePerson, setAreas, setMemberStatus } from "./actions";
 
 export const metadata: Metadata = { title: "People" };
 
@@ -37,6 +38,7 @@ export default async function PeoplePage({ params }: PageProps<"/i/[slug]/people
         email: invitations.email,
         role: invitations.role,
         branchId: invitations.branchId,
+        areas: invitations.areas,
         expiresAt: invitations.expiresAt,
       })
       .from(invitations)
@@ -57,13 +59,15 @@ export default async function PeoplePage({ params }: PageProps<"/i/[slug]/people
   }));
 
   const branchName = new Map(branchList.map((branch) => [branch.id, branch.name]));
+  const place = (branchId: string | null) => (branchId ? branchName.get(branchId) : "all branches");
+  const work = (list: StaffArea[]) => list.length > 0 && `${list.map((area) => areaLabels[area].name).join(", ")}. `;
   const manages = (branchId: string | null, role: MemberRole) =>
     role !== "owner" &&
     (isOwner || (role !== "branch_admin" && branchId !== null && adminBranchIds.includes(branchId)));
   const inviteBranches = branchList.filter(
     (branch) => branch.isActive && (isOwner || adminBranchIds.includes(branch.id)),
   );
-  const inviteRoles: MemberRole[] = isOwner ? ["branch_admin", "teacher", "student"] : ["teacher", "student"];
+  const inviteRoles: MemberRole[] = isOwner ? ["branch_admin", "team", "teacher", "student"] : ["team", "teacher", "student"];
   const day = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: institute.timezone });
 
   return (
@@ -75,23 +79,7 @@ export default async function PeoplePage({ params }: PageProps<"/i/[slug]/people
           <Notice tone="info">Add a branch first. Everyone you invite belongs to a branch.</Notice>
         ) : (
           <ActionForm action={invitePerson.bind(null, slug)} submit="Send invitation">
-            <div className="grid gap-4 sm:grid-cols-3">
-              <FormField label="Email" name="email" type="email" required />
-              <FormSelect label="Role" name="role" required defaultValue="teacher">
-                {inviteRoles.map((role) => (
-                  <option key={role} value={role}>
-                    {roleLabels[role]}
-                  </option>
-                ))}
-              </FormSelect>
-              <FormSelect label="Branch" name="branchId" required defaultValue={inviteBranches[0].id}>
-                {inviteBranches.map((branch) => (
-                  <option key={branch.id} value={branch.id}>
-                    {branch.name}
-                  </option>
-                ))}
-              </FormSelect>
-            </div>
+            <InviteFields roles={inviteRoles} branches={inviteBranches.map(({ id, name }) => ({ id, name }))} everywhere={isOwner} />
           </ActionForm>
         )}
       </Card>
@@ -105,8 +93,8 @@ export default async function PeoplePage({ params }: PageProps<"/i/[slug]/people
                 <div>
                   <p className="break-all">{invitation.email}</p>
                   <p className="text-sm text-stone-600">
-                    {roleLabels[invitation.role]}, {branchName.get(invitation.branchId)}. Expires{" "}
-                    {day.format(invitation.expiresAt)}.
+                    {roleLabels[invitation.role]}, {place(invitation.branchId)}. {work(invitation.areas)}
+                    Expires {day.format(invitation.expiresAt)}.
                   </p>
                 </div>
                 {manages(invitation.branchId, invitation.role) && (
@@ -134,8 +122,9 @@ export default async function PeoplePage({ params }: PageProps<"/i/[slug]/people
                 </p>
                 <p className="text-sm break-all text-stone-600">
                   {person.email}
-                  {person.branchId && `, ${branchName.get(person.branchId)}`}
+                  {person.role !== "owner" && `, ${place(person.branchId)}`}
                 </p>
+                {person.areas.length > 0 && <p className="text-sm text-stone-600">{person.role === "teacher" && "Also: "}{work(person.areas)}</p>}
               </div>
               {person.userId !== user.id && manages(person.branchId, person.role) && (
                 <div className="flex flex-wrap gap-x-5">
@@ -152,6 +141,18 @@ export default async function PeoplePage({ params }: PageProps<"/i/[slug]/people
                     label={`${person.status === "active" ? "Stop" : "Restore"} access for ${person.name}`}
                   />
                 </div>
+              )}
+              {person.userId !== user.id && person.status === "active" && ["team", "teacher"].includes(person.role) && manages(person.branchId, person.role) && (
+                <details className="w-full">
+                  <summary className="cursor-pointer py-2.5 text-sm text-teal-800 underline" aria-label={`Change what ${person.name} does`}>
+                    {person.role === "team" ? "Change their work" : "Give more to do"}
+                  </summary>
+                  <div className="pb-3">
+                    <ActionForm action={setAreas.bind(null, slug, person.id)} submit="Save" variant="secondary">
+                      <AreaFields legend={person.role === "team" ? "What do they do?" : "What do they do beside their own classes?"} chosen={person.areas} />
+                    </ActionForm>
+                  </div>
+                </details>
               )}
             </li>
           ))}

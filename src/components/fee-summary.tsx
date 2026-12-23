@@ -1,12 +1,12 @@
 import Link from "next/link";
 import type { Fees } from "@/lib/fees";
-import { formatMoney, methodLabels } from "@/lib/money";
+import { formatMoney, methodLabels, refundLabels } from "@/lib/money";
 import { formatDay } from "@/lib/teaching";
 import { Badge, Card } from "./ui";
 
 /** Totals, instalments and receipts of one admission. */
 export function FeeSummary({ slug, fees, today }: { slug: string; fees: Fees; today: string }) {
-  const { plan, instalments, receipts, net, paid, balance } = fees;
+  const { plan, instalments, receipts, refunds, net, paid, balance } = fees;
   const totals: [string, number][] = [
     ["To pay", net],
     ["Paid", paid],
@@ -79,6 +79,23 @@ export function FeeSummary({ slug, fees, today }: { slug: string; fees: Fees; to
           ))}
         </ul>
       </Card>
+      {refunds.length > 0 && (
+        <Card>
+          <h2 className="text-lg font-bold">Money given back</h2>
+          <ul className="divide-y divide-stone-200">
+            {refunds.map((refund) => (
+              <li key={refund.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
+                <span>
+                  <Link href={`/i/${slug}/fees/refunds/${refund.id}`} className="font-medium underline">{refund.refundNo}</Link>{" "}
+                  {refund.cancelledAt ? <Badge muted>Cancelled</Badge> : refund.status !== "done" && <Badge tone="alert">{refundLabels[refund.status]}</Badge>}
+                  <span className="block text-sm text-stone-600">{formatDay(refund.refundedOn)}, {methodLabels[refund.method]}</span>
+                </span>
+                <span className={`tabular-nums ${refund.cancelledAt ? "text-stone-500 line-through" : ""}`}>{formatMoney(refund.amountPaise)}</span>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
     </div>
   );
 }

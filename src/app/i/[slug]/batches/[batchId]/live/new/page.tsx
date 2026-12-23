@@ -14,12 +14,12 @@ export const metadata: Metadata = { title: "Plan a class" };
 
 export default async function NewLiveClassPage({ params }: PageProps<"/i/[slug]/batches/[batchId]/live/new">) {
   const { slug, batchId } = await params;
-  const { user, institute, canManageBranch, teacherBranchIds } = await requireStaff(slug);
+  const { user, institute, canTeachIn, teacherBranchIds } = await requireStaff(slug);
   requireId(batchId);
   const [batch] = await asUser(user.id, (tx) =>
     tx.select().from(batches).where(and(eq(batches.id, batchId), eq(batches.instituteId, institute.id))),
   );
-  if (!batch || !(canManageBranch(batch.branchId) || teacherBranchIds.includes(batch.branchId))) notFound();
+  if (!batch || !(canTeachIn(batch.branchId) || teacherBranchIds.includes(batch.branchId))) notFound();
   return (
     <>
       <PageTitle title={`Plan a class for ${batch.name}`} />

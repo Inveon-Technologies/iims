@@ -3,7 +3,7 @@ import { sql, type SQL } from "drizzle-orm";
 import { asUser, asVisitor } from "@/db";
 import { env } from "./env";
 import { logError } from "./log-error";
-import { cancelLink, createLink, getLink, PaymentProblem, type Account, type Link } from "./razorpay";
+import { cancelLink, createLink, getLink, getRefund, PaymentProblem, sendRefund, type Account, type Link } from "./razorpay";
 import { unseal } from "./seal";
 
 const AT_ONCE = 5;
@@ -11,7 +11,7 @@ const DAY = 86_400_000;
 
 type Keys = { key_id: string | null; sealed: string | null };
 type Open = Keys & {
-  id: string; purpose: "fee" | "subscription"; link_id: string; expires_at: string; unwanted: boolean; old_key: string | null;
+  id: string; purpose: "fee" | "subscription" | "course"; link_id: string; expires_at: string; unwanted: boolean; old_key: string | null;
 };
 type Started = Partial<Keys> & {
   id: string; status: "new" | "open"; amount: string; url: string | null; description: string; expires_at: string; same: boolean;
@@ -38,7 +38,7 @@ const close = (id: string, problem: string | null = null) =>
 
 /** Asks the provider about one link and writes down what it says. */
 async function check(payment: Open) {
-  const account = payment.purpose === "fee" ? instituteAccount(payment) : inveonAccount();
+  const account = payment.purpose === "subscription" ? inveonAccount() : instituteAccount(payment);
   try {
     if (!account) throw new PaymentProblem("The keys are missing.");
     let link = await getLink(account, payment.link_id);
@@ -79,6 +79,44 @@ export async function checkPayment(id: string) {
   for (const payment of await claim(id)) await check(payment);
 }
 
+type WaitingRefund = Keys & { id: string; attempt: number; provider_id: string | null; payment_reference: string; amount: string; refund_no: string };
+
+/** Sends one refund, or asks how far it is. */
+async function moveRefund(refund: WaitingRefund) {
+  const finish = (state: string, id: string | null, problem: string | null = null) =>
+    asVisitor((tx) => tx.execute(sql`select finish_refund(${refund.id}, ${id}, ${state}, ${problem})`));
+  const account = instituteAccount(refund);
+  try {
+    if (!account) throw new PaymentProblem("The account that took this payment is no longer connected.");
+    // A new try after a refusal needs a new key and a new receipt number.
+    const receipt = refund.attempt ? `${refund.refund_no}-${refund.attempt}` : refund.refund_no;
+    const answer = refund.provider_id
+      ? await getRefund(account, refund.provider_id)
+      : await sendRefund(account, refund.payment_reference, { key: `${refund.id}-${refund.attempt}`, amount: Number(refund.amount), receipt });
+    await finish(answer.state, answer.id, answer.state === "failed" ? "The bank did not accept the refund." : null);
+  } catch (error) {
+    if (!(error instanceof PaymentProblem)) return logError("A refund could not be sent", error);
+    // While a refund is on its way, a refused question says nothing about the money.
+    if (!error.temporary && !refund.provider_id) await finish("failed", null, error.message);
+  }
+}
+
+const claimRefunds = (id: string | null) =>
+  asVisitor(async (tx) => (await tx.execute<WaitingRefund>(sql`select * from claim_refunds(${AT_ONCE}, ${id})`)).rows);
+
+export async function sendRefunds() {
+  for (;;) {
+    const waiting = await claimRefunds(null);
+    await Promise.all(waiting.map(moveRefund));
+    if (waiting.length < AT_ONCE) return;
+  }
+}
+
+/** Sends one refund right after someone asked for it. */
+export async function sendRefundNow(id: string) {
+  for (const refund of await claimRefunds(id)) await moveRefund(refund);
+}
+
 /** Returns the address where the person can pay. `start` writes the payment down, or finds the open one. */
 async function payAt(userId: string, start: SQL, toAccount: (row: Started) => Account | null): Promise<string> {
   for (let attempt = 0; attempt < 2; attempt++) {
@@ -115,3 +153,6 @@ export const feePaymentUrl = (userId: string, admissionId: string, everything: b
 
 export const subscriptionPaymentUrl = (userId: string, instituteId: string, planId: string, months: number) =>
   payAt(userId, sql`select * from start_subscription_payment(${instituteId}, ${planId}, ${months})`, inveonAccount);
+
+export const coursePaymentUrl = (userId: string, code: string, name: string, phone: string) =>
+  payAt(userId, sql`select * from start_course_payment(${code}, ${name}, ${phone})`, instituteAccount);

@@ -12,7 +12,7 @@ export const metadata: Metadata = { title: "Quizzes and exams" };
 
 export default async function QuizzesPage({ params, searchParams }: PageProps<"/i/[slug]/quizzes">) {
   const { slug } = await params;
-  const { user, institute, isStaff, canManageBranch, teacherBranchIds } = await requireInstitute(slug);
+  const { user, institute, isStaff, canTeachIn, teacherBranchIds } = await requireInstitute(slug);
   const query = await searchParams;
   const page = readPage(query.page);
   const onlyToDo = query.show === "todo";
@@ -46,7 +46,7 @@ export default async function QuizzesPage({ params, searchParams }: PageProps<"/
         )}
         <QuizList
           slug={slug} rows={rows.slice(0, PAGE_SIZE)} timezone={institute.timezone} showBatch
-          leads={(branchId) => canManageBranch(branchId) || teacherBranchIds.includes(branchId)}
+          leads={(branchId) => canTeachIn(branchId) || teacherBranchIds.includes(branchId)}
         />
       </Card>
       <Pages page={page} hasMore={rows.length > PAGE_SIZE} query={onlyToDo ? { show: "todo" } : {}} />

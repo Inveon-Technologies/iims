@@ -282,3 +282,86 @@ describe("results", () => {
     await expect(release(await paper({ opens_at: soon(60) }))).rejects.toThrow(/not_over_yet/);
   });
 });
+
+describe("a different set of questions for each student", () => {
+  const draw = (size: number | null) => run("teacherA1", "update quizzes set draw = $2 where id = $1", [quiz, size]);
+
+  test("needs enough questions with the same marks, and cannot change after a start", async () => {
+    await draw(5);
+    await expect(publish()).rejects.toThrow("too_few_questions");
+    await draw(2);
+    await run("teacherA1", "select set_question_marks($1, 3)", [await inQuiz(one)]);
+    await expect(publish()).rejects.toThrow("marks_differ");
+    await run("teacherA1", "select set_question_marks($1, 2)", [await inQuiz(one)]);
+    await publish();
+    await expect(draw(9)).rejects.toThrow("too_few_questions");
+    await start("studentA1");
+    await expect(draw(3)).rejects.toThrow("quiz_started");
+  });
+
+  test("a student sees and answers only the questions they got, and later only those answers", async () => {
+    await draw(2);
+    await publish();
+    await start("studentA1");
+    const seen = (await run("studentA1", "select id, question_id from quiz_questions where quiz_id = $1", [quiz])) as { id: string; question_id: string }[];
+    expect(seen).toHaveLength(2);
+    expect(await count("teacherA1", "select 1 from quiz_questions where quiz_id = $1", [quiz])).toBe(4);
+    const answers: Record<string, object> = { [one]: { chosen: [2] }, [many]: { chosen: [1, 3] }, [number]: { number: 9.8 }, [written]: { written: "x" } };
+    for (const question of [one, many, number, written]) {
+      const mine = seen.some((row) => row.question_id === question);
+      const saving = save("studentA1", question, answers[question]);
+      if (mine) await saving;
+      else await expect(saving).rejects.toThrow(/privilege/);
+    }
+    await closeNow();
+    expect(await count("studentA1", "select 1 from quiz_keys where quiz_id = $1", [quiz])).toBe(2);
+  });
+});
+
+describe("pictures", () => {
+  const picture = (person: string, institute = instituteA) =>
+    add(person, "question_pictures", { institute_id: institute, content: Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), Buffer.alloc(200)]), created_by: person });
+
+  test("staff add them, and a student sees one only from the start of their quiz", async () => {
+    const id = await picture("teacherA1");
+    for (const person of ["studentA1", "outsider", "ownerB"]) await expect(picture(person), person).rejects.toThrow(/row-level security/);
+    const drawn = await ask("teacherA1", "written", { picture_id: id });
+    await expect(ask("ownerB", "written", { institute_id: instituteB, picture_id: id })).rejects.toThrow();
+    await pick("teacherA1", [drawn]);
+    await publish();
+    const sees = (person: string) => count(person, "select 1 from question_pictures where id = $1", [id]);
+    expect(await sees("studentA1")).toBe(0);
+    await start("studentA1");
+    expect(await sees("studentA1")).toBe(1);
+    expect(await sees("ownerB")).toBe(0);
+    // Pictures in use stay, however old they are.
+    const unused = await picture("teacherA1");
+    await force("update question_pictures set created_at = now() - interval '3 days' where id = any ($1)", [[id, unused]]);
+    await as(null, (db) => db.query("select clear_unused_pictures()"), true);
+    expect(await count("teacherA1", "select 1 from question_pictures where id = any ($1)", [[id, unused]])).toBe(1);
+  });
+});
+
+describe("questions drafted by the assistant", () => {
+  const request = (person: string, limit = 5) =>
+    run(person, "select request_questions($1, $2, $3, '{one}', 3, null, $4)", [instituteA, subject, topic, limit]);
+
+  test("only staff ask, once at a time and within the limit, and only they see their drafts", async () => {
+    await expect(request("teacherA1")).rejects.toThrow("ai_off");
+    await run("ownerA", "insert into ai_settings (institute_id, is_on) values ($1, true)", [instituteA]);
+    for (const person of ["studentA1", "ownerB", "outsider"]) await expect(request(person), person).rejects.toThrow(/privilege/);
+    await expect(request("teacherA1", 0)).rejects.toThrow("ai_limit");
+    await request("teacherA1");
+    await expect(request("teacherA1")).rejects.toThrow("still_drafting");
+    const { rows } = await as(null, (db) => db.query("select * from claim_question_requests(5)"), true);
+    expect(rows).toMatchObject([{ attempts: 1, wanted: 3, kinds: ["one"], is_current: true }]);
+    expect((await as(null, (db) => db.query("select * from claim_question_requests(5)"), true)).rows).toHaveLength(0);
+    await as(null, (db) => db.query("select finish_question_request($1, '[]', null, null)", [rows[0].id]), true);
+    expect(await count("teacherA1", "select 1 from question_requests where status = 'done'")).toBe(1);
+    expect(await count("ownerA", "select 1 from question_requests")).toBe(0);
+    await expect(request("teacherA1", 1)).rejects.toThrow("ai_limit");
+    await expect(run("teacherA1", "update question_requests set drafts = '[]'")).rejects.toThrow(/permission denied/);
+    await request("teacherA1");
+    expect(await count("teacherA1", "select 1 from question_requests where closed_at is null")).toBe(1);
+  });
+});

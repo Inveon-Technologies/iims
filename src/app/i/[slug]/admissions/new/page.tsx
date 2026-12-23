@@ -6,7 +6,7 @@ import { StudentFields } from "@/components/student-fields";
 import { Card, Notice, PageTitle } from "@/components/ui";
 import { asUser } from "@/db";
 import { batches, courses, enquiries } from "@/db/schema";
-import { requireId, requireManager } from "@/lib/access";
+import { requireId, requireArea } from "@/lib/access";
 import { loadChoices } from "@/lib/choices";
 import { today } from "@/lib/teaching";
 import { admitStudent } from "../actions";
@@ -15,7 +15,7 @@ export const metadata: Metadata = { title: "Admit a student" };
 
 export default async function NewAdmissionPage({ params, searchParams }: PageProps<"/i/[slug]/admissions/new">) {
   const { slug } = await params;
-  const access = await requireManager(slug);
+  const access = await requireArea(slug, "admissions");
   const { user, institute } = access;
   const { enquiry: enquiryId } = await searchParams;
   const { enquiry, branchList, courseList, batchList } = await asUser(user.id, async (tx) => ({

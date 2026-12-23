@@ -7,6 +7,7 @@ import { ButtonLink, Card, PageTitle } from "@/components/ui";
 import { asUser } from "@/db";
 import { questions, subjects, topics } from "@/db/schema";
 import { requireStaff } from "@/lib/access";
+import { hasAssistant } from "@/lib/assistant";
 import { kindLabels } from "@/lib/quizzes";
 
 export const metadata: Metadata = { title: "Question bank" };
@@ -17,8 +18,9 @@ export default async function QuestionsPage({ params, searchParams }: PageProps<
   const query = await searchParams;
   const page = readPage(query.page);
   const text = readText(query.q);
-  const rows = await asUser(user.id, (tx) =>
-    tx
+  const { canDraft, rows } = await asUser(user.id, async (tx) => ({
+    canDraft: await hasAssistant(tx, institute.id),
+    rows: await tx
       .select({ question: questions, subject: subjects.name, topic: topics.name })
       .from(questions)
       .innerJoin(subjects, eq(subjects.id, questions.subjectId))
@@ -27,12 +29,13 @@ export default async function QuestionsPage({ params, searchParams }: PageProps<
       .orderBy(desc(questions.createdAt), questions.id)
       .limit(PAGE_SIZE + 1)
       .offset((page - 1) * PAGE_SIZE),
-  );
+  }));
   return (
     <>
       <PageTitle title="Question bank">
         <div className="flex flex-wrap gap-3">
           <ButtonLink href={`/i/${slug}/questions/new`}>Add questions</ButtonLink>
+          {canDraft && <ButtonLink href={`/i/${slug}/questions/draft`} variant="secondary">Draft with AI</ButtonLink>}
           <ButtonLink href={`/i/${slug}/quizzes`} variant="secondary">Quizzes</ButtonLink>
         </div>
       </PageTitle>
@@ -48,7 +51,7 @@ export default async function QuestionsPage({ params, searchParams }: PageProps<
                   <Link href={`/i/${slug}/questions/${question.id}`} aria-label={`Edit the question ${question.body}`} className="text-sm text-teal-800 underline">Edit</Link>
                 )}
               </div>
-              <QuestionText body={question.body} options={question.options} correct={question.correct} answer={question.answer} tolerance={question.tolerance} />
+              <QuestionText slug={slug} body={question.body} pictureId={question.pictureId} options={question.options} correct={question.correct} answer={question.answer} tolerance={question.tolerance} />
             </li>
           ))}
         </ul>

@@ -15,7 +15,7 @@ export const metadata: Metadata = { title: "Answers of a student" };
 
 export default async function StudentAnswersPage({ params }: PageProps<"/i/[slug]/quizzes/[quizId]/students/[membershipId]">) {
   const { slug, quizId, membershipId } = await params;
-  const { user, institute, canManageBranch, teacherBranchIds } = await requireStaff(slug);
+  const { user, institute, canTeachIn, teacherBranchIds } = await requireStaff(slug);
   requireId(quizId);
   requireId(membershipId);
   const data = await asUser(user.id, async (tx) => {
@@ -26,7 +26,7 @@ export default async function StudentAnswersPage({ params }: PageProps<"/i/[slug
       .where(and(eq(quizzes.id, quizId), eq(quizzes.instituteId, institute.id), eq(attempts.membershipId, membershipId)));
     return found && { ...found, rows: await loadPaper(tx, quizId, found.attempt.id) };
   });
-  if (!data || !(canManageBranch(data.quiz.branchId) || teacherBranchIds.includes(data.quiz.branchId))) notFound();
+  if (!data || !(canTeachIn(data.quiz.branchId) || teacherBranchIds.includes(data.quiz.branchId))) notFound();
   const { quiz, attempt, rows } = data;
   const finished = isFinished(attempt);
   const sum = (values: (number | null)[]) => values.reduce<number>((total, value) => total + (value ?? 0), 0);
@@ -46,6 +46,7 @@ export default async function StudentAnswersPage({ params }: PageProps<"/i/[slug
       {!finished && <div className="mb-6"><Notice tone="info">This student is still writing.</Notice></div>}
       <Card>
         <AnsweredQuestions
+          slug={slug}
           rows={rows}
           marking={({ question, answer, marks }) =>
             finished && answer && question.kind === "written" && (

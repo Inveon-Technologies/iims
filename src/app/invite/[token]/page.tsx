@@ -40,7 +40,7 @@ export default async function InvitationPage({ params }: PageProps<"/invite/[tok
   return (
     <AuthShell title={`Join ${invitation.instituteName}`}>
       <p className="mb-6">
-        You are invited to join the {invitation.branchName} branch as a{" "}
+        You are invited to join {invitation.branchName ? `the ${invitation.branchName} branch` : "all branches"} as a{" "}
         <strong>{roleLabels[invitation.role].toLowerCase()}</strong>.
       </p>
       {!user ? (

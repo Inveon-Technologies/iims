@@ -1,6 +1,7 @@
 import "server-only";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { betterAuth } from "better-auth";
+import { twoFactor } from "better-auth/plugins/two-factor";
 import { databases } from "@/db";
 import { env } from "./env";
 import { sendMail } from "./mail";
@@ -57,6 +58,8 @@ function createAuth() {
       GOOGLE_CLIENT_ID && GOOGLE_CLIENT_SECRET
         ? { google: { clientId: GOOGLE_CLIENT_ID, clientSecret: GOOGLE_CLIENT_SECRET } }
         : {},
+    // Covers the sign-in with a password. Someone who uses Google is checked by Google.
+    plugins: [twoFactor({ issuer: "Inveon LMS" })],
     // Stored in the database so that limits hold when several copies of the app run.
     rateLimit: { enabled: process.env.NODE_ENV === "production", storage: "database" },
   });

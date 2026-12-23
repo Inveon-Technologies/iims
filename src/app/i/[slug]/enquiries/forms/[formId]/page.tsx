@@ -6,7 +6,7 @@ import { PrintButton } from "@/components/print-button";
 import { Badge, Button, Card, PageTitle } from "@/components/ui";
 import { asUser } from "@/db";
 import { branches, courses, enquiryForms } from "@/db/schema";
-import { requireId, requireManager } from "@/lib/access";
+import { requireId, requireArea } from "@/lib/access";
 import { env } from "@/lib/env";
 import { setFormActive } from "../../actions";
 
@@ -14,7 +14,7 @@ export const metadata: Metadata = { title: "Enquiry form" };
 
 export default async function FormPage({ params }: PageProps<"/i/[slug]/enquiries/forms/[formId]">) {
   const { slug, formId } = await params;
-  const { user, institute } = await requireManager(slug);
+  const { user, institute } = await requireArea(slug, "enquiries");
   requireId(formId);
   const [found] = await asUser(user.id, (tx) =>
     tx
@@ -27,6 +27,15 @@ export default async function FormPage({ params }: PageProps<"/i/[slug]/enquirie
   if (!found) notFound();
   const { form, branch, course } = found;
   const link = `${env().APP_URL}/enquire/${form.code}`;
+
+  const html = `<form method="post" action="${env().APP_URL}/api/enquiry/${form.code}">
+  <input name="name" placeholder="Name" required>
+  <input name="phone" placeholder="Phone" required>
+  <input name="email" type="email" placeholder="Email">
+  <input name="course" placeholder="Course">
+  <textarea name="message" placeholder="Message"></textarea>
+  <button>Send</button>
+</form>`;
 
   return (
     <>
@@ -57,6 +66,13 @@ export default async function FormPage({ params }: PageProps<"/i/[slug]/enquirie
               Try the form
             </a>
           </div>
+          <details>
+            <summary className="flex min-h-11 cursor-pointer items-center font-medium text-teal-800">Use it on your own website</summary>
+            <p className="mb-2 text-sm text-stone-700">
+              Give this to the person who looks after your website. What visitors send arrives in your enquiries. A program can also send the same fields as JSON.
+            </p>
+            <pre className="overflow-x-auto rounded-lg bg-stone-100 p-3 text-xs select-all"><code>{html}</code></pre>
+          </details>
           <form action={setFormActive.bind(null, slug, form.id, !form.isActive)}>
             <Button variant="secondary">{form.isActive ? "Close form" : "Reopen form"}</Button>
             <p className="mt-2 text-sm text-stone-600">

@@ -3,10 +3,11 @@ import { asc, desc } from "drizzle-orm";
 import { ActionForm, FormField } from "@/components/action-form";
 import { Badge, Card, Notice, PageTitle } from "@/components/ui";
 import { asUser } from "@/db";
-import { plans, trialSettings } from "@/db/schema";
+import { inveonDetails, plans, trialSettings } from "@/db/schema";
 import { requireInveon } from "@/lib/access";
 import { formatMoney, moneyInput } from "@/lib/money";
-import { savePlan, saveTrial, setPlanActive } from "../actions";
+import { planLimits } from "@/lib/plans";
+import { saveInveonDetails, savePlan, saveTrial, setPlanActive } from "../actions";
 
 export const metadata: Metadata = { title: "Plans" };
 
@@ -25,15 +26,18 @@ function PlanFields({ plan }: { plan?: Plan }) {
         hint="Leave empty to offer months only"
         defaultValue={plan?.yearlyPaise ? moneyInput(plan.yearlyPaise) : ""}
       />
+      <FormField label="Branches allowed" name="branchLimit" type="number" min={1} hint="Leave empty for no limit" defaultValue={plan?.branchLimit ?? ""} />
+      <FormField label="Storage for files (GB)" name="storageGb" type="number" min={1} hint="Leave empty for no limit" defaultValue={plan?.storageGb ?? ""} />
     </div>
   );
 }
 
 export default async function PlansPage() {
   const user = await requireInveon();
-  const { list, trial } = await asUser(user.id, async (tx) => ({
+  const { list, trial, details } = await asUser(user.id, async (tx) => ({
     list: await tx.select().from(plans).orderBy(desc(plans.isActive), asc(plans.studentLimit), asc(plans.name)),
     trial: (await tx.select().from(trialSettings))[0],
+    details: (await tx.select().from(inveonDetails))[0],
   }));
   return (
     <>
@@ -52,6 +56,7 @@ export default async function PlansPage() {
             <p className="text-stone-700">
               Up to {plan.studentLimit.toLocaleString("en-IN")} students, {formatMoney(plan.monthlyPaise)} for 1 month
               {plan.yearlyPaise && `, ${formatMoney(plan.yearlyPaise)} for 12 months`}
+              {planLimits(plan) && `. ${planLimits(plan)}`}
             </p>
             <details>
               <summary className="cursor-pointer py-2.5 text-teal-800 underline">Change {plan.name}</summary>
@@ -77,6 +82,21 @@ export default async function PlansPage() {
             <div className="grid gap-4 sm:grid-cols-2">
               <FormField label="Days" name="days" type="number" required min={1} max={365} defaultValue={trial.days} />
               <FormField label="Students allowed in the trial" name="studentLimit" type="number" required min={1} defaultValue={trial.studentLimit} />
+            </div>
+          </ActionForm>
+        </Card>
+        <Card>
+          <h2 className="mb-1 text-lg font-bold">Invoices to institutes</h2>
+          <p className="mb-4 text-stone-700">
+            Each subscription payment gets an invoice once these details are saved. Plan prices include GST. Without a GST number the invoice shows no tax.
+          </p>
+          <ActionForm action={saveInveonDetails} submit="Save invoice details">
+            <FormField label="Registered name" name="legalName" required maxLength={200} defaultValue={details.legalName ?? ""} />
+            <FormField label="Address" name="address" maxLength={500} defaultValue={details.address ?? ""} />
+            <div className="grid gap-4 sm:grid-cols-3">
+              <FormField label="GST number" name="gstin" maxLength={20} defaultValue={details.gstin ?? ""} />
+              <FormField label="GST rate (%)" name="rate" inputMode="decimal" required defaultValue={details.rate} />
+              <FormField label="Service code (SAC)" name="sac" inputMode="numeric" required maxLength={8} defaultValue={details.sac} />
             </div>
           </ActionForm>
         </Card>

@@ -121,9 +121,10 @@ begin
 
   delete from auth.session where user_id = v_user;
   delete from auth.account where user_id = v_user;
+  delete from auth.two_factor where user_id = v_user;
   delete from auth.verification where value = v_user or identifier = v_email;
   update auth."user" set name = 'Deleted account', email = 'deleted-' || id || '@deleted.invalid',
-    email_verified = false, image = null, updated_at = now() where id = v_user;
+    email_verified = false, image = null, two_factor_enabled = false, updated_at = now() where id = v_user;
 end
 $$;
 

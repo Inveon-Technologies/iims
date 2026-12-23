@@ -7,14 +7,14 @@ import { z } from "zod";
 import { asUser } from "@/db";
 import { databaseError } from "@/db/as-user";
 import { offers } from "@/db/schema";
-import { requireId, requireManager } from "@/lib/access";
+import { requireId, requireArea } from "@/lib/access";
 import { formValues, invalid, newOfferForm, offerForm, type FormState } from "@/lib/forms";
 import { rejected } from "@/lib/rejected";
 
 const refresh = (slug: string) => revalidatePath(`/i/${slug}`, "layout");
 
 export async function createOffer(slug: string, _state: FormState, form: FormData): Promise<FormState> {
-  const { user, institute } = await requireManager(slug);
+  const { user, institute } = await requireArea(slug, "enquiries");
   const values = formValues(form);
   const place = newOfferForm.safeParse(values);
   const parsed = offerForm.safeParse(values);
@@ -33,7 +33,7 @@ export async function createOffer(slug: string, _state: FormState, form: FormDat
 }
 
 export async function updateOffer(slug: string, offerId: string, _state: FormState, form: FormData): Promise<FormState> {
-  const { user, institute } = await requireManager(slug);
+  const { user, institute } = await requireArea(slug, "enquiries");
   requireId(offerId);
   const values = formValues(form);
   const parsed = offerForm.safeParse(values);
@@ -51,7 +51,7 @@ export async function updateOffer(slug: string, offerId: string, _state: FormSta
 }
 
 export async function setOfferActive(slug: string, offerId: string, isActive: boolean) {
-  const { user, institute } = await requireManager(slug);
+  const { user, institute } = await requireArea(slug, "enquiries");
   requireId(offerId);
   await asUser(user.id, (tx) =>
     tx.update(offers).set({ isActive, updatedAt: new Date() }).where(and(eq(offers.id, offerId), eq(offers.instituteId, institute.id))),
@@ -60,7 +60,7 @@ export async function setOfferActive(slug: string, offerId: string, isActive: bo
 }
 
 export async function sendOffer(slug: string, offerId: string, _state: FormState, form: FormData): Promise<FormState> {
-  const { user } = await requireManager(slug);
+  const { user } = await requireArea(slug, "enquiries");
   requireId(offerId);
   const people = z.array(z.uuid()).max(500).safeParse(form.getAll("people"));
   if (!people.success) return { error: "Choose at most 500 people at a time." };

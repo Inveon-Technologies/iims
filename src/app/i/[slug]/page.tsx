@@ -1,4 +1,4 @@
-import { CalendarDays, CircleAlert, ClipboardList, IndianRupee, ListChecks, PhoneCall, Users, UsersRound, type LucideIcon } from "lucide-react";
+import { Bell, CalendarDays, CircleAlert, ClipboardList, IndianRupee, ListChecks, PhoneCall, Users, UsersRound, type LucideIcon } from "lucide-react";
 import { and, count, eq, lte, sql } from "drizzle-orm";
 import { BatchCard } from "@/components/batch-card";
 import { BranchFigures } from "@/components/branch-figures";
@@ -11,19 +11,24 @@ import { assignments, branches, enquiries, liveClasses, memberships, quizzes } f
 import { requireInstitute } from "@/lib/access";
 import { isToDo } from "@/lib/assignments";
 import { loadBatches } from "@/lib/batch-list";
+import { holidayOn, loadHolidays } from "@/lib/calendar";
 import { loadBranchFigures } from "@/lib/dashboard";
 import { loadDue } from "@/lib/fees";
 import { loadLiveClasses } from "@/lib/live-classes";
 import { formatMoney } from "@/lib/money";
+import { countUnread } from "@/lib/notices";
 import { isToMark, isToTake } from "@/lib/quizzes";
 import { hasClassOn, today } from "@/lib/teaching";
 
 export default async function OverviewPage({ params }: PageProps<"/i/[slug]">) {
   const { slug } = await params;
-  const { user, institute, isOwner, isStaff, canManagePeople } = await requireInstitute(slug);
+  const { user, institute, isOwner, isStaff, canManagePeople, can, roles } = await requireInstitute(slug);
 
+  const inClasses = !isStaff || roles.includes("teacher") || can("teaching");
   const now = today(institute.timezone);
-  const { people, toDo, lessons, quizCount, branchCount, callCount, fees, list, roster, figuresByBranch } = await asUser(user.id, async (tx) => ({
+  const { people, off, unread, toDo, lessons, quizCount, branchCount, callCount, fees, list, roster, figuresByBranch } = await asUser(user.id, async (tx) => ({
+    off: await loadHolidays(tx, institute.id, now.date, now.date),
+    unread: await countUnread(tx, institute.id),
     people: await tx
       .select({ role: memberships.role, total: count() })
       .from(memberships)
@@ -42,7 +47,7 @@ export default async function OverviewPage({ params }: PageProps<"/i/[slug]">) {
       and(eq(quizzes.instituteId, institute.id), eq(quizzes.isActive, true), isStaff ? isToMark : isToTake(user.id)),
     ),
     branchCount: await tx.$count(branches, and(eq(branches.instituteId, institute.id), eq(branches.isActive, true))),
-    callCount: canManagePeople
+    callCount: can("enquiries")
       ? await tx.$count(
           enquiries,
           and(eq(enquiries.instituteId, institute.id), eq(enquiries.status, "open"), lte(enquiries.nextCallOn, now.date)),
@@ -56,7 +61,7 @@ export default async function OverviewPage({ params }: PageProps<"/i/[slug]">) {
   const total = (role: string) => people.find((row) => row.role === role)?.total ?? 0;
 
   const open = list.filter(({ batch }) => batch.isActive);
-  const classesToday = open.filter(({ batch }) => hasClassOn(batch, now));
+  const classesToday = open.filter(({ batch }) => hasClassOn(batch, now) && !holidayOn(off, batch.branchId, now.date));
   // A teacher's own students, each counted once even when they are in two batches.
   const openIds = new Set(open.map(({ batch }) => batch.id));
   const students = new Set(
@@ -86,11 +91,14 @@ export default async function OverviewPage({ params }: PageProps<"/i/[slug]">) {
       : []),
     ...(fees.due > 0
       ? [{
-          icon: IndianRupee, href: `${base}/fees`, action: canManagePeople ? "See who has to pay" : "See my fees",
-          text: canManagePeople
+          icon: IndianRupee, href: `${base}/fees`, action: can("fees") ? "See who has to pay" : "See my fees",
+          text: can("fees")
             ? `${many(fees.students, "student has", "students have")} ${formatMoney(fees.due)} of fees due.`
             : `You have ${formatMoney(fees.due)} of fees to pay.`,
         }]
+      : []),
+    ...(unread > 0
+      ? [{ icon: Bell, text: `You have ${many(unread, "new notice", "new notices")}.`, href: `${base}/notices`, action: "Read" }]
       : []),
   ];
   const local = (options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-IN", { timeZone: institute.timezone, ...options });
@@ -105,8 +113,8 @@ export default async function OverviewPage({ params }: PageProps<"/i/[slug]">) {
         <p className="text-sm text-pine-200">{local({ weekday: "long", day: "numeric", month: "long" }).format()}</p>
         <p className="mt-1 max-w-md text-3xl font-bold tracking-tight text-balance sm:text-4xl">{greeting}, {user.name.split(" ")[0]}</p>
         <p className="mt-2 max-w-xs text-stone-100 sm:max-w-sm">
-          {classesToday.length === 0 ? "No classes today" : many(classesToday.length, "class today", "classes today")}
-          {waiting.length > 0 ? `, and ${many(waiting.length, "thing", "things")} to do.` : ". Nothing is waiting for you."}
+          {!inClasses ? "" : classesToday.length === 0 ? "No classes today" : many(classesToday.length, "class today", "classes today")}
+          {waiting.length > 0 ? `${inClasses ? ", and " : ""}${many(waiting.length, "thing", "things")} to do.` : `${inClasses ? ". " : ""}Nothing is waiting for you.`}
         </p>
       </header>
       {canManagePeople && (
@@ -117,7 +125,7 @@ export default async function OverviewPage({ params }: PageProps<"/i/[slug]">) {
           <Stat icon={CircleAlert} label="Overdue fees" value={formatMoney(overdue)} alert={overdue > 0} />
         </dl>
       )}
-      {isStaff && !canManagePeople && (
+      {inClasses && isStaff && !canManagePeople && (
         <dl className="grid grid-cols-2 gap-3 sm:gap-4">
           <Stat icon={Users} label="My batches" value={open.length} />
           <Stat icon={UsersRound} label="My students" value={students.size} />
@@ -150,10 +158,13 @@ export default async function OverviewPage({ params }: PageProps<"/i/[slug]">) {
       {figuresByBranch.length > 0 && <BranchFigures rows={figuresByBranch} batches={open} date={now.date} />}
       {!canManagePeople && open.length === 0 && (
         <Card className="mt-6">
-          <p>You have joined {institute.name}. Your classes will appear here once you are added to a batch.</p>
+          <p>
+            You have joined {institute.name}.{" "}
+            {inClasses ? "Your classes will appear here once you are added to a batch." : "Your work is in the menu."}
+          </p>
         </Card>
       )}
-      {(canManagePeople ? classesToday : open).length > 0 && (
+      {inClasses && (canManagePeople ? classesToday : open).length > 0 && (
         <section className="mt-8">
           <h2 className="mb-3 text-lg font-bold">{canManagePeople ? "Classes today" : "My batches"}</h2>
           <ul className="grid gap-4 sm:grid-cols-2">

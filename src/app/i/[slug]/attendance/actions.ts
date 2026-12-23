@@ -1,7 +1,7 @@
 "use server";
 
 import type { AuthenticationResponseJSON, RegistrationResponseJSON } from "@simplewebauthn/server";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -10,9 +10,9 @@ import { databaseError, type Transaction } from "@/db/as-user";
 import {
   attendance, batches, classSessions, memberPhones, memberships, selfies, staffPunches, type PunchKind,
 } from "@/db/schema";
-import { requireId, requireInstitute, requireManager } from "@/lib/access";
+import { requireId, requireArea, requireInstitute, requireManager } from "@/lib/access";
 import { env } from "@/lib/env";
-import { formValues, invalid, punchForm, type FormState } from "@/lib/forms";
+import { formValues, invalid, leaveForm, punchForm, type FormState } from "@/lib/forms";
 import { isValidTicket, type Place } from "@/lib/live-code";
 import { checkAppKnown, checkAppSetup, checkKnown, checkSetup, type AppSignature } from "@/lib/phone-lock";
 import { rejected } from "@/lib/rejected";
@@ -27,6 +27,7 @@ const messages: Record<string, string> = {
   not_staff: "Only staff record their times here.",
   students_waiting: "Approve or decline everyone who is waiting first.",
   batch_closed: "This batch is closed.",
+  leave_changed: "This leave has changed. Reload the page.",
 };
 /** Words for a refusal from the database, or the error itself when it is not one of ours. */
 function explain(error: unknown) {
@@ -246,7 +247,7 @@ export async function markStudent(slug: string, sessionId: string, membershipId:
 }
 
 export async function decidePunches(slug: string, ids: string[], status: "approved" | "declined") {
-  const { user, institute } = await requireManager(slug);
+  const { user, institute } = await requireArea(slug, "salaries");
   const known = z.array(z.uuid()).min(1).max(500).safeParse(ids);
   if (!known.success || (status !== "approved" && status !== "declined")) return;
   await asUser(user.id, (tx) =>
@@ -259,7 +260,7 @@ export async function decidePunches(slug: string, ids: string[], status: "approv
 }
 
 export async function addPunch(slug: string, _state: FormState, form: FormData): Promise<FormState> {
-  const { user, institute } = await requireManager(slug);
+  const { user, institute } = await requireArea(slug, "salaries");
   const values = formValues(form);
   const parsed = punchForm.safeParse(values);
   if (!parsed.success) return invalid(parsed.error, values);
@@ -300,4 +301,53 @@ export async function forgetPhone(slug: string, membershipId: string) {
       ),
   );
   refresh(slug);
+}
+
+export async function askLeave(slug: string, _state: FormState, form: FormData): Promise<FormState> {
+  const { user, institute } = await requireInstitute(slug);
+  const values = formValues(form);
+  const parsed = leaveForm.safeParse(values);
+  if (!parsed.success) return invalid(parsed.error, values);
+  const { fromOn, toOn, halfDay, reason } = parsed.data;
+  try {
+    const asked = await asUser(user.id, async (tx) => {
+      // Leave counts for the person in the whole institute, whichever branch it is asked in.
+      const [member] = await tx
+        .select({ id: memberships.id })
+        .from(memberships)
+        .where(
+          and(
+            eq(memberships.instituteId, institute.id), eq(memberships.userId, user.id), eq(memberships.status, "active"),
+            inArray(memberships.role, ["branch_admin", "teacher", "team"]),
+          ),
+        )
+        .orderBy(sql`${memberships.role} <> 'branch_admin'`, asc(memberships.createdAt))
+        .limit(1);
+      if (!member) return false;
+      await tx.execute(sql`select ask_leave(${member.id}, ${fromOn}, ${toOn}, ${halfDay}, ${reason})`);
+      return true;
+    });
+    if (!asked) return { error: "Only staff ask for leave here.", values };
+  } catch (error) {
+    return rejected(error, values, {
+      leave_twice: ["fromOn", "You already asked for leave on one of these days."],
+      leave_too_old: ["fromOn", "Choose a day in the last month or later."],
+    });
+  }
+  refresh(slug);
+  return { success: "Your request is sent. You see the answer here." };
+}
+
+export async function decideLeave(slug: string, id: string, status: "paid" | "unpaid" | "declined" | "withdrawn"): Promise<FormState> {
+  const { user } = await requireInstitute(slug);
+  requireId(id);
+  if (!["paid", "unpaid", "declined", "withdrawn"].includes(status)) return {};
+  try {
+    await asUser(user.id, (tx) => tx.execute(sql`select decide_leave(${id}, ${status})`));
+  } catch (error) {
+    if (databaseError(error)?.code === "42501") return { error: "You do not have the right to do this." };
+    return { error: explain(error) };
+  }
+  refresh(slug);
+  return {};
 }

@@ -67,5 +67,46 @@ export async function open(page: Page, name: string) {
 }
 
 export async function expectNoOverflow(page: Page) {
-  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), page.url()).toBeLessThanOrEqual(0);
+  // A phone zooms out when a page is too wide, so window.innerWidth would grow with it.
+  expect(await page.evaluate(() => document.documentElement.scrollWidth), page.url()).toBeLessThanOrEqual(page.viewportSize()!.width);
 }
+
+/** Adds a course with one subject and a topic, if a topic is named. Ends on the page of the subject, or of the course. */
+export async function createCourse(owner: Page, course: string, subject: string, topic?: string) {
+  await open(owner, "Courses");
+  await owner.getByLabel("Course name").fill(course);
+  await owner.getByRole("button", { name: "Add course" }).click();
+  await expect(owner.getByRole("heading", { name: course, exact: true })).toBeVisible();
+  await owner.getByLabel("Subject name").fill(subject);
+  await owner.getByRole("button", { name: "Add subject" }).click();
+  await owner.getByLabel("Chapters, one per line").fill("Basics");
+  await owner.getByRole("button", { name: "Add chapters" }).click();
+  if (!topic) return;
+  await owner.getByLabel("Topics, one per line").first().fill(topic);
+  await owner.getByRole("button", { name: "Add topics" }).first().click();
+  await expect(owner.getByText(topic, { exact: true }).first()).toBeVisible();
+}
+
+/** Adds a batch with students, and returns its address. */
+export async function createBatch(owner: Page, batch: string, students: string[] = []) {
+  await open(owner, "Batches");
+  await owner.getByRole("link", { name: "Add a batch" }).click();
+  await owner.getByLabel("Batch name").fill(batch);
+  await owner.getByLabel("Class starts at").fill("09:00");
+  await owner.getByLabel("Class ends at").fill("10:00");
+  await owner.getByRole("button", { name: "Add batch" }).click();
+  await expect(owner.getByRole("heading", { name: batch, exact: true })).toBeVisible();
+  if (students.length > 0) {
+    await owner.getByText("Add students").first().click();
+    for (const name of students) await owner.getByLabel(name).check();
+    await owner.getByRole("button", { name: "Add students" }).click();
+    await expect(owner.getByRole("heading", { name: `Students (${students.length})` })).toBeVisible();
+  }
+  return owner.url();
+}
+
+/** Checks the width of a page, and takes a picture of it when pictures are wanted. */
+export const pictures = (kind: string, tag: string) => async (page: Page, name: string) => {
+  await expectNoOverflow(page);
+  if (process.env.SCREENSHOTS) await page.screenshot({ path: `${process.env.SCREENSHOTS}/${kind}-${tag}-${name}.png`, fullPage: true });
+};

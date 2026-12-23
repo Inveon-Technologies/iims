@@ -4,47 +4,57 @@ A subscription platform on which an institute runs all its branches.
 
 Built so far:
 
-- **Foundation:** sign-in, institutes, branches, four roles, separate data for each
-  customer, a record of every change, and backups.
+- **Foundation:** sign-in, institutes, branches, five roles, separate data for each
+  customer, a record of every change, and backups. Team members get only the work the owner ticks.
+- **Safe sign-in:** a second step with a code from the phone, which the owner can require from staff, a list of
+  signed-in devices with a limit for students, the consent of a parent before a student under 18 is invited, and a
+  file with everything kept about a person.
+- **Everyday:** notices to a branch or batch, a calendar with holidays, and one search over everything a person may see.
 - **Teaching:** courses made of several subjects, a syllabus of chapters and topics,
-  batches with a timetable, teachers and students, topic progress, and notes shared as links.
+  batches with a timetable, teachers and students, topic progress, and notes as links, files or text with formulas. A course can be copied.
 - **Enquiries and admission:** walk-ins, public forms with a link and QR code, follow-up
-  calls, and admission that carries the details over and invites the student.
+  calls, and admission that carries the details over and invites the student. Enquiries also come from a
+  spreadsheet and from the form on the institute's own website.
 - **Leads:** filled-in forms from Facebook and Instagram ads, and first messages to the institute's
   WhatsApp Business number, become enquiries by themselves, due for a call the same day.
 - **Offers:** shown on enquiry forms and beside each enquiry they fit, and sent by email and
   WhatsApp to people who agreed. Every message has a link to stop them.
 - **Fees:** discounts and instalments, payments by cash, UPI, card, bank or cheque, printable
   receipts that can be cancelled but never edited, a list of who has to pay, and a
-  collection report by day and month.
+  collection report by day and month. Refunds go back by hand or through Razorpay with their own number, and
+  receipts become tax invoices when GST is turned on. Receipts and slips carry the institute's logo.
 - **Assignments:** a teacher gives work to a batch with files and a private marking guide.
   Students hand in photos, a PDF or a text, and get marks and comments back, or are asked to do
-  it again. The deadline can be strict, or late work can be accepted and shown as late.
+  it again. The deadline can be strict, or late work can be accepted and shown as late. Marks can be given by criteria.
 - **AI assistant:** reads handed-in work, also handwriting on photos, and suggests marks and comments.
-  The teacher checks them and returns the work. The owner turns it on, and it needs a Claude API key.
+  The teacher checks them and returns the work, or lets the assistant return an assignment by itself when it is
+  sure. It also drafts questions for the question bank. The owner turns it on, and it needs a Claude API key.
 - **Online classes:** a teacher plans classes with their own Zoom, Google Meet or other link, once or
   every week. Students get the link by joining at class time, ask questions, give feedback and
   watch the recording. The teacher sees who joined and marks attendance from that list.
 - **Quizzes and exams:** teachers share a question bank and prepare online quizzes with a time limit,
-  or type in the marks of an exam on paper. Choices and numbers are marked by themselves, written
+  or type in the marks of an exam on paper. Questions can hold a picture and formulas, and each student can get
+  a random set. Choices and numbers are marked by themselves, written
   answers by the teacher. Right answers and marks stay hidden until the results are released.
-- **Progress, points and certificates:** a student sees marks by month, attendance, syllabus and points.
+- **Progress, points and certificates:** a student sees marks by month, attendance, syllabus, points and badges.
   The owner or branch admin gives certificates, which anyone can check by their link or QR code.
 - **Attendance:** a class code that changes every 10 seconds, confirmed by a live selfie or
   the phone's fingerprint lock, a distance warning, teacher approval, and staff start and
-  finish times. Camera, location and fingerprint need `https` (or `localhost`).
+  finish times. Camera, location and fingerprint need `https` (or `localhost`). Fingerprint machines of ZKTeco,
+  eSSL and others can send their times too, which wait for approval.
 - **Reminders:** fees due and missed classes by email and by WhatsApp from the institute's
   own number, and a daily email to staff about calls to make. The owner turns them on.
 - **Overview and spreadsheets:** this month's figures for each branch, downloads of students,
   fees, receipts, attendance, staff times and enquiries, and an import of up to 500 students
   that shows every row before it saves.
-- **Salaries:** monthly pay with extra money and deductions, salary slips that can be cancelled but
+- **Salaries:** pay by month, hour, class or share of fees, leave without pay, advances that are taken back, extra money and deductions, salary slips that can be cancelled but
   never edited, and a split of one salary between branches so that each sees its own cost.
 - **Online payment:** students pay fees by UPI, card or net banking through the institute's own
   Razorpay account, staff send a payment link to a parent, and the receipt writes itself.
 - **Phone app:** the site as an app for Android and iPhone, with a scanner for attendance codes, the phone's
   fingerprint or face lock, and notifications about fees, missed classes and calls. See `mobile/README.md`.
-- **Subscriptions:** a free trial, plans with a limit on students, and payment to Inveon. An
+- **Courses on sale:** a public page for each batch on sale at `/learn/<institute>`. Whoever pays joins the batch at once.
+- **Subscriptions:** a free trial, plans with a limit on students, branches and files, and payment to Inveon with an invoice. An
   institute that runs out keeps its data and daily work, and only cannot add students.
 
 ## Run it on your computer
@@ -102,6 +112,10 @@ Inveon's own staff have separate screens at `/inveon`, for plans, trials and sub
 see an institute's contact details and numbers but none of its students, and each visit shows in
 the institute's activity record. Add someone who has signed up with
 `npm run inveon:staff -- add person@example.com`.
+
+A team member does only what the owner or branch admin ticked: enquiries, admissions, fees, teaching, or staff
+times and salaries. In that area they can do what a branch admin can, in one branch or in all of them. Teachers can
+get such an area too. Nobody approves their own times or pays themselves, except the owner.
 
 One person can belong to several branches or institutes with the same login.
 
@@ -161,6 +175,16 @@ What cannot become an enquiry, such as a form without a phone number, is listed 
 A teacher's request for an AI check waits in `work_checks` until the timer sends the work to the Claude
 API, in `src/lib/ai-checks.ts`. The student's name is not sent. The answer is only a suggestion: marks
 are saved when the teacher returns the work.
+
+## How fingerprint machines and other websites connect
+
+Machines with a menu called ADMS or Cloud server call `/iclock/...` on this site. They know only their serial
+number, so a time from a machine always waits for a person's approval. No fingerprint is ever sent or stored. Many
+machines cannot use `https`, so `deploy/Caddyfile` lets this one path through on port 80. Any other proxy must do the same.
+
+Another website can send enquiries to `POST /api/enquiry/<code of a form>`, as a plain web form or as JSON, with `name`,
+`phone`, and if wanted `email`, `course`, `message` and `offers=yes`. The page of each enquiry form has the
+code to copy. Without JSON the visitor lands on the thank-you page.
 
 ## Checks
 

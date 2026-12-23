@@ -75,3 +75,46 @@ test("a failed check can be asked again and does not count, and changed or switc
   await switchTo(false);
   expect((await claim())[0].is_current).toBe(false);
 });
+
+test("work goes back by itself only where the teacher chose it and only when the assistant is sure", async () => {
+  await switchTo(true);
+  const [{ batch_id: batch }] = await run("teacherA1", "select batch_id from assignments where id = $1", [assignment]);
+  const [{ id, auto_return_by: by }] = await run("teacherA1",
+    `insert into assignments (institute_id, branch_id, batch_id, name, max_marks, due_at, created_by, criteria, auto_return)
+     values ($1, $2, $3, 'Practice', 10, now() + interval '1 day', 'teacherA1', '[{"name": "Method", "marks": 6}, {"name": "Answer", "marks": 4}]', true)
+     returning id, auto_return_by`, [people.instituteA, people.branchA1, batch], true);
+  expect(by).toBe("teacherA1");
+  const auto = (limit = 100) => run(null, "select request_auto_checks($1)", [limit], true);
+  const finishWith = (check: string, sure: boolean, scores: number[] | null) =>
+    run(null, "select finish_check($1, 9, 'Well done', 'Why', $2, null, null, $3)", [check, sure, scores], true);
+  const work = async (student: string) => (await run(student, "select status, marks::float, scores::float[], marked_by, marked_by_ai from submissions where assignment_id = $1", [id]))[0];
+  for (const student of ["studentA1", "studentA1b"]) await run(student, "select hand_in_work($1, $2)", [id, student], true);
+
+  await auto(0);
+  expect(await claim()).toEqual([]);
+  await auto();
+  await auto();
+  const checks = await claim();
+  expect(checks).toHaveLength(2);
+  expect(checks[0].criteria).toHaveLength(2);
+  const of = (student: string) => checks.find((check) => check.answer === student)!.id;
+  await finishWith(of("studentA1"), true, [5, 3.5]);
+  expect(await work("studentA1")).toEqual({ status: "returned", marks: 8.5, scores: [5, 3.5], marked_by: "teacherA1", marked_by_ai: true });
+  await finishWith(of("studentA1b"), false, [5, 3.5]);
+  expect(await work("studentA1b")).toMatchObject({ status: "handed_in", marks: null });
+
+  // Marks that do not fit the criteria wait for the teacher too, and so does work that was handed in again.
+  await run("studentA1b", "select take_back_work($1)", [id], true);
+  await run("studentA1b", "select hand_in_work($1, 'again')", [id], true);
+  await auto();
+  const [again] = await claim();
+  await finishWith(again.id, true, [7, 1]);
+  expect(await work("studentA1b")).toMatchObject({ status: "handed_in" });
+  await auto();
+  expect(await claim()).toEqual([]);
+  // The teacher's own marks replace those of the assistant.
+  const [{ handed_in_at: seen }] = await run("teacherA1", "select handed_in_at from submissions where assignment_id = $1 and marked_by_ai", [id]);
+  await run("teacherA1", "select mark_work($1, $2, 1, null, $3, '{6,4}')", [id, member.studentA1, seen], true);
+  expect(await work("studentA1")).toMatchObject({ marks: 10, marked_by_ai: false });
+});
+

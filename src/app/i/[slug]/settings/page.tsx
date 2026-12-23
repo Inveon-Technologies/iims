@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import { ActionForm, FieldError, FormField } from "@/components/action-form";
+import { LogoUpload } from "@/components/logo-upload";
 import { Card, PageTitle } from "@/components/ui";
 import { requireOwner } from "@/lib/access";
+import { logoPath } from "@/lib/logo";
 import { weekdays } from "@/lib/roles";
 import { SettingsTabs } from "./tabs";
 import { updateInstitute } from "./actions";
@@ -15,6 +17,10 @@ export default async function SettingsPage({ params }: PageProps<"/i/[slug]/sett
     <>
       <PageTitle title="Settings" />
       <SettingsTabs slug={slug} current="institute" />
+      <Card className="mb-6">
+        <h2 className="mb-4 text-lg font-bold">Logo</h2>
+        <LogoUpload action={`/i/${slug}/settings/logo`} name={institute.name} color={institute.brandColor} logo={logoPath(institute)} />
+      </Card>
       <Card>
         <ActionForm action={updateInstitute.bind(null, slug)} submit="Save settings">
           <div className="grid gap-4 sm:grid-cols-2">

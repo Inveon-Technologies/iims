@@ -1,6 +1,9 @@
 import { z } from "zod";
+import { staffArea } from "@/db/schema";
 import { manualSources } from "./enquiries";
+import { MAX_CRITERIA } from "./file-limits";
 import { formatMoney, parseMoney, staffMethods } from "./money";
+import { states } from "./tax";
 
 export type FormState = {
   /** Shown above the form. */
@@ -82,11 +85,18 @@ export const branchForm = z
     path: ["longitude"],
   });
 
+export const areaList = z.array(z.enum(staffArea.enumValues, "Choose from the list."));
+
 export const invitationForm = z.object({
   email: z.string().trim().toLowerCase().pipe(z.email("Enter a valid email address.")),
-  role: z.enum(["branch_admin", "teacher", "student"], "Choose a role."),
-  branchId: z.uuid("Choose a branch."),
-});
+  role: z.enum(["branch_admin", "teacher", "student", "team"], "Choose a role."),
+  // Empty for a team member who works for all branches.
+  branchId: z.union([z.literal("").transform(() => null), z.uuid("Choose a branch.")]),
+  areas: areaList,
+}).superRefine((form, context) => {
+  if (form.role === "team" && form.areas.length === 0) context.addIssue({ code: "custom", path: ["areas"], message: "Choose at least one." });
+  if (form.role !== "team" && !form.branchId) context.addIssue({ code: "custom", path: ["branchId"], message: "Choose a branch." });
+}).transform((form) => (form.role === "team" ? form : { ...form, areas: [] }));
 
 const itemName = z.string().trim().min(1, "Enter a name.").max(200, "Use at most 200 characters.");
 const secureLink = z.url({ protocol: /^https$/, error: "Enter a full link that starts with https://" });
@@ -137,9 +147,37 @@ export const newBatchForm = z.object({
 
 export const noteForm = z.object({
   title: z.string().trim().min(2, "Enter at least 2 characters.").max(200, "Use at most 200 characters."),
-  url: secureLink.max(1000, "This link is too long."),
+  url: z.union([z.literal("").transform(() => null), secureLink.max(1000, "This link is too long.")]).default(null),
+  body: optionalText(20_000).refine((text) => text === null || text.length > 1, "Enter at least 2 characters."),
   topicId: z.union([z.literal(""), z.uuid()]).default("").transform((value) => value || null),
+}).superRefine((note, context) => {
+  if (!note.url && !note.body) context.addIssue({ code: "custom", path: ["url"], message: "Add a link or write the note below." });
+  if (note.url && note.body) context.addIssue({ code: "custom", path: ["url"], message: "Use a link or text, not both. A link can also stand in the text." });
 });
+
+const emptyId = z.union([z.literal("").transform(() => null), z.uuid("Choose from the list.")]);
+
+export const noticeForm = z.object({
+  title: z.string().trim().min(2, "Enter at least 2 characters.").max(150, "Use at most 150 characters."),
+  body: z.string().trim().min(2, "Enter at least 2 characters.").max(4000, "Use at most 4,000 characters."),
+  // "all", or the kind and id of one branch or batch.
+  place: z.string().regex(/^(all|(branch|batch):[0-9a-f-]{36})$/, "Choose who gets it."),
+  audience: z.enum(["everyone", "students", "staff"], "Choose who gets it."),
+  byEmail: z.literal("on").optional().transform(Boolean),
+});
+
+export const holidayForm = z
+  .object({
+    name: z.string().trim().min(2, "Enter at least 2 characters.").max(100, "Use at most 100 characters."),
+    fromOn: day,
+    toOn: z.union([z.literal(""), day]).default(""),
+    branchId: emptyId.default(null),
+  })
+  .transform((form) => ({ ...form, toOn: form.toOn || form.fromOn }))
+  .refine(({ fromOn, toOn }) => toOn >= fromOn, { message: "The last day is before the first.", path: ["toOn"] })
+  .refine(({ fromOn, toOn }) => Date.parse(toOn) - Date.parse(fromOn) <= 120 * 86_400_000, { message: "Use at most 120 days.", path: ["toOn"] });
+
+export const copyCourseForm = z.object({ name, separate: z.literal("on").optional().transform(Boolean) });
 
 const requiredPhone = z
   .string()
@@ -196,6 +234,19 @@ export const studentForm = z.object({
   guardianPhone: z.union([z.literal(""), requiredPhone], "Enter a valid phone number.").default("").transform((value) => value || null),
   emailOk: ticked,
   whatsappOk: ticked,
+  birthDate: optionalDay.refine((date) => date === null || (date >= "1900-01-01" && date <= new Date().toISOString().slice(0, 10)), "Enter a date of birth."),
+  consentBy: optionalText(120),
+  consentHow: optionalText(200),
+  consentOn: optionalDay,
+}).superRefine((student, context) => {
+  const parts = ["consentBy", "consentHow", "consentOn"] as const;
+  if (parts.every((part) => student[part] === null)) return;
+  for (const part of parts) if (student[part] === null) context.addIssue({ code: "custom", path: [part], message: "Fill in all three, or none." });
+});
+
+export const safetyForm = z.object({
+  staffTwoStep: ticked,
+  studentDevices: z.union([z.literal("").transform(() => null), z.coerce.number("Enter a number.").int("Enter a whole number.").min(1, "Use 1 or more.").max(10, "Use at most 10.")]).default(null),
 });
 
 /** Days from the due date on which a fee reminder can go out. */
@@ -212,6 +263,7 @@ export const reminderForm = z.object({
   feeDays: z.array(z.coerce.number().refine((value) => feeDayChoices.some(({ day }) => day === value))),
   missedClass: ticked,
   callList: ticked,
+  receipts: ticked,
   sendAt: clock.refine((value) => value >= "08:00" && value.slice(0, 5) <= "20:00", "Choose a time from 8 am to 8 pm."),
 });
 
@@ -223,7 +275,7 @@ export const whatsappForm = z.object({
 
 export const testPhoneForm = z.object({ phone: requiredPhone });
 
-export const admissionForm = studentForm.extend({
+export const admissionForm = studentForm.safeExtend({
   courseId: z.uuid("Choose a course."),
   batchId: optionalId,
   admittedOn: day,
@@ -242,6 +294,8 @@ export const feePlanForm = z
     discountReason: optionalText(200),
     dueOn: z.array(z.string()),
     amount: z.array(z.string()),
+    // Only asked for when the institute charges GST.
+    taxState: z.union([z.literal("").transform(() => null), z.string().refine((code) => code in states, "Choose a state.")]).optional(),
   })
   .transform((plan, context) => {
     const problem = (path: string, message: string) => context.addIssue({ code: "custom", path: [path], message });
@@ -262,6 +316,7 @@ export const feePlanForm = z
       discountPaise: plan.discount,
       discountReason: plan.discount > 0 ? plan.discountReason : null,
       instalments,
+      taxState: plan.taxState,
     };
   });
 
@@ -281,13 +336,73 @@ export const cancelForm = z.object({
   reason: z.string().trim().min(2, "Say why.").max(200, "Use at most 200 characters."),
 });
 
+const payWay = z.enum(staffMethods, "Choose how it was paid.");
+
+export const refundForm = z
+  .object({
+    amount: rupees.refine((value) => value > 0, "Enter more than zero."),
+    way: z.enum(["online", "self"]).default("self"),
+    method: payWay.default("cash"),
+    reference: optionalText(100),
+    refundedOn: z.union([z.literal(""), day], "Enter a date.").default(""),
+    reason: z.string().trim().min(2, "Say why.").max(200, "Use at most 200 characters."),
+    fees: z.enum(["less", "same"], "Choose what happens to the fees."),
+  })
+  .superRefine((refund, context) => {
+    if (refund.way === "online") return;
+    if (!refund.refundedOn) context.addIssue({ code: "custom", path: ["refundedOn"], message: "Enter a date." });
+    if (refund.method !== "cash" && !refund.reference) context.addIssue({ code: "custom", path: ["reference"], message: "Enter the reference or cheque number." });
+  });
+
+export const sortRefundForm = z
+  .object({ method: payWay, reference: optionalText(100) })
+  .refine((refund) => refund.method === "cash" || refund.reference, { message: "Enter the reference or cheque number.", path: ["reference"] });
+
+const gstin = z
+  .string()
+  .default("")
+  .transform((value) => value.replace(/\s/g, "").toUpperCase())
+  .refine((value) => value === "" || (/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][0-9A-Z]Z[0-9A-Z]$/.test(value) && value.slice(0, 2) in states), "Enter the 15 letters and digits of the GST number.")
+  .transform((value) => value || null);
+const taxRate = z.string().trim().regex(/^\d{1,2}(\.\d{1,2})?$/, "Enter a percentage.").transform(Number).refine((rate) => rate > 0 && rate <= 40, "Enter a percentage up to 40.");
+const sac = z.string().trim().regex(/^\d{4,8}$/, "Enter 4 to 8 digits.");
+const legalName = z.string().trim().min(2, "Enter at least 2 characters.").max(200, "Use at most 200 characters.");
+
+/** The GST number of each branch arrives as gstin_ and the id of the branch. */
+export const taxForm = z
+  .object({ isOn: ticked, legalName, rate: taxRate, sac })
+  .loose()
+  .transform(({ isOn, legalName, rate, sac, ...rest }, context) => {
+    const numbers: { branchId: string; gstin: string | null }[] = [];
+    for (const [key, value] of Object.entries(rest)) {
+      if (!key.startsWith("gstin_")) continue;
+      const parsed = gstin.safeParse(value);
+      if (parsed.success) numbers.push({ branchId: key.slice(6), gstin: parsed.data });
+      else context.addIssue({ code: "custom", path: [key], message: parsed.error.issues[0].message });
+    }
+    if (isOn && !numbers.some((branch) => branch.gstin)) {
+      context.addIssue({ code: "custom", path: ["isOn"], message: "Enter the GST number of at least one branch first." });
+    }
+    return { settings: { isOn, legalName, rate, sac }, numbers };
+  });
+
+export const inveonForm = z.object({ legalName, address: optionalText(500), gstin, rate: taxRate, sac });
+
 const percent = z.string().trim().regex(/^\d{1,3}(\.\d{1,2})?$/, "Enter a percentage.").transform(Number);
 
 /** The percentages arrive as share_ and the id of each branch. Empty ones are left out. */
+const orNone = z.string().default("").transform((value) => value.trim() || "0");
+const payRate = orNone.pipe(rupees).refine((value) => value <= 100_000_000, "This is too much.");
+
 export const payForm = z
-  .object({ monthly: rupees })
+  .object({
+    monthly: orNone.pipe(rupees),
+    hour: payRate,
+    class: payRate,
+    fees: orNone.pipe(percent).refine((value) => value <= 100, "Enter at most 100."),
+  })
   .loose()
-  .transform(({ monthly, ...rest }, context) => {
+  .transform(({ monthly, hour, class: perClass, fees, ...rest }, context) => {
     const shares: { branch_id: string; percent: number }[] = [];
     for (const [key, value] of Object.entries(rest)) {
       if (!key.startsWith("share_") || String(value).trim() === "") continue;
@@ -299,7 +414,7 @@ export const payForm = z
     if (shares.reduce((sum, share) => sum + Math.round(share.percent * 100), 0) !== 10_000) {
       context.addIssue({ code: "custom", path: ["shares"], message: "The percentages must add up to 100." });
     }
-    return { monthly, shares };
+    return { monthly, hour, perClass, fees, shares };
   });
 
 export const offerForm = z
@@ -335,11 +450,57 @@ export const salaryLinesForm = z
   });
 
 export const paySalaryForm = z
-  .object({ method: z.enum(staffMethods, "Choose how it was paid."), reference: optionalText(100), paidOn: day })
+  .object({ now: rupees, method: z.enum(staffMethods, "Choose how it was paid."), reference: optionalText(100), paidOn: day })
   .refine((payment) => payment.method === "cash" || payment.reference, {
     message: "Enter the reference or cheque number.",
     path: ["reference"],
   });
+
+export const advanceForm = z
+  .object({
+    membershipId: z.uuid("Choose a person."),
+    amount: rupees.refine((value) => value > 0, "Enter more than zero."),
+    monthly: z.union([z.literal("").transform(() => null), rupees.refine((value) => value > 0, "Enter more than zero.")]).default(null),
+    givenOn: day,
+    method: payWay,
+    reference: optionalText(100),
+    note: optionalText(200),
+  })
+  .refine((advance) => advance.method === "cash" || advance.reference, { message: "Enter the reference or cheque number.", path: ["reference"] });
+
+export const leaveForm = z
+  .object({ fromOn: day, toOn: optionalDay, halfDay: ticked, reason: z.string().trim().min(2, "Say why.").max(500, "Use at most 500 characters.") })
+  .transform((leave) => ({ ...leave, toOn: leave.toOn ?? leave.fromOn }))
+  .superRefine((leave, context) => {
+    if (leave.toOn < leave.fromOn) context.addIssue({ code: "custom", path: ["toOn"], message: "End on or after the first day." });
+    else if (Date.parse(leave.toOn) - Date.parse(leave.fromOn) > 180 * 86_400_000) context.addIssue({ code: "custom", path: ["toOn"], message: "Ask for at most 180 days at once." });
+    if (leave.halfDay && leave.toOn !== leave.fromOn) context.addIssue({ code: "custom", path: ["toOn"], message: "Half a day is only for one day." });
+  });
+
+export const courseSaleForm = z.object({
+  price: rupees.refine((value) => value >= 100, "Enter at least ₹1.").refine((value) => value <= 50_000_000, "Razorpay takes at most ₹5,00,000 at once."),
+  places: z.string().trim().refine((value) => /^\d{0,6}$/.test(value) && value !== "0", "Enter a whole number, or leave it empty.")
+    .transform((value) => (value ? Number(value) : null)).refine((value) => value === null || value <= 100_000, "Enter at most 1,00,000."),
+  details: z.string().trim().max(3000, "Use at most 3000 characters.").transform((value) => value || null),
+});
+
+export const buyCourseForm = z.object({
+  name: z.string().trim().min(2, "Enter the name of the student.").max(120, "Use at most 120 letters."),
+  phone: enquiryForm.shape.phone,
+  agree: z.literal("on", "Tick this to go on."),
+});
+
+export const machineForm = z.object({
+  branchId: z.uuid("Choose a branch."),
+  name: z.string().trim().min(2, "Enter at least 2 letters.").max(60, "Use at most 60 letters."),
+  serial: z.string().trim().toUpperCase().regex(/^[A-Z0-9_-]{5,40}$/, "Copy the serial number from the machine. It has letters and digits only."),
+});
+
+export const machineNumberForm = z.object({
+  membershipId: z.uuid("Choose a person."),
+  // Machines show 7 as 00007 on some screens.
+  number: z.string().trim().regex(/^0*[A-Za-z1-9][A-Za-z0-9]{0,23}$/, "Enter the number the machine shows for this person."),
+});
 
 export const punchForm = z.object({
   membershipId: z.uuid("Choose a person."),
@@ -361,6 +522,8 @@ export const planForm = z.object({
   studentLimit: students,
   monthlyPaise: price,
   yearlyPaise: z.union([z.literal("").transform(() => null), price]).default(null),
+  branchLimit: z.union([z.literal("").transform(() => null), students.max(10_000, "This is too many.")]).default(null),
+  storageGb: z.union([z.literal("").transform(() => null), students.max(100_000, "This is too much.")]).default(null),
 });
 
 export const trialForm = z.object({
@@ -375,7 +538,9 @@ export const subscriptionForm = z.object({
   note: optionalText(200),
 });
 
-export const assignmentForm = z.object({
+/** Criteria arrive as criterion1 and points1, criterion2 and points2, and so on. */
+export const assignmentForm = z
+  .object({
   name: z.string().trim().min(2, "Enter at least 2 characters.").max(200, "Use at most 200 characters."),
   topicId: optionalId,
   instructions: optionalText(5000),
@@ -384,18 +549,36 @@ export const assignmentForm = z.object({
   dueDay: day,
   dueTime: clock,
   allowLate: ticked,
-});
+  autoReturn: ticked,
+})
+  .loose()
+  .transform(({ name, topicId, instructions, guide, maxMarks, dueDay, dueTime, allowLate, autoReturn, ...rest }, context) => {
+    const criteria: { name: string; marks: number }[] = [];
+    for (let place = 1; place <= MAX_CRITERIA; place++) {
+      const text = String(rest[`criterion${place}`] ?? "").trim();
+      const points = String(rest[`points${place}`] ?? "").trim();
+      if (!text && !points) continue;
+      if (!text || text.length > 200) context.addIssue({ code: "custom", path: [`criterion${place}`], message: "Name this in at most 200 characters." });
+      if (!/^\d{1,4}$/.test(points) || Number(points) < 1) context.addIssue({ code: "custom", path: [`points${place}`], message: "Enter a whole number." });
+      criteria.push({ name: text, marks: Number(points) });
+    }
+    const total = criteria.reduce((sum, criterion) => sum + criterion.marks, 0);
+    if (total > 1000) context.addIssue({ code: "custom", path: ["criteria"], message: "Use at most 1,000 marks together." });
+    return { name, topicId, instructions, guide, maxMarks: criteria.length > 0 ? total : maxMarks, dueDay, dueTime, allowLate, autoReturn, criteria };
+  });
 
 const feedback = optionalText(2000);
 
-export const markForm = z.object({
-  marks: z
-    .string()
-    .trim()
-    .regex(/^\d{1,4}(\.\d{1,2})?$/, "Enter the marks as a number.")
-    .transform(Number),
-  feedback,
-});
+const givenPoints = z.string().trim().regex(/^\d{1,4}(\.\d{1,2})?$/, "Enter the marks as a number.").transform(Number);
+
+export const markForm = z.object({ marks: givenPoints, feedback });
+
+/** Marks for each criterion, as score1, score2 and so on. */
+export const scoresForm = (count: number) =>
+  z.object({ feedback, ...Object.fromEntries(Array.from({ length: count }, (_, index) => [`score${index + 1}`, givenPoints])) }).transform((form) => {
+    const values = form as Record<string, unknown>;
+    return { feedback: form.feedback, scores: Array.from({ length: count }, (_, index) => values[`score${index + 1}`] as number) };
+  });
 
 export const redoForm = z.object({ feedback: feedback.refine((text) => text !== null, "Say what to change.") });
 
@@ -403,22 +586,30 @@ export const answerForm = z.object({ answer: optionalText(5000) });
 
 const decimal = z.string().trim().regex(/^-?\d{1,12}(\.\d{1,6})?$/, "Enter a number.").transform(Number);
 const emptyAs = <T>(value: T) => z.literal("").transform(() => value);
+const place = z
+  .string("Choose a subject.")
+  .regex(/^[0-9a-f-]{36}(\/[0-9a-f-]{36})?$/, "Choose a subject.")
+  .transform((value) => {
+    const [subjectId, topicId = null] = value.split("/");
+    return { subjectId, topicId };
+  });
+const questionKinds = ["one", "many", "number", "written"] as const;
 
 /** The options arrive as option1 and right1, option2 and right2, and so on. Empty ones are left out. */
 export const questionForm = z
   .object({
-    kind: z.enum(["one", "many", "number", "written"], "Choose a kind."),
+    kind: z.enum(questionKinds, "Choose a kind."),
     // A subject, or a subject and one of its topics.
-    place: z.string().regex(/^[0-9a-f-]{36}(\/[0-9a-f-]{36})?$/, "Choose a subject."),
+    place,
+    pictureId: z.union([emptyAs(null), z.uuid()]).default(null),
     body: z.string().trim().min(2, "Write the question.").max(2000, "Use at most 2000 characters."),
     explanation: optionalText(2000),
     answer: z.union([emptyAs(null), decimal], "Enter a number.").default(null),
     tolerance: z.union([emptyAs(0), decimal.refine((value) => value >= 0)], "Enter zero or more.").default(0),
   })
   .loose()
-  .transform(({ kind, place, body, explanation, answer, tolerance, ...rest }, context) => {
-    const [subjectId, topicId = null] = place.split("/");
-    const base = { kind, subjectId, topicId, body, explanation, options: [] as string[], correct: [] as number[], answer: null as number | null, tolerance: 0 };
+  .transform(({ kind, place, pictureId, body, explanation, answer, tolerance, ...rest }, context) => {
+    const base = { kind, ...place, pictureId, body, explanation, options: [] as string[], correct: [] as number[], answer: null as number | null, tolerance: 0 };
     const problem = (path: string, message: string) => context.addIssue({ code: "custom", path: [path], message });
     if (kind === "number") {
       if (answer === null) problem("answer", "Enter the right answer.");
@@ -440,6 +631,20 @@ export const questionForm = z
     return base;
   });
 
+/** What the assistant shall write. */
+export const draftForm = z
+  .object({
+    place,
+    wanted: z.coerce.number("Enter a number.").int().min(1, "Enter at least 1.").max(20, "Ask for at most 20 at once."),
+    wishes: optionalText(5000),
+  })
+  .loose()
+  .transform(({ place, wanted, wishes, ...rest }, context) => {
+    const kinds = questionKinds.filter((kind) => rest[`kind_${kind}`] === "on");
+    if (kinds.length === 0) context.addIssue({ code: "custom", path: ["kinds"], message: "Tick at least one kind of question." });
+    return { ...place, wanted, wishes, kinds };
+  });
+
 const quizName = z.string().trim().min(2, "Enter at least 2 characters.").max(200, "Use at most 200 characters.");
 
 export const quizForm = z
@@ -449,6 +654,7 @@ export const quizForm = z
     openDay: day, openTime: clock, closeDay: day, closeTime: clock,
     minutes: z.union([emptyAs(null), z.coerce.number().int().min(1).max(600)], "Use 1 to 600 minutes, or leave it empty.").default(null),
     wrongMarks: z.union([emptyAs(0), decimal.refine((value) => value >= 0 && value <= 100)], "Use a number from 0 to 100.").default(0),
+    draw: z.union([emptyAs(null), z.coerce.number().int().min(1).max(200)], "Use 1 to 200, or leave it empty.").default(null),
     shuffle: ticked,
     autoRelease: ticked,
   })
@@ -464,6 +670,9 @@ export const examForm = z.object({
 });
 
 export const questionMarks = decimal.refine((value) => value > 0 && value <= 100, "Use a number up to 100.");
+export const randomForm = z.object({
+  place, marks: questionMarks, count: z.coerce.number("Enter a number.").int("Enter a whole number.").min(1, "Enter at least 1.").max(200, "Use at most 200."),
+});
 export const givenMarks = decimal.refine((value) => value >= 0, "Enter zero or more.");
 
 const link = z

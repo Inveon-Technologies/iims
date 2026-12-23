@@ -3,6 +3,7 @@ import { and, asc, eq } from "drizzle-orm";
 import { notFound } from "next/navigation";
 import { ActionForm, FormField, FormTextArea } from "@/components/action-form";
 import { AiCheck } from "@/components/ai-check";
+import { ScoreFields } from "@/components/criteria";
 import { WorkPages } from "@/components/file-list";
 import { ButtonLink, Card, PageTitle } from "@/components/ui";
 import { WorkBadge } from "@/components/work-badge";
@@ -18,7 +19,7 @@ export const metadata: Metadata = { title: "Mark work" };
 
 export default async function MarkPage({ params, searchParams }: PageProps<"/i/[slug]/assignments/[assignmentId]/students/[membershipId]">) {
   const { slug, assignmentId, membershipId } = await params;
-  const { user, institute, canManageBranch, teacherBranchIds } = await requireStaff(slug);
+  const { user, institute, canTeachIn, teacherBranchIds } = await requireStaff(slug);
   requireId(assignmentId);
   requireId(membershipId);
   const useSuggestion = (await searchParams).suggestion === "1";
@@ -49,7 +50,7 @@ export default async function MarkPage({ params, searchParams }: PageProps<"/i/[
   });
   if (!data?.name) notFound();
   const { assignment, guide, work, name, files, check, assistant } = data;
-  if (!(canManageBranch(assignment.branchId) || teacherBranchIds.includes(assignment.branchId))) notFound();
+  if (!(canTeachIn(assignment.branchId) || teacherBranchIds.includes(assignment.branchId))) notFound();
   const seen = work?.handedInAt?.toISOString() ?? null;
 
   const suggestion = useSuggestion && check?.status === "done" ? check : null;
@@ -67,6 +68,7 @@ export default async function MarkPage({ params, searchParams }: PageProps<"/i/[
           </div>
           {work?.handedInAt && <p className="text-sm text-stone-600">Handed in on {formatMoment(work.handedInAt, institute.timezone)}.</p>}
           {!work?.handedInAt && <p>Nothing was handed in here. You can still give marks, for example for work on paper.</p>}
+          {work?.markedByAi && <p className="text-sm text-stone-600">The AI assistant marked this by itself. You can change it here.</p>}
           {work?.answer && <p className="break-words whitespace-pre-wrap">{work.answer}</p>}
           <WorkPages slug={slug} files={files} />
         </Card>
@@ -80,10 +82,10 @@ export default async function MarkPage({ params, searchParams }: PageProps<"/i/[
           {/* The key gives each student a fresh form when the next one opens by itself. */}
           <Card key={`${membershipId}-${seen}-${suggestion?.id}`}>
             <ActionForm action={giveMarks.bind(null, slug, assignment.id, membershipId, seen)} submit={work?.status === "returned" ? "Save new marks" : "Return with marks"}>
-              <FormField
+              {assignment.criteria.length > 0 ? <ScoreFields criteria={assignment.criteria} scores={suggestion ? suggestion.scores : (work?.scores ?? null)} /> : <FormField
                 label={`Marks out of ${assignment.maxMarks}`} name="marks" type="number" inputMode="decimal" step="any" min={0} max={assignment.maxMarks}
                 required defaultValue={suggestion?.marks ?? work?.marks ?? ""}
-              />
+              />}
               <FormTextArea label="Comments for the student" name="feedback" maxLength={2000} defaultValue={suggestion?.feedback ?? work?.feedback ?? ""} />
             </ActionForm>
             {work?.handedInAt && work.status !== "redo" && (

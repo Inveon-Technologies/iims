@@ -2,27 +2,29 @@ import type { Metadata } from "next";
 import { and, desc, eq, ilike, or, sql } from "drizzle-orm";
 import Link from "next/link";
 import { ActionForm } from "@/components/action-form";
-import { contains, PAGE_SIZE, Pages, readPage, readText, Search } from "@/components/list-tools";
+import { contains, PAGE_SIZE, Pages, readPage, readText, Search, Tabs } from "@/components/list-tools";
 import { Badge, ButtonLink, Card, PageTitle } from "@/components/ui";
 import { asUser } from "@/db";
 import { admissions, branches, courses } from "@/db/schema";
-import { requireManager } from "@/lib/access";
+import { requireArea } from "@/lib/access";
 import { phoneSearch } from "@/lib/enquiries";
 import { formatDay } from "@/lib/teaching";
-import { countWaiting } from "@/lib/waiting-students";
+import { countWaiting, needsConsent } from "@/lib/waiting-students";
 import { inviteWaiting } from "./import/actions";
 
 export const metadata: Metadata = { title: "Admissions" };
 
 export default async function AdmissionsPage({ params, searchParams }: PageProps<"/i/[slug]/admissions">) {
   const { slug } = await params;
-  const { user, institute } = await requireManager(slug);
+  const { user, institute } = await requireArea(slug, "admissions");
   const query = await searchParams;
   const search = readText(query.q);
   const page = readPage(query.page);
   const digits = phoneSearch(search);
-  const { rows, waiting } = await asUser(user.id, async (tx) => ({
+  const onlyConsent = query.show === "consent";
+  const { rows, waiting, missing } = await asUser(user.id, async (tx) => ({
     waiting: search ? 0 : await countWaiting(tx, institute.id),
+    missing: await tx.$count(admissions, and(eq(admissions.instituteId, institute.id), needsConsent)),
     rows: await tx
       .select({ admission: admissions, course: courses.name, branch: branches.name })
       .from(admissions)
@@ -31,6 +33,7 @@ export default async function AdmissionsPage({ params, searchParams }: PageProps
       .where(
         and(
           eq(admissions.instituteId, institute.id),
+          onlyConsent ? needsConsent : undefined,
           search
             ? or(
                 ilike(admissions.name, contains(search)),
@@ -56,6 +59,15 @@ export default async function AdmissionsPage({ params, searchParams }: PageProps
         </span>
       </PageTitle>
       <Search label="Search by name, number or phone" value={search} />
+      {(missing > 0 || onlyConsent) && (
+        <Tabs
+          label="Which students"
+          items={[
+            { href: `/i/${slug}/admissions`, label: "All", current: !onlyConsent },
+            { href: `/i/${slug}/admissions?show=consent`, label: `Consent of a parent missing (${missing})`, current: onlyConsent },
+          ]}
+        />
+      )}
       {waiting > 0 && (
         <Card className="mb-4">
           <p className="mb-3">
@@ -80,7 +92,7 @@ export default async function AdmissionsPage({ params, searchParams }: PageProps
           ))}
         </ul>
       </Card>
-      <Pages page={page} hasMore={rows.length > PAGE_SIZE} query={search ? { q: search } : {}} />
+      <Pages page={page} hasMore={rows.length > PAGE_SIZE} query={{ ...(search && { q: search }), ...(onlyConsent && { show: "consent" }) }} />
     </>
   );
 }

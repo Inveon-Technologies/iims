@@ -60,14 +60,17 @@ export default async function HomePage() {
         </ul>
       )}
       {staff && <ButtonLink href="/inveon" variant="secondary" className="mb-6">Inveon admin</ButtonLink>}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-x-4">
         {/* A new institute is set up on a computer. Apple and Google also ask that what it costs is not sold in the app. */}
         {!isApp && (
           <ButtonLink href="/institutes/new" variant={list.length ? "secondary" : "primary"}>
             Create an institute
           </ButtonLink>
         )}
-        <Link href="/account" className="inline-flex min-h-11 items-center text-sm text-stone-700 underline">My account</Link>
+        <span className="flex flex-wrap gap-x-4">
+          <Link href="/account" className="inline-flex min-h-11 items-center text-sm text-stone-700 underline">My account</Link>
+          <Link href="/account/security" className="inline-flex min-h-11 items-center text-sm text-stone-700 underline">Sign-in and data</Link>
+        </span>
         <SignOutButton />
       </div>
     </AuthShell>
