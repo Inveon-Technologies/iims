@@ -51,7 +51,7 @@ test("an institute is set up from sign-up to its first teacher", async ({ browse
 
   // The admin invites a teacher, who can open none of the management pages.
   await open(admin, "People");
-  await expect(admin.getByLabel("Role").getByRole("option")).toHaveText(["Teacher", "Student"]);
+  await expect(admin.getByLabel("Role").getByRole("option")).toHaveText(["Team member", "Teacher", "Student"]);
   await invite(admin, mail("teacher"), "Teacher");
   await joinByInvitation(teacher, "Meera Teacher", mail("teacher"));
   for (const path of ["people", "activity", "settings"]) {

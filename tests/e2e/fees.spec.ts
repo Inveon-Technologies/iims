@@ -68,7 +68,7 @@ test("fees are set, paid in instalments, corrected and reported", async ({ brows
   await owner.getByRole("button", { name: "Record and make receipt" }).click();
   await expect(owner.getByText("PUNE-R0002")).toBeVisible();
   await owner.getByText("Cancel this receipt").click();
-  await owner.getByLabel("Reason").fill("Wrong student");
+  await owner.getByLabel("Reason").last().fill("Wrong student");
   await owner.getByRole("button", { name: "Cancel receipt" }).click();
   await expect(owner.getByText("This receipt was cancelled. Reason: Wrong student")).toBeVisible();
   await owner.getByRole("link", { name: "All fees of this student" }).click();

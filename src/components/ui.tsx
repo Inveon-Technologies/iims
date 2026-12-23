@@ -22,7 +22,7 @@ export function Card({ children, className = "" }: { children: ReactNode; classN
   return (
     // A list alone in a card starts and ends at the same distance as any other text.
     <section
-      className={`rounded-2xl border border-stone-200 bg-white p-5 shadow-card sm:p-6 print:shadow-none [&>ul:first-child>li:first-child]:pt-0 [&>ul:last-child>li:last-child]:pb-0 ${className}`}
+      className={`min-w-0 rounded-2xl border border-stone-200 bg-white p-5 shadow-card sm:p-6 print:shadow-none [&>ul:first-child>li:first-child]:pt-0 [&>ul:last-child>li:last-child]:pb-0 ${className}`}
     >
       {children}
     </section>

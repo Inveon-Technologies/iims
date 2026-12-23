@@ -91,7 +91,7 @@ test("a quiz is prepared from the question bank, taken, marked and released", as
   await teacher.getByRole("button", { name: "Save and choose questions" }).click();
   await expect(teacher.getByRole("checkbox")).toHaveCount(4);
   for (const box of await teacher.getByRole("checkbox").all()) await box.check();
-  await teacher.getByLabel("Marks for each").fill("2");
+  await teacher.getByLabel("Marks for each", { exact: true }).fill("2");
   await shot(teacher, "2-choose");
   await teacher.getByRole("button", { name: "Add the ticked questions" }).click();
   await expect(teacher.getByRole("heading", { name: "Questions (4)" })).toBeVisible();
@@ -237,7 +237,7 @@ test("time runs out by itself, and results with right answers come out when the 
   await owner.getByLabel("Closes on").fill(local({ dateStyle: "short" }, "en-CA"));
   await owner.getByLabel("Closes at").fill(local({ timeStyle: "short" }, "en-GB"));
   await owner.getByRole("button", { name: "Save and choose questions" }).click();
-  await expect(owner.getByLabel("Marks for each")).toBeVisible();
+  await expect(owner.getByLabel("Marks for each", { exact: true })).toBeVisible();
   await owner.getByRole("checkbox").check();
   await owner.getByRole("button", { name: "Add the ticked questions" }).click();
   await owner.getByRole("button", { name: "Show to students" }).click();
