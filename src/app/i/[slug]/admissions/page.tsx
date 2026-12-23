@@ -6,7 +6,7 @@ import { contains, PAGE_SIZE, Pages, readPage, readText, Search } from "@/compon
 import { Badge, ButtonLink, Card, PageTitle } from "@/components/ui";
 import { asUser } from "@/db";
 import { admissions, branches, courses } from "@/db/schema";
-import { requireManager } from "@/lib/access";
+import { requireArea } from "@/lib/access";
 import { phoneSearch } from "@/lib/enquiries";
 import { formatDay } from "@/lib/teaching";
 import { countWaiting } from "@/lib/waiting-students";
@@ -16,7 +16,7 @@ export const metadata: Metadata = { title: "Admissions" };
 
 export default async function AdmissionsPage({ params, searchParams }: PageProps<"/i/[slug]/admissions">) {
   const { slug } = await params;
-  const { user, institute } = await requireManager(slug);
+  const { user, institute } = await requireArea(slug, "admissions");
   const query = await searchParams;
   const search = readText(query.q);
   const page = readPage(query.page);

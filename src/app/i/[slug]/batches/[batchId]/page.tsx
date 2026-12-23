@@ -20,7 +20,7 @@ export const metadata: Metadata = { title: "Batch" };
 
 export default async function BatchPage({ params }: PageProps<"/i/[slug]/batches/[batchId]">) {
   const { slug, batchId } = await params;
-  const { user, institute, canManageBranch, teacherBranchIds } = await requireInstitute(slug);
+  const { user, institute, canTeachIn, teacherBranchIds } = await requireInstitute(slug);
   requireId(batchId);
 
   const data = await asUser(user.id, async (tx) => {
@@ -32,7 +32,7 @@ export default async function BatchPage({ params }: PageProps<"/i/[slug]/batches
       .where(and(eq(batches.id, batchId), eq(batches.instituteId, institute.id)));
     if (!found) return null;
     const { branchId } = found.batch;
-    const manages = canManageBranch(branchId);
+    const manages = canTeachIn(branchId);
     const teaches = teacherBranchIds.includes(branchId);
     return {
       ...found,

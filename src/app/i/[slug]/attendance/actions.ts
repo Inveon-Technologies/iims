@@ -10,7 +10,7 @@ import { databaseError, type Transaction } from "@/db/as-user";
 import {
   attendance, batches, classSessions, memberPhones, memberships, selfies, staffPunches, type PunchKind,
 } from "@/db/schema";
-import { requireId, requireInstitute, requireManager } from "@/lib/access";
+import { requireId, requireArea, requireInstitute, requireManager } from "@/lib/access";
 import { env } from "@/lib/env";
 import { formValues, invalid, punchForm, type FormState } from "@/lib/forms";
 import { isValidTicket, type Place } from "@/lib/live-code";
@@ -219,7 +219,7 @@ export async function markStudent(slug: string, sessionId: string, membershipId:
 }
 
 export async function decidePunches(slug: string, ids: string[], status: "approved" | "declined") {
-  const { user, institute } = await requireManager(slug);
+  const { user, institute } = await requireArea(slug, "salaries");
   const known = z.array(z.uuid()).min(1).max(500).safeParse(ids);
   if (!known.success || (status !== "approved" && status !== "declined")) return;
   await asUser(user.id, (tx) =>
@@ -232,7 +232,7 @@ export async function decidePunches(slug: string, ids: string[], status: "approv
 }
 
 export async function addPunch(slug: string, _state: FormState, form: FormData): Promise<FormState> {
-  const { user, institute } = await requireManager(slug);
+  const { user, institute } = await requireArea(slug, "salaries");
   const values = formValues(form);
   const parsed = punchForm.safeParse(values);
   if (!parsed.success) return invalid(parsed.error, values);

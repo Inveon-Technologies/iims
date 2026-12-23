@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { asUser } from "@/db";
 import { admissions, feePlans, payments } from "@/db/schema";
-import { requireId, requireManager } from "@/lib/access";
+import { requireId, requireArea } from "@/lib/access";
 import { cancelForm, feePlanForm, formValues, invalid, paymentForm, type FormState } from "@/lib/forms";
 import { rejected } from "@/lib/rejected";
 
@@ -35,7 +35,7 @@ export async function saveFeePlan(
   _state: FormState,
   form: FormData,
 ): Promise<FormState> {
-  const { user, institute } = await requireManager(slug);
+  const { user, institute } = await requireArea(slug, "fees");
   requireId(admissionId);
   const values = formValues(form);
   const parsed = feePlanForm.safeParse({ ...values, dueOn: form.getAll("dueOn"), amount: form.getAll("amount") });
@@ -64,7 +64,7 @@ export async function recordPayment(
   _state: FormState,
   form: FormData,
 ): Promise<FormState> {
-  const { user, institute } = await requireManager(slug);
+  const { user, institute } = await requireArea(slug, "fees");
   requireId(admissionId);
   requireId(paymentId);
   const values = formValues(form);
@@ -101,7 +101,7 @@ export async function cancelReceipt(
   _state: FormState,
   form: FormData,
 ): Promise<FormState> {
-  const { user, institute } = await requireManager(slug);
+  const { user, institute } = await requireArea(slug, "fees");
   requireId(paymentId);
   const values = formValues(form);
   const parsed = cancelForm.safeParse(values);

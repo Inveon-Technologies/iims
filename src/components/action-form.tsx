@@ -5,7 +5,7 @@ import type { FormState } from "@/lib/forms";
 import { weekdays } from "@/lib/roles";
 import { Button, Field, Notice, RowButton, SelectField, TextAreaField } from "./ui";
 
-const StateContext = createContext<FormState>({});
+export const StateContext = createContext<FormState>({});
 
 /** A form that sends to a server action and shows its errors beside the right fields. */
 export function ActionForm({

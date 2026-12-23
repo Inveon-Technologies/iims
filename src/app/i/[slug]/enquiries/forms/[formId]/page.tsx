@@ -6,7 +6,7 @@ import { PrintButton } from "@/components/print-button";
 import { Badge, Button, Card, PageTitle } from "@/components/ui";
 import { asUser } from "@/db";
 import { branches, courses, enquiryForms } from "@/db/schema";
-import { requireId, requireManager } from "@/lib/access";
+import { requireId, requireArea } from "@/lib/access";
 import { env } from "@/lib/env";
 import { setFormActive } from "../../actions";
 
@@ -14,7 +14,7 @@ export const metadata: Metadata = { title: "Enquiry form" };
 
 export default async function FormPage({ params }: PageProps<"/i/[slug]/enquiries/forms/[formId]">) {
   const { slug, formId } = await params;
-  const { user, institute } = await requireManager(slug);
+  const { user, institute } = await requireArea(slug, "enquiries");
   requireId(formId);
   const [found] = await asUser(user.id, (tx) =>
     tx

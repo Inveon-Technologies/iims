@@ -21,7 +21,7 @@ export const metadata: Metadata = { title: "Assignment" };
 
 export default async function AssignmentPage({ params }: PageProps<"/i/[slug]/assignments/[assignmentId]">) {
   const { slug, assignmentId } = await params;
-  const { user, institute, canManageBranch, teacherBranchIds } = await requireInstitute(slug);
+  const { user, institute, canTeachIn, teacherBranchIds } = await requireInstitute(slug);
   requireId(assignmentId);
   const data = await asUser(user.id, async (tx) => {
     const [found] = await tx
@@ -33,7 +33,7 @@ export default async function AssignmentPage({ params }: PageProps<"/i/[slug]/as
       .where(and(eq(assignments.id, assignmentId), eq(assignments.instituteId, institute.id)));
     if (!found) return null;
     const { branchId, batchId } = found.assignment;
-    const leads = canManageBranch(branchId) || teacherBranchIds.includes(branchId);
+    const leads = canTeachIn(branchId) || teacherBranchIds.includes(branchId);
     const questions = await loadFiles(tx, assignmentId);
     if (leads) {
       return {

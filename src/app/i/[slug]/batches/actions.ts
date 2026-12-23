@@ -93,7 +93,7 @@ export async function addBatchMembers(
   _state: FormState,
   form: FormData,
 ): Promise<FormState> {
-  const { user, institute, canManageBranch } = await requireInstitute(slug);
+  const { user, institute, canTeachIn } = await requireInstitute(slug);
   const chosen = z.array(z.uuid()).min(1).max(500).safeParse(form.getAll("membershipId"));
   if (!chosen.success) return { error: "Choose at least one person." };
   try {
@@ -101,7 +101,7 @@ export async function addBatchMembers(
       const batch = await findBatch(tx, institute.id, batchId);
       const insert = tx.insert(batchMembers).values(chosen.data.map((membershipId) => ({ ...batch, membershipId })));
       // Only a manager may bring back someone who was taken out.
-      await (canManageBranch(batch.branchId)
+      await (canTeachIn(batch.branchId)
         ? insert.onConflictDoUpdate({
             target: [batchMembers.batchId, batchMembers.membershipId],
             set: { isActive: true, updatedAt: new Date() },

@@ -19,8 +19,8 @@ export const metadata: Metadata = { title: "Salaries" };
 
 export default async function SalariesPage({ params, searchParams }: PageProps<"/i/[slug]/salaries">) {
   const { slug } = await params;
-  const { user, institute, canManagePeople, canManageBranch } = await requireStaff(slug);
-  if (!canManagePeople) return <OwnSalaries slug={slug} userId={user.id} instituteId={institute.id} />;
+  const { user, institute, can, canIn } = await requireStaff(slug);
+  if (!can("salaries")) return <OwnSalaries slug={slug} userId={user.id} instituteId={institute.id} />;
 
   const months = recentMonths(today(institute.timezone).date);
   const query = await searchParams;
@@ -120,7 +120,7 @@ export default async function SalariesPage({ params, searchParams }: PageProps<"
                     <li key={item.salaryId} className="flex justify-between gap-4 py-0.5">
                       <span>
                         {item.name}{item.percent < 100 && `, ${item.percent}%`}
-                        {!canManageBranch(item.paidByBranchId) && " (paid by another branch)"}
+                        {!canIn("salaries", item.paidByBranchId) && " (paid by another branch)"}
                       </span>
                       <span className="tabular-nums">{formatMoney(item.amountPaise)}</span>
                     </li>

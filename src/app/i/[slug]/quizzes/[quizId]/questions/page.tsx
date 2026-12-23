@@ -15,7 +15,7 @@ export const metadata: Metadata = { title: "Choose questions" };
 
 export default async function ChooseQuestionsPage({ params, searchParams }: PageProps<"/i/[slug]/quizzes/[quizId]/questions">) {
   const { slug, quizId } = await params;
-  const { user, institute, canManageBranch, teacherBranchIds } = await requireStaff(slug);
+  const { user, institute, canTeachIn, teacherBranchIds } = await requireStaff(slug);
   requireId(quizId);
   const query = await searchParams;
   const page = readPage(query.page);
@@ -38,7 +38,7 @@ export default async function ChooseQuestionsPage({ params, searchParams }: Page
       .limit(PAGE_SIZE + 1)
       .offset((page - 1) * PAGE_SIZE),
   }));
-  if (!quiz || quiz.publishedAt || quiz.mode !== "online" || !(canManageBranch(quiz.branchId) || teacherBranchIds.includes(quiz.branchId))) notFound();
+  if (!quiz || quiz.publishedAt || quiz.mode !== "online" || !(canTeachIn(quiz.branchId) || teacherBranchIds.includes(quiz.branchId))) notFound();
   return (
     <>
       <PageTitle title={`Questions for ${quiz.name}`}>

@@ -5,7 +5,7 @@ import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
 import { z } from "zod";
 import { asUser } from "@/db";
-import { institutes, memberships } from "@/db/schema";
+import { institutes, memberships, type StaffArea } from "@/db/schema";
 import { auth } from "./auth";
 
 export const getUser = cache(async () => {
@@ -25,7 +25,7 @@ export const requireInstitute = cache(async (slug: string) => {
   const user = await requireUser();
   const rows = await asUser(user.id, (tx) =>
     tx
-      .select({ institute: institutes, role: memberships.role, branchId: memberships.branchId })
+      .select({ id: memberships.id, institute: institutes, role: memberships.role, branchId: memberships.branchId, areas: memberships.areas })
       .from(institutes)
       .innerJoin(memberships, eq(memberships.instituteId, institutes.id))
       .where(and(eq(institutes.slug, slug), eq(memberships.userId, user.id), eq(memberships.status, "active"))),
@@ -35,16 +35,27 @@ export const requireInstitute = cache(async (slug: string) => {
   const isOwner = rows.some((row) => row.role === "owner");
   const adminBranchIds = rows.flatMap((row) => (row.role === "branch_admin" && row.branchId ? [row.branchId] : []));
   const teacherBranchIds = rows.flatMap((row) => (row.role === "teacher" && row.branchId ? [row.branchId] : []));
+  const canManageBranch = (branchId: string) => isOwner || adminBranchIds.includes(branchId);
+  // A team member without a branch works for all of them.
+  const canIn = (area: StaffArea, branchId: string) =>
+    canManageBranch(branchId) || rows.some((row) => row.areas.includes(area) && (row.branchId === null || row.branchId === branchId));
   return {
     user,
     institute: rows[0].institute,
     roles: rows.map((row) => row.role),
+    /** The memberships of the person, one for each branch. */
+    ownIds: rows.map((row) => row.id),
     isOwner,
     adminBranchIds,
     teacherBranchIds,
     isStaff: rows.some((row) => row.role !== "student"),
     canManagePeople: isOwner || adminBranchIds.length > 0,
-    canManageBranch: (branchId: string) => isOwner || adminBranchIds.includes(branchId),
+    canManageBranch,
+    /** Whether the person does this kind of work in any branch. */
+    can: (area: StaffArea) => isOwner || adminBranchIds.length > 0 || rows.some((row) => row.areas.includes(area)),
+    canIn,
+    /** Runs the teaching of a branch, for every batch in it. */
+    canTeachIn: (branchId: string) => canIn("teaching", branchId),
   };
 });
 
@@ -53,6 +64,13 @@ export async function requireManager(slug: string) {
   const access = await requireInstitute(slug);
   if (!access.canManagePeople) notFound();
   return access;
+}
+
+/** For screens of one kind of work. In what it returns, canManageBranch is about that work only. */
+export async function requireArea(slug: string, area: StaffArea) {
+  const access = await requireInstitute(slug);
+  if (!access.can(area)) notFound();
+  return { ...access, canManageBranch: (branchId: string) => access.canIn(area, branchId) };
 }
 
 /** For screens meant for everyone except students. */

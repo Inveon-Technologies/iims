@@ -37,13 +37,13 @@ type TeacherData = Awaited<ReturnType<typeof loadForTeacher>>;
 
 export default async function QuizPage({ params }: PageProps<"/i/[slug]/quizzes/[quizId]">) {
   const { slug, quizId } = await params;
-  const { user, institute, canManageBranch, teacherBranchIds } = await requireInstitute(slug);
+  const { user, institute, canTeachIn, teacherBranchIds } = await requireInstitute(slug);
   requireId(quizId);
   const data = await asUser(user.id, async (tx) => {
     const [row] = await loadQuizzes(tx, user.id, and(eq(quizzes.id, quizId), eq(quizzes.instituteId, institute.id)), { withRemoved: true });
     if (!row) return null;
     const { branchId, batchId } = row.quiz;
-    const leads = canManageBranch(branchId) || teacherBranchIds.includes(branchId);
+    const leads = canTeachIn(branchId) || teacherBranchIds.includes(branchId);
     return {
       row,
       teacher: leads ? await loadForTeacher(tx, quizId, batchId) : null,

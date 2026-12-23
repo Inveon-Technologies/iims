@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { staffArea } from "@/db/schema";
 import { manualSources } from "./enquiries";
 import { formatMoney, parseMoney, staffMethods } from "./money";
 
@@ -82,11 +83,18 @@ export const branchForm = z
     path: ["longitude"],
   });
 
+export const areaList = z.array(z.enum(staffArea.enumValues, "Choose from the list."));
+
 export const invitationForm = z.object({
   email: z.string().trim().toLowerCase().pipe(z.email("Enter a valid email address.")),
-  role: z.enum(["branch_admin", "teacher", "student"], "Choose a role."),
-  branchId: z.uuid("Choose a branch."),
-});
+  role: z.enum(["branch_admin", "teacher", "student", "team"], "Choose a role."),
+  // Empty for a team member who works for all branches.
+  branchId: z.union([z.literal("").transform(() => null), z.uuid("Choose a branch.")]),
+  areas: areaList,
+}).superRefine((form, context) => {
+  if (form.role === "team" && form.areas.length === 0) context.addIssue({ code: "custom", path: ["areas"], message: "Choose at least one." });
+  if (form.role !== "team" && !form.branchId) context.addIssue({ code: "custom", path: ["branchId"], message: "Choose a branch." });
+}).transform((form) => (form.role === "team" ? form : { ...form, areas: [] }));
 
 const itemName = z.string().trim().min(1, "Enter a name.").max(200, "Use at most 200 characters.");
 const secureLink = z.url({ protocol: /^https$/, error: "Enter a full link that starts with https://" });

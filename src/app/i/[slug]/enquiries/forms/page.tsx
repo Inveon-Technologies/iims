@@ -5,7 +5,7 @@ import { ActionForm, FormField, FormSelect } from "@/components/action-form";
 import { Badge, Card, Notice, PageTitle } from "@/components/ui";
 import { asUser } from "@/db";
 import { branches, courses, enquiries, enquiryForms } from "@/db/schema";
-import { requireManager } from "@/lib/access";
+import { requireArea } from "@/lib/access";
 import { loadChoices } from "@/lib/choices";
 import { createFormLink } from "../actions";
 
@@ -13,7 +13,7 @@ export const metadata: Metadata = { title: "Enquiry forms" };
 
 export default async function FormsPage({ params }: PageProps<"/i/[slug]/enquiries/forms">) {
   const { slug } = await params;
-  const access = await requireManager(slug);
+  const access = await requireArea(slug, "enquiries");
   const { list, branchList, courseList } = await asUser(access.user.id, async (tx) => ({
     list: await tx
       .select({

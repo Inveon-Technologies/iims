@@ -5,7 +5,7 @@ import { ActionForm, FieldError, FormField } from "@/components/action-form";
 import { ButtonLink, Card, Notice, PageTitle } from "@/components/ui";
 import { asUser } from "@/db";
 import { branches, memberDirectory, staffPay } from "@/db/schema";
-import { requireId, requireManager } from "@/lib/access";
+import { requireId, requireArea } from "@/lib/access";
 import { moneyInput } from "@/lib/money";
 import { roleLabels } from "@/lib/roles";
 import { savePay } from "../../actions";
@@ -14,7 +14,7 @@ export const metadata: Metadata = { title: "Set the salary" };
 
 export default async function SetPayPage({ params }: PageProps<"/i/[slug]/salaries/pay/[membershipId]">) {
   const { slug, membershipId } = await params;
-  const { user, institute, isOwner } = await requireManager(slug);
+  const { user, institute, isOwner } = await requireArea(slug, "salaries");
   requireId(membershipId);
   const { person, pay, branchList } = await asUser(user.id, async (tx) => ({
     person: (
@@ -27,7 +27,7 @@ export default async function SetPayPage({ params }: PageProps<"/i/[slug]/salari
       .where(eq(branches.instituteId, institute.id))
       .orderBy(asc(branches.name)),
   }));
-  if (!person?.branchId || !(person.role === "teacher" || (isOwner && person.role === "branch_admin"))) notFound();
+  if (!person?.branchId || !(person.role === "teacher" || person.role === "team" || (isOwner && person.role === "branch_admin"))) notFound();
   const share = new Map((pay?.shares ?? [{ branch_id: person.branchId, percent: 100 }]).map((item) => [item.branch_id, item.percent]));
   const isShared = [...share.keys()].some((id) => id !== person.branchId);
   const choices = branchList.filter((branch) => branch.isActive || share.has(branch.id));

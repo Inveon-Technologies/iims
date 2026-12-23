@@ -6,7 +6,7 @@ import { z } from "zod";
 import { asUser } from "@/db";
 import type { Transaction } from "@/db/as-user";
 import { admissions, batches, batchMembers, feePlans, memberDirectory } from "@/db/schema";
-import { requireManager } from "@/lib/access";
+import { requireArea } from "@/lib/access";
 import { loadChoices } from "@/lib/choices";
 import { env } from "@/lib/env";
 import type { FormState } from "@/lib/forms";
@@ -49,7 +49,7 @@ async function addStudents(tx: Transaction, instituteId: string, branchId: strin
 
 /** Shows what a list would do, or adds its students. Either every row is added or none. */
 export async function importStudents(slug: string, _state: ImportState, form: FormData): Promise<ImportState> {
-  const access = await requireManager(slug);
+  const access = await requireArea(slug, "admissions");
   const { user, institute } = access;
   const branch = z.uuid().safeParse(form.get("branchId"));
   if (!branch.success) return { error: "Choose a branch." };
@@ -109,7 +109,7 @@ const AT_ONCE = 200;
 
 /** Puts an invitation in the queue for students who have an email but were never invited. */
 export async function inviteWaiting(slug: string): Promise<FormState> {
-  const { user, institute } = await requireManager(slug);
+  const { user, institute } = await requireArea(slug, "admissions");
   const count = await asUser(user.id, async (tx) => {
     const waiting = await tx
       .selectDistinctOn([admissions.branchId, admissions.email], {

@@ -15,7 +15,7 @@ export const metadata: Metadata = { title: "Edit assignment" };
 
 export default async function EditAssignmentPage({ params }: PageProps<"/i/[slug]/assignments/[assignmentId]/edit">) {
   const { slug, assignmentId } = await params;
-  const { user, institute, canManageBranch, teacherBranchIds } = await requireStaff(slug);
+  const { user, institute, canTeachIn, teacherBranchIds } = await requireStaff(slug);
   requireId(assignmentId);
   const found = await asUser(user.id, async (tx) => {
     const [row] = await tx
@@ -28,7 +28,7 @@ export default async function EditAssignmentPage({ params }: PageProps<"/i/[slug
   });
   if (!found) notFound();
   const { assignment, guide, syllabus } = found;
-  if (!(canManageBranch(assignment.branchId) || teacherBranchIds.includes(assignment.branchId))) notFound();
+  if (!(canTeachIn(assignment.branchId) || teacherBranchIds.includes(assignment.branchId))) notFound();
   const due = splitMoment(assignment.dueAt, institute.timezone);
 
   return (

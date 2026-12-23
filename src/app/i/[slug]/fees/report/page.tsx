@@ -5,7 +5,7 @@ import { PrintButton } from "@/components/print-button";
 import { ButtonLink, Card, PageTitle } from "@/components/ui";
 import { asUser } from "@/db";
 import { branches, payments, type PaymentMethod } from "@/db/schema";
-import { requireManager } from "@/lib/access";
+import { requireArea } from "@/lib/access";
 import { addMonths, formatMoney, methodLabels, methods } from "@/lib/money";
 import { formatDay, today } from "@/lib/teaching";
 import { FeeTabs, Filters } from "../tabs";
@@ -16,7 +16,7 @@ const monthName = new Intl.DateTimeFormat("en-IN", { month: "long", year: "numer
 
 export default async function ReportPage({ params, searchParams }: PageProps<"/i/[slug]/fees/report">) {
   const { slug } = await params;
-  const { user, institute, canManageBranch } = await requireManager(slug);
+  const { user, institute, canManageBranch } = await requireArea(slug, "fees");
   const query = await searchParams;
   const asked = typeof query.month === "string" && /^20\d{2}-(0[1-9]|1[0-2])$/.test(query.month) ? query.month : null;
   const thisMonth = today(institute.timezone).date.slice(0, 7);

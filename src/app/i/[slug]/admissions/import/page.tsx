@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { StudentImport } from "@/components/student-import";
 import { Card, Notice, PageTitle } from "@/components/ui";
 import { asUser } from "@/db";
-import { requireManager } from "@/lib/access";
+import { requireArea } from "@/lib/access";
 import { loadChoices } from "@/lib/choices";
 import { importStudents } from "./actions";
 
@@ -10,7 +10,7 @@ export const metadata: Metadata = { title: "Import students" };
 
 export default async function ImportPage({ params }: PageProps<"/i/[slug]/admissions/import">) {
   const { slug } = await params;
-  const access = await requireManager(slug);
+  const access = await requireArea(slug, "admissions");
   const { branchList, courseList } = await asUser(access.user.id, (tx) => loadChoices(tx, access));
   return (
     <>

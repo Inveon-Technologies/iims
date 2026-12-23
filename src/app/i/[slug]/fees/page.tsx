@@ -33,9 +33,9 @@ type Row = {
 export default async function FeesPage({ params, searchParams }: PageProps<"/i/[slug]/fees">) {
   const { slug } = await params;
   const access = await requireInstitute(slug);
-  const { user, institute, canManagePeople, canManageBranch, roles } = access;
+  const { user, institute, can, canIn, roles } = access;
   const { date } = today(institute.timezone);
-  if (!canManagePeople) {
+  if (!can("fees")) {
     if (!roles.includes("student")) notFound();
     return <OwnFees slug={slug} userId={user.id} instituteId={institute.id} date={date} />;
   }
@@ -47,7 +47,7 @@ export default async function FeesPage({ params, searchParams }: PageProps<"/i/[
     const branchList = (
       await tx.select({ id: branches.id, name: branches.name }).from(branches)
         .where(eq(branches.instituteId, institute.id)).orderBy(asc(branches.name))
-    ).filter((branch) => canManageBranch(branch.id));
+    ).filter((branch) => canIn("fees", branch.id));
     const batchList = await tx
       .select({ id: batches.id, name: sql<string>`${courses.name} || ': ' || ${batches.name}` })
       .from(batches)

@@ -71,7 +71,9 @@ export const rateLimit = auth.table("rate_limit", {
 
 // Institutes and people ----------------------------------------------------------
 
-export const memberRole = pgEnum("member_role", ["owner", "branch_admin", "teacher", "student"]);
+export const memberRole = pgEnum("member_role", ["owner", "branch_admin", "teacher", "student", "team"]);
+export const staffArea = pgEnum("staff_area", ["enquiries", "admissions", "fees", "teaching", "salaries"]);
+export type StaffArea = (typeof staffArea.enumValues)[number];
 export const memberStatus = pgEnum("member_status", ["active", "suspended"]);
 export type MemberRole = (typeof memberRole.enumValues)[number];
 
@@ -111,6 +113,7 @@ export const memberships = pgTable("memberships", {
   userId: text("user_id").notNull(),
   role: memberRole("role").notNull(),
   status: memberStatus("status").notNull().default("active"),
+  areas: staffArea("areas").array().notNull().default([]),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });
@@ -119,7 +122,7 @@ export const memberships = pgTable("memberships", {
 export const invitations = pgTable("invitations", {
   id: uuid("id").primaryKey().defaultRandom(),
   instituteId: uuid("institute_id").notNull(),
-  branchId: uuid("branch_id").notNull(),
+  branchId: uuid("branch_id"),
   email: text("email").notNull(),
   role: memberRole("role").notNull(),
   tokenHash: text("token_hash").notNull(),
@@ -127,6 +130,7 @@ export const invitations = pgTable("invitations", {
   expiresAt: time("expires_at").notNull(),
   acceptedAt: time("accepted_at"),
   revokedAt: time("revoked_at"),
+  areas: staffArea("areas").array().notNull().default([]),
   createdAt: createdAt(),
 });
 
@@ -140,6 +144,7 @@ export const memberDirectory = pgView("member_directory", {
   createdAt: time("created_at").notNull(),
   name: text("name").notNull(),
   email: text("email").notNull(),
+  areas: staffArea("areas").array().notNull(),
 }).existing();
 
 // Courses and batches -------------------------------------------------------------

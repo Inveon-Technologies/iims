@@ -4,7 +4,7 @@ import { sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { asUser } from "@/db";
-import { requireId, requireInstitute, requireManager } from "@/lib/access";
+import { requireId, requireInstitute, requireArea } from "@/lib/access";
 import type { FormState } from "@/lib/forms";
 import { feePaymentUrl } from "@/lib/online-payments";
 import { PaymentProblem } from "@/lib/razorpay";
@@ -36,7 +36,7 @@ export async function payFees(slug: string, admissionId: string, everything: boo
 }
 
 export async function makePaymentLink(slug: string, admissionId: string, everything: boolean): Promise<FormState> {
-  const { user } = await requireManager(slug);
+  const { user } = await requireArea(slug, "fees");
   requireId(admissionId);
   const result = await makeLink(user.id, admissionId, everything);
   if ("state" in result) return result.state;
@@ -45,7 +45,7 @@ export async function makePaymentLink(slug: string, admissionId: string, everyth
 }
 
 export async function sortPayment(slug: string, paymentId: string): Promise<FormState> {
-  const { user } = await requireManager(slug);
+  const { user } = await requireArea(slug, "fees");
   requireId(paymentId);
   await asUser(user.id, (tx) => tx.execute(sql`select sort_online_payment(${paymentId})`));
   revalidatePath(`/i/${slug}/fees`);

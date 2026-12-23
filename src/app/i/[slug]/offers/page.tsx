@@ -6,7 +6,7 @@ import { OfferFields } from "@/components/offer-fields";
 import { Badge, Card, Notice, PageTitle } from "@/components/ui";
 import { asUser } from "@/db";
 import { branches, courses, offers } from "@/db/schema";
-import { requireManager } from "@/lib/access";
+import { requireArea } from "@/lib/access";
 import { loadChoices } from "@/lib/choices";
 import { offerState } from "@/lib/offers";
 import { formatDay, today } from "@/lib/teaching";
@@ -16,7 +16,7 @@ export const metadata: Metadata = { title: "Offers" };
 
 export default async function OffersPage({ params }: PageProps<"/i/[slug]/offers">) {
   const { slug } = await params;
-  const access = await requireManager(slug);
+  const access = await requireArea(slug, "enquiries");
   const { user, institute, isOwner } = access;
   const { date } = today(institute.timezone);
   const { list, branchList, courseList } = await asUser(user.id, async (tx) => ({

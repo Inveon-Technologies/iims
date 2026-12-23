@@ -7,7 +7,7 @@ import { StudentFields } from "@/components/student-fields";
 import { ButtonLink, Card, PageTitle } from "@/components/ui";
 import { asUser } from "@/db";
 import { admissions, batches, branches, courses } from "@/db/schema";
-import { requireId, requireManager } from "@/lib/access";
+import { requireId, requireArea } from "@/lib/access";
 import { loadFees } from "@/lib/fees";
 import { formatMoney } from "@/lib/money";
 import { formatDay } from "@/lib/teaching";
@@ -17,7 +17,7 @@ export const metadata: Metadata = { title: "Admission" };
 
 export default async function AdmissionPage({ params }: PageProps<"/i/[slug]/admissions/[admissionId]">) {
   const { slug, admissionId } = await params;
-  const { user, institute } = await requireManager(slug);
+  const { user, institute, canIn, canManagePeople } = await requireArea(slug, "admissions");
   requireId(admissionId);
   const { found, fees } = await asUser(user.id, async (tx) => ({
     fees: await loadFees(tx, admissionId),
@@ -63,7 +63,7 @@ export default async function AdmissionPage({ params }: PageProps<"/i/[slug]/adm
               ))}
             </dl>
           </Card>
-          <Card>
+          {canIn("fees", admission.branchId) && <Card>
             <h2 className="mb-2 text-lg font-bold">Fees</h2>
             <p className="mb-4 text-stone-700">
               {!fees
@@ -75,11 +75,11 @@ export default async function AdmissionPage({ params }: PageProps<"/i/[slug]/adm
             <ButtonLink href={`/i/${slug}/admissions/${admission.id}/fees`} variant={fees ? "secondary" : "primary"}>
               {fees ? "Fees and payments" : "Set the fees"}
             </ButtonLink>
-          </Card>
+          </Card>}
           <Card>
             <h2 className="mb-2 text-lg font-bold">Student login</h2>
             {joined ? (
-              <p>The student has joined and can sign in. If they leave, stop their access on the People page.</p>
+              <p>The student has joined and can sign in. If they leave, {canManagePeople ? "stop their access on the People page" : "ask the branch admin to stop their access"}.</p>
             ) : admission.leftOn ? (
               <p>The student left on {formatDay(admission.leftOn)}. They get no reminders and do not count in your plan.</p>
             ) : admission.email ? (

@@ -14,12 +14,12 @@ export const metadata: Metadata = { title: "Edit quiz" };
 
 export default async function EditQuizPage({ params }: PageProps<"/i/[slug]/quizzes/[quizId]/edit">) {
   const { slug, quizId } = await params;
-  const { user, institute, canManageBranch, teacherBranchIds } = await requireStaff(slug);
+  const { user, institute, canTeachIn, teacherBranchIds } = await requireStaff(slug);
   requireId(quizId);
   const [quiz] = await asUser(user.id, (tx) =>
     tx.select().from(quizzes).where(and(eq(quizzes.id, quizId), eq(quizzes.instituteId, institute.id))),
   );
-  if (!quiz || !(canManageBranch(quiz.branchId) || teacherBranchIds.includes(quiz.branchId))) notFound();
+  if (!quiz || !(canTeachIn(quiz.branchId) || teacherBranchIds.includes(quiz.branchId))) notFound();
   const open = splitMoment(quiz.opensAt, institute.timezone);
   const close = quiz.closesAt && splitMoment(quiz.closesAt, institute.timezone);
   return (

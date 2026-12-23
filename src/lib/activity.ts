@@ -1,8 +1,8 @@
-import type { CallOutcome, EntityType, MemberRole } from "@/db/schema";
+import type { CallOutcome, EntityType, MemberRole, StaffArea } from "@/db/schema";
 import { outcomeLabels } from "./enquiries";
 import { formatDay } from "./dates";
 import { formatMoney } from "./money";
-import { roleLabels } from "./roles";
+import { areaLabels, roleLabels } from "./roles";
 
 type Entry = {
   action: "created" | "updated";
@@ -138,6 +138,10 @@ export function describeChange({ action, entityType, changes, subject, context }
       case "batch_note":
         return `shared the note ${changes.title} with the batch ${context}.`;
     }
+  }
+  if (entityType === "member" && "areas" in changes) {
+    const list = ((newValue(changes.areas) ?? []) as StaffArea[]).map((area) => areaLabels[area].name.toLowerCase());
+    return list.length === 0 ? `took the extra work from ${subject}.` : `gave ${subject} this work: ${list.join(", ")}.`;
   }
   if (entityType === "member") {
     return `${newValue(changes.status) === "suspended" ? "stopped" : "restored"} access for ${subject}.`;

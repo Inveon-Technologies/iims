@@ -16,7 +16,7 @@ export const metadata: Metadata = { title: "Receipt" };
 
 export default async function ReceiptPage({ params }: PageProps<"/i/[slug]/fees/receipts/[paymentId]">) {
   const { slug, paymentId } = await params;
-  const { user, institute, canManageBranch } = await requireInstitute(slug);
+  const { user, institute, canIn } = await requireInstitute(slug);
   requireId(paymentId);
   // The database shows a receipt only to its student and to the people who manage the branch.
   const [found] = await asUser(user.id, (tx) =>
@@ -29,7 +29,7 @@ export default async function ReceiptPage({ params }: PageProps<"/i/[slug]/fees/
   );
   if (!found) notFound();
   const { receipt, branch, admissionNo } = found;
-  const canManage = canManageBranch(branch.id);
+  const canManage = canIn("fees", branch.id);
 
   const facts: [string, string][] = [
     ["Received from", `${receipt.studentName} (${admissionNo})`],

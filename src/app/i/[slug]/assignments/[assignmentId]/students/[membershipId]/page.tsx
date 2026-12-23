@@ -18,7 +18,7 @@ export const metadata: Metadata = { title: "Mark work" };
 
 export default async function MarkPage({ params, searchParams }: PageProps<"/i/[slug]/assignments/[assignmentId]/students/[membershipId]">) {
   const { slug, assignmentId, membershipId } = await params;
-  const { user, institute, canManageBranch, teacherBranchIds } = await requireStaff(slug);
+  const { user, institute, canTeachIn, teacherBranchIds } = await requireStaff(slug);
   requireId(assignmentId);
   requireId(membershipId);
   const useSuggestion = (await searchParams).suggestion === "1";
@@ -49,7 +49,7 @@ export default async function MarkPage({ params, searchParams }: PageProps<"/i/[
   });
   if (!data?.name) notFound();
   const { assignment, guide, work, name, files, check, assistant } = data;
-  if (!(canManageBranch(assignment.branchId) || teacherBranchIds.includes(assignment.branchId))) notFound();
+  if (!(canTeachIn(assignment.branchId) || teacherBranchIds.includes(assignment.branchId))) notFound();
   const seen = work?.handedInAt?.toISOString() ?? null;
 
   const suggestion = useSuggestion && check?.status === "done" ? check : null;

@@ -18,13 +18,13 @@ const nextWeek = (timezone: string) => splitMoment(new Date(Date.now() + WEEK_MS
 
 export default async function NewAssignmentPage({ params }: PageProps<"/i/[slug]/batches/[batchId]/assignments/new">) {
   const { slug, batchId } = await params;
-  const { user, institute, canManageBranch, teacherBranchIds } = await requireStaff(slug);
+  const { user, institute, canTeachIn, teacherBranchIds } = await requireStaff(slug);
   requireId(batchId);
   const found = await asUser(user.id, async (tx) => {
     const [batch] = await tx.select().from(batches).where(and(eq(batches.id, batchId), eq(batches.instituteId, institute.id)));
     return batch && { batch, syllabus: await loadSyllabus(tx, batch.courseId) };
   });
-  if (!found || !(canManageBranch(found.batch.branchId) || teacherBranchIds.includes(found.batch.branchId))) notFound();
+  if (!found || !(canTeachIn(found.batch.branchId) || teacherBranchIds.includes(found.batch.branchId))) notFound();
 
   return (
     <>

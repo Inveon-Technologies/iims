@@ -7,7 +7,7 @@ import { Evidence } from "@/components/evidence";
 import { Badge, Button, ButtonLink, Card, PageTitle, RowButton } from "@/components/ui";
 import { asUser } from "@/db";
 import type { Transaction } from "@/db/as-user";
-import { attendance, batches, branches, classSessions, memberDirectory, memberships, staffPunches } from "@/db/schema";
+import { attendance, batches, branches, classSessions, memberDirectory, memberships, staffPunches, type StaffArea } from "@/db/schema";
 import { requireInstitute } from "@/lib/access";
 import { formatMinutes, workedMinutes } from "@/lib/attendance";
 import { addMonths } from "@/lib/money";
@@ -26,15 +26,15 @@ const nextDay = (day: string, step: number) => {
 
 export default async function AttendancePage({ params, searchParams }: PageProps<"/i/[slug]/attendance">) {
   const { slug } = await params;
-  const { user, institute, roles, canManagePeople, canManageBranch } = await requireInstitute(slug);
+  const { user, institute, roles, can, canIn } = await requireInstitute(slug);
   const { date } = today(institute.timezone);
   const clock = new Intl.DateTimeFormat("en-IN", { timeStyle: "short", timeZone: institute.timezone });
   const context = { slug, userId: user.id, instituteId: institute.id, date, clock };
   return (
     <div className="space-y-10">
       <PageTitle title="Attendance" />
-      {canManagePeople && <BranchDay {...context} asked={(await searchParams).day} canManageBranch={canManageBranch} />}
-      {(roles.includes("teacher") || roles.includes("branch_admin")) && <OwnTimes {...context} />}
+      {(can("salaries") || can("teaching")) && <BranchDay {...context} asked={(await searchParams).day} canIn={canIn} showStaff={can("salaries")} showClasses={can("teaching")} />}
+      {roles.some((role) => ["teacher", "branch_admin", "team"].includes(role)) && <OwnTimes {...context} />}
       {roles.includes("student") && <OwnClasses {...context} />}
     </div>
   );
@@ -42,17 +42,17 @@ export default async function AttendancePage({ params, searchParams }: PageProps
 
 type Context = { slug: string; userId: string; instituteId: string; date: string; clock: Intl.DateTimeFormat };
 
-/** For owners and branch admins: the staff times and classes of one day. */
+/** For those who run a branch: the staff times and classes of one day. */
 async function BranchDay({
-  slug, userId, instituteId, date, clock, asked, canManageBranch,
-}: Context & { asked: unknown; canManageBranch: (id: string) => boolean }) {
+  slug, userId, instituteId, date, clock, asked, canIn, showStaff, showClasses,
+}: Context & { asked: unknown; canIn: (area: StaffArea, branchId: string) => boolean; showStaff: boolean; showClasses: boolean }) {
   const chosen = z.iso.date().safeParse(asked).data;
   const day = chosen && chosen <= date ? chosen : date;
   const { branchList, staff, punches, sessions } = await asUser(userId, async (tx) => {
     const branchList = (
       await tx.select({ id: branches.id, name: branches.name, isActive: branches.isActive }).from(branches)
         .where(eq(branches.instituteId, instituteId)).orderBy(asc(branches.name))
-    ).filter((branch) => canManageBranch(branch.id));
+    ).filter((branch) => canIn("salaries", branch.id) || canIn("teaching", branch.id));
     const ids = branchList.map((branch) => branch.id);
     return {
       branchList,
@@ -62,7 +62,7 @@ async function BranchDay({
         .where(
           and(
             eq(memberDirectory.instituteId, instituteId), eq(memberDirectory.status, "active"),
-            inArray(memberDirectory.role, ["teacher", "branch_admin"]), inArray(memberDirectory.branchId, ids),
+            inArray(memberDirectory.role, ["teacher", "branch_admin", "team"]), inArray(memberDirectory.branchId, ids),
           ),
         )
         .orderBy(asc(memberDirectory.name)),
@@ -101,8 +101,8 @@ async function BranchDay({
           {day < date && <ButtonLink href={`?day=${nextDay(day, 1)}`} variant="secondary">Later</ButtonLink>}
         </div>
       </div>
-      <div className="grid items-start gap-6 lg:grid-cols-[3fr_2fr]">
-        <Card>
+      <div className={`grid items-start gap-6 ${showStaff ? "lg:grid-cols-[3fr_2fr]" : ""}`}>
+        {showStaff && <Card>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h3 className="font-semibold">Staff times</h3>
             {clear.length > 0 && (
@@ -119,9 +119,9 @@ async function BranchDay({
               </li>
             ))}
           </ul>
-        </Card>
+        </Card>}
         <div className="space-y-6">
-          <Card>
+          {showClasses && <Card>
             <h3 className="font-semibold">Classes</h3>
             {sessions.length === 0 && <p className="mt-2 text-stone-700">No attendance taken on this day.</p>}
             <ul className="divide-y divide-stone-200">
@@ -132,17 +132,17 @@ async function BranchDay({
                 </li>
               ))}
             </ul>
-          </Card>
-          <Card>
+          </Card>}
+          {showStaff && <Card>
             <h3 className="mb-3 font-semibold">Code for the reception</h3>
             <p className="mb-3 text-stone-700">Staff scan it when they start and finish work.</p>
             <div className="flex flex-wrap gap-3">
-              {branchList.filter((branch) => branch.isActive).map((branch) => (
+              {branchList.filter((branch) => branch.isActive && canIn("salaries", branch.id)).map((branch) => (
                 <ButtonLink key={branch.id} href={`/i/${slug}/attendance/branch/${branch.id}`} variant="secondary">{branch.name}</ButtonLink>
               ))}
             </div>
-          </Card>
-          {others.length > 0 && (
+          </Card>}
+          {showStaff && others.length > 0 && (
             <Card>
               <details className="-my-2.5">
                 <summary className="cursor-pointer py-2.5 font-semibold">Add a forgotten time</summary>

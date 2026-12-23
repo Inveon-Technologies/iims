@@ -7,7 +7,7 @@ import { EnquiryFields } from "@/components/enquiry-fields";
 import { Badge, Button, ButtonLink, Card, Notice, PageTitle } from "@/components/ui";
 import { asUser } from "@/db";
 import { admissions, branches, courses, enquiries, enquiryCallLog, offers } from "@/db/schema";
-import { requireId, requireManager } from "@/lib/access";
+import { requireId, requireArea } from "@/lib/access";
 import { loadChoices } from "@/lib/choices";
 import { outcomeLabels, sourceLabels, staffOffersLabel, statusLabels } from "@/lib/enquiries";
 import { fitsEnquiry, isOpenOffer } from "@/lib/offers";
@@ -18,7 +18,7 @@ export const metadata: Metadata = { title: "Enquiry" };
 
 export default async function EnquiryPage({ params }: PageProps<"/i/[slug]/enquiries/[enquiryId]">) {
   const { slug, enquiryId } = await params;
-  const access = await requireManager(slug);
+  const access = await requireArea(slug, "enquiries");
   const { user, institute } = access;
   requireId(enquiryId);
   const { date } = today(institute.timezone);
@@ -73,7 +73,7 @@ export default async function EnquiryPage({ params }: PageProps<"/i/[slug]/enqui
   return (
     <>
       <PageTitle title={enquiry.name}>
-        {enquiry.status === "open" && (
+        {enquiry.status === "open" && access.canIn("admissions", enquiry.branchId) && (
           <ButtonLink href={`${base}/admissions/new?enquiry=${enquiry.id}`}>Admit as a student</ButtonLink>
         )}
       </PageTitle>

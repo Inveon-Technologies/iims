@@ -13,7 +13,7 @@ export const metadata: Metadata = { title: "Edit batch" };
 
 export default async function EditBatchPage({ params }: PageProps<"/i/[slug]/batches/[batchId]/edit">) {
   const { slug, batchId } = await params;
-  const { user, institute, canManageBranch, teacherBranchIds } = await requireStaff(slug);
+  const { user, institute, canTeachIn, teacherBranchIds } = await requireStaff(slug);
   requireId(batchId);
   const [batch] = await asUser(user.id, (tx) =>
     tx
@@ -21,7 +21,7 @@ export default async function EditBatchPage({ params }: PageProps<"/i/[slug]/bat
       .from(batches)
       .where(and(eq(batches.id, batchId), eq(batches.instituteId, institute.id))),
   );
-  if (!batch || !(canManageBranch(batch.branchId) || teacherBranchIds.includes(batch.branchId))) notFound();
+  if (!batch || !(canTeachIn(batch.branchId) || teacherBranchIds.includes(batch.branchId))) notFound();
 
   return (
     <>

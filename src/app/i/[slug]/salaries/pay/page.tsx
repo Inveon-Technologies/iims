@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Badge, Card, PageTitle } from "@/components/ui";
 import { asUser } from "@/db";
 import { branches, memberDirectory, staffPay } from "@/db/schema";
-import { requireManager } from "@/lib/access";
+import { requireArea } from "@/lib/access";
 import { formatMoney } from "@/lib/money";
 import { roleLabels } from "@/lib/roles";
 import { SalaryTabs } from "../tabs";
@@ -13,12 +13,12 @@ export const metadata: Metadata = { title: "Pay and splits" };
 
 export default async function PayPage({ params }: PageProps<"/i/[slug]/salaries/pay">) {
   const { slug } = await params;
-  const { user, institute, isOwner } = await requireManager(slug);
+  const { user, institute, isOwner } = await requireArea(slug, "salaries");
   const { people, pay, branchName } = await asUser(user.id, async (tx) => ({
     people: await tx
       .select()
       .from(memberDirectory)
-      .where(and(eq(memberDirectory.instituteId, institute.id), inArray(memberDirectory.role, isOwner ? ["teacher", "branch_admin"] : ["teacher"])))
+      .where(and(eq(memberDirectory.instituteId, institute.id), inArray(memberDirectory.role, isOwner ? ["teacher", "team", "branch_admin"] : ["teacher", "team"])))
       .orderBy(asc(memberDirectory.name)),
     pay: await tx.select().from(staffPay).where(eq(staffPay.instituteId, institute.id)),
     branchName: new Map(

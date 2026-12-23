@@ -20,7 +20,7 @@ type Salary = typeof salaries.$inferSelect;
 
 export default async function SalaryPage({ params }: PageProps<"/i/[slug]/salaries/[salaryId]">) {
   const { slug, salaryId } = await params;
-  const { user, institute, isOwner, adminBranchIds } = await requireStaff(slug);
+  const { user, institute, isOwner, canIn, ownIds } = await requireStaff(slug);
   requireId(salaryId);
   // The database shows a salary only to its own person, once it is paid, and to the people who may pay it.
   const data = await asUser(user.id, async (tx) => {
@@ -44,7 +44,7 @@ export default async function SalaryPage({ params }: PageProps<"/i/[slug]/salari
   });
   if (!data) notFound();
   const { salary, branch, days, classes } = data;
-  const canPay = isOwner || (!salary.ownerOnly && adminBranchIds.includes(salary.branchId));
+  const canPay = isOwner || (!salary.ownerOnly && canIn("salaries", salary.branchId) && !ownIds.includes(salary.membershipId));
 
   if (salary.status === "draft") {
     return (
