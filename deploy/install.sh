@@ -56,7 +56,7 @@ if [ ! -e "$settings" ]; then
   [[ "$MAIL_ADDRESS" =~ ^[^[:space:]\"\<\>\$]+@[^[:space:]\"\<\>\$]+$ ]] || stop "$MAIL_ADDRESS is not an email address."
   encode() { jq -rn --arg text "$1" '$text | @uri'; }
   SMTP_URL="smtp://$(encode "$SMTP_USER"):$(encode "$SMTP_PASSWORD")@$SMTP_HOST:$SMTP_PORT" \
-    MAIL_FROM="Inveon LMS <$MAIL_ADDRESS>" "$folder/deploy/setup.sh" "$DOMAIN" > /dev/null
+    MAIL_FROM="IIMS <$MAIL_ADDRESS>" "$folder/deploy/setup.sh" "$DOMAIN" > /dev/null
 fi
 
 say "Building and starting the site. This takes about five minutes…"

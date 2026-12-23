@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Tries the app on a running Android emulator. The site must be running. Run from the main folder.
 set -euxo pipefail
-app=com.inveontechnologies.lms
+app=com.inveontechnologies.iims
 # The home screen of a slow emulator stops responding, and a window about that covers our app. The test does not need it.
 adb shell settings put global hide_error_dialogs 1
 adb shell pm disable-user --user 0 com.google.android.apps.nexuslauncher

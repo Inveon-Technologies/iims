@@ -1,6 +1,6 @@
-# Inveon LMS for Android and iPhone
+# IIMS for Android and iPhone
 
-One app for both, made with Expo (React Native). It shows the Inveon LMS site and adds what a browser cannot do well:
+One app for both, made with Expo (React Native). It shows the site of IIMS (Inveon Institute Management System) and adds what a browser cannot do well:
 
 - a scanner for attendance codes, and attendance with the phone's own fingerprint or face lock
 - notifications about fees, missed classes and calls to make
@@ -13,7 +13,7 @@ Most changes to the site need no new app. A new app is needed only when somethin
 ## Try a test version
 
 Each pull request that changes this folder builds an Android app. Open the **Phone app** check on GitHub,
-download `inveon-lms-android-test`, and open the file on an Android phone. It asks for the address of your site,
+download `iims-android-test`, and open the file on an Android phone. It asks for the address of your site,
 which must be online with `https`. The test version cannot be put in the stores and gets no notifications.
 
 For an iPhone, a test version needs the Apple account below, because Apple allows no other way.
@@ -38,7 +38,7 @@ Run these in this folder, on any computer with Node.js 22. An iPhone app does no
 1. `npm install`, then `npx eas-cli@latest login`.
 2. Create a project on expo.dev. Put its ID and the site's address in `app-settings.json`:
    `{ "siteUrl": "https://lms.example.com", "expoProjectId": "..." }`
-3. In Firebase, add an Android app with the package `com.inveontechnologies.lms`. Save its `google-services.json`
+3. In Firebase, add an Android app with the package `com.inveontechnologies.iims`. Save its `google-services.json`
    on expo.dev as a file variable named `GOOGLE_SERVICES_JSON`, for the production environment. In Firebase, make a service
    account key and upload it with `npx eas-cli@latest credentials`, under Android, push notifications.
 4. `npx eas-cli@latest build --platform all --profile production`. Let it create the signing keys. It asks for the
@@ -51,7 +51,7 @@ Run these in this folder, on any computer with Node.js 22. An iPhone app does no
 The stores also ask for a privacy policy on the web, a test login for their reviewers, and the page where people
 delete their account, which is `/account` on the site.
 
-**The package name `com.inveontechnologies.lms` can never change after the first release.**
+**The package name `com.inveontechnologies.iims` can never change after the first release.**
 
 ## What Apple may ask
 

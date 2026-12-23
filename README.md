@@ -1,6 +1,6 @@
-# Inveon LMS
+# IIMS
 
-A subscription platform on which an institute runs all its branches.
+Inveon Institute Management System: a subscription platform on which an institute runs all its branches.
 
 Built so far:
 

@@ -9,7 +9,7 @@ import { sendMail } from "./mail";
 function createAuth() {
   const { APP_URL, AUTH_SECRET, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET } = env();
   return betterAuth({
-    appName: "Inveon LMS",
+    appName: "IIMS",
     baseURL: APP_URL,
     secret: AUTH_SECRET,
     database: drizzleAdapter(databases().auth, { provider: "pg" }),
@@ -21,7 +21,7 @@ function createAuth() {
       sendResetPassword: ({ user, url }) =>
         sendMail({
           to: user.email,
-          subject: "Reset your Inveon LMS password",
+          subject: "Reset your IIMS password",
           lines: [
             `Hello ${user.name},`,
             "Use the button below to choose a new password. It works for one hour.",
@@ -33,7 +33,7 @@ function createAuth() {
       onExistingUserSignUp: ({ user }) =>
         sendMail({
           to: user.email,
-          subject: "You already have an Inveon LMS account",
+          subject: "You already have an IIMS account",
           lines: [
             `Hello ${user.name},`,
             "Someone tried to create an account with this email address, but you already have one.",
@@ -49,7 +49,7 @@ function createAuth() {
       sendVerificationEmail: ({ user, url }) =>
         sendMail({
           to: user.email,
-          subject: "Confirm your email for Inveon LMS",
+          subject: "Confirm your email for IIMS",
           lines: [`Hello ${user.name},`, "Confirm your email address to finish creating your account."],
           action: { label: "Confirm email", url },
         }),
@@ -59,7 +59,7 @@ function createAuth() {
         ? { google: { clientId: GOOGLE_CLIENT_ID, clientSecret: GOOGLE_CLIENT_SECRET } }
         : {},
     // Covers the sign-in with a password. Someone who uses Google is checked by Google.
-    plugins: [twoFactor({ issuer: "Inveon LMS" })],
+    plugins: [twoFactor({ issuer: "IIMS" })],
     // Stored in the database so that limits hold when several copies of the app run.
     rateLimit: { enabled: process.env.NODE_ENV === "production", storage: "database" },
   });

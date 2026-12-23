@@ -3,7 +3,7 @@ import type { ExpoConfig } from "expo/config";
 import settings from "./app-settings.json";
 
 // Never change this id after the app is in a store: a new id is a new app.
-const APP_ID = "com.inveontechnologies.lms";
+const APP_ID = "com.inveontechnologies.iims";
 const PINE = "#0a3431";
 /** The same list as src/lib/app-links.ts of the website. */
 const APP_PATHS = ["/i/", "/invite/", "/reset-password", "/api/auth/"];
@@ -25,9 +25,9 @@ const purpose = {
 };
 
 const config: ExpoConfig = {
-  name: "Inveon LMS",
-  slug: "inveon-lms",
-  scheme: "inveonlms",
+  name: "IIMS",
+  slug: "iims",
+  scheme: "iims",
   version: "1.0.0",
   icon: "./assets/icon.png",
   userInterfaceStyle: "light",

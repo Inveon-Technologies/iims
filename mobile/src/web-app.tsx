@@ -162,7 +162,7 @@ export function WebApp({ site, version, onChangeSite }: { site: string; version:
         {problem && (
           <Message
             title={problem === "offline" ? "No connection" : "Back in a moment"}
-            text={problem === "offline" ? "Check your internet connection, then try again." : "Inveon LMS is being updated. Try again in a few minutes."}
+            text={problem === "offline" ? "Check your internet connection, then try again." : "IIMS is being updated. Try again in a few minutes."}
           >
             {onChangeSite && problem === "offline" && <Text style={styles.reason}>{reason}</Text>}
             <Button onPress={retry}>Try again</Button>

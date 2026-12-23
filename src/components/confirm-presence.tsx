@@ -126,7 +126,7 @@ export function ConfirmPresence({
           </Button>}
           {isElsewhere && (
             <p className="text-sm text-stone-600">
-              Your fingerprint is set up {app ? "in the browser of a phone" : "in the Inveon LMS app"}. Confirm with a selfie here, or ask
+              Your fingerprint is set up {app ? "in the browser of a phone" : "in the IIMS app"}. Confirm with a selfie here, or ask
               your branch admin to allow a new phone.
             </p>
           )}

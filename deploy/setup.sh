@@ -22,7 +22,7 @@ DB_AUTH_PASSWORD=$(secret)
 
 # Fill these in. Write % and @ inside the user name or password as %25 and %40.
 SMTP_URL=${SMTP_URL:-}
-MAIL_FROM="${MAIL_FROM:-Inveon LMS <no-reply@$domain>}"
+MAIL_FROM="${MAIL_FROM:-IIMS <no-reply@$domain>}"
 
 # Optional. See .env.example for what each one does.
 RAZORPAY_KEY_ID=
