@@ -1,23 +1,27 @@
 import type { Metadata } from "next";
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import { notFound } from "next/navigation";
 import { ActionForm, FormField, FormTextArea } from "@/components/action-form";
+import { AiCheck } from "@/components/ai-check";
 import { WorkPages } from "@/components/file-list";
 import { ButtonLink, Card, PageTitle } from "@/components/ui";
 import { WorkBadge } from "@/components/work-badge";
 import { asUser } from "@/db";
-import { assignmentGuides, assignments, batchRoster, submissions } from "@/db/schema";
+import { assignmentGuides, assignments, batchRoster, submissions, workChecks } from "@/db/schema";
 import { requireId, requireStaff } from "@/lib/access";
 import { formatMoment, loadFiles } from "@/lib/assignments";
-import { askAgain, giveMarks } from "../../../actions";
+import { hasAssistant } from "@/lib/assistant";
+import { currentCheck } from "@/lib/checks";
+import { askAgain, checkWithAi, giveMarks } from "../../../actions";
 
 export const metadata: Metadata = { title: "Mark work" };
 
-export default async function MarkPage({ params }: PageProps<"/i/[slug]/assignments/[assignmentId]/students/[membershipId]">) {
+export default async function MarkPage({ params, searchParams }: PageProps<"/i/[slug]/assignments/[assignmentId]/students/[membershipId]">) {
   const { slug, assignmentId, membershipId } = await params;
   const { user, institute, canManageBranch, teacherBranchIds } = await requireStaff(slug);
   requireId(assignmentId);
   requireId(membershipId);
+  const useSuggestion = (await searchParams).suggestion === "1";
   const data = await asUser(user.id, async (tx) => {
     const [found] = await tx
       .select({ assignment: assignments, guide: assignmentGuides.guide })
@@ -37,12 +41,18 @@ export default async function MarkPage({ params }: PageProps<"/i/[slug]/assignme
           eq(batchRoster.batchId, found.assignment.batchId), eq(batchRoster.membershipId, membershipId), eq(batchRoster.role, "student"),
         ),
       );
-    return { ...found, work, name: student?.name ?? work?.name, files: work ? await loadFiles(tx, assignmentId, work.id) : [] };
+    const checks = work
+      ? await tx.select().from(workChecks).where(eq(workChecks.submissionId, work.id)).orderBy(asc(workChecks.createdAt))
+      : [];
+    const check = work && currentCheck(work, checks);
+    return { ...found, work, check, assistant: await hasAssistant(tx, institute.id), name: student?.name ?? work?.name, files: work ? await loadFiles(tx, assignmentId, work.id) : [] };
   });
   if (!data?.name) notFound();
-  const { assignment, guide, work, name, files } = data;
+  const { assignment, guide, work, name, files, check, assistant } = data;
   if (!(canManageBranch(assignment.branchId) || teacherBranchIds.includes(assignment.branchId))) notFound();
   const seen = work?.handedInAt?.toISOString() ?? null;
+
+  const suggestion = useSuggestion && check?.status === "done" ? check : null;
 
   return (
     <>
@@ -61,14 +71,20 @@ export default async function MarkPage({ params }: PageProps<"/i/[slug]/assignme
           <WorkPages slug={slug} files={files} />
         </Card>
         <div className="space-y-6 lg:sticky lg:top-4">
+          {work?.status === "handed_in" && (assistant || check) && (
+            <AiCheck
+              check={check} maxMarks={assignment.maxMarks} isUsed={suggestion !== null} canAsk={assistant}
+              action={checkWithAi.bind(null, slug, assignment.id, membershipId)}
+            />
+          )}
           {/* The key gives each student a fresh form when the next one opens by itself. */}
-          <Card key={`${membershipId}-${seen}`}>
+          <Card key={`${membershipId}-${seen}-${suggestion?.id}`}>
             <ActionForm action={giveMarks.bind(null, slug, assignment.id, membershipId, seen)} submit={work?.status === "returned" ? "Save new marks" : "Return with marks"}>
               <FormField
                 label={`Marks out of ${assignment.maxMarks}`} name="marks" type="number" inputMode="decimal" step="any" min={0} max={assignment.maxMarks}
-                required defaultValue={work?.marks ?? ""}
+                required defaultValue={suggestion?.marks ?? work?.marks ?? ""}
               />
-              <FormTextArea label="Comments for the student" name="feedback" maxLength={2000} defaultValue={work?.feedback ?? ""} />
+              <FormTextArea label="Comments for the student" name="feedback" maxLength={2000} defaultValue={suggestion?.feedback ?? work?.feedback ?? ""} />
             </ActionForm>
             {work?.handedInAt && work.status !== "redo" && (
               <details className="mt-4 border-t border-stone-200 pt-2">

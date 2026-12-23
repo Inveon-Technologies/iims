@@ -11,6 +11,7 @@ export type PublicForm = {
   phone: string | null;
   course_name: string | null;
   courses: { id: string; name: string }[];
+  offers: { name: string; details: string | null; ends_on: string; course: string | null }[];
 };
 
 export const findPublicForm = cache(async (code: string) => {

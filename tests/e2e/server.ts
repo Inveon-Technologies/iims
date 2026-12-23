@@ -6,6 +6,7 @@ import { createServer } from "node:http";
 import path from "node:path";
 import { createTestDatabase } from "../test-database";
 import { MAIL_DIR } from "./mail";
+import { startClaude, startMeta } from "./assistants";
 import { startRazorpay } from "./razorpay";
 
 const port = process.env.PORT ?? "3100";
@@ -28,6 +29,10 @@ createServer(async (request, response) => {
 
 const razorpayPort = Number(port) + 2;
 startRazorpay(razorpayPort);
+const metaPort = Number(port) + 3;
+startMeta(metaPort);
+const claudePort = Number(port) + 4;
+startClaude(claudePort);
 // Lets a test run the script that adds Inveon's staff.
 await mkdir(MAIL_DIR, { recursive: true });
 await writeFile(path.join(MAIL_DIR, "database-url"), urls.owner);
@@ -47,6 +52,9 @@ const server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "star
     RAZORPAY_API_URL: `http://127.0.0.1:${razorpayPort}`,
     RAZORPAY_KEY_ID: "rzp_live_inveon123",
     RAZORPAY_KEY_SECRET: "right-secret",
+    META_API_URL: `http://127.0.0.1:${metaPort}`,
+    ANTHROPIC_API_URL: `http://127.0.0.1:${claudePort}`,
+    ANTHROPIC_API_KEY: "test-key",
     REMINDER_SECONDS: "1",
   },
 });

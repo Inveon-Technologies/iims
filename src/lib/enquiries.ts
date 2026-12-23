@@ -5,11 +5,16 @@ export const sourceLabels: Record<EnquirySource, string> = {
   phone: "Phone call",
   online_form: "Online form",
   qr_code: "QR code",
+  facebook: "Facebook",
+  instagram: "Instagram",
+  whatsapp: "WhatsApp",
   referral: "Referral",
   other: "Other",
 };
-/** What staff can choose. The form sets the other two itself. */
+/** What staff can choose. The others are set by the form and by connected accounts. */
 export const manualSources = ["walk_in", "phone", "referral", "other"] as const;
+
+export const staffOffersLabel = "Agreed to get offers by email and WhatsApp";
 
 export const statusLabels: Record<EnquiryStatus, string> = { open: "Open", admitted: "Admitted", lost: "Not joining" };
 

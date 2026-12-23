@@ -26,11 +26,15 @@ test("a sealed token opens only with the same secret, and only unchanged", () =>
 
 const message = { name: "Asha", institute: "Bright", slug: "bright" };
 const fee = { ...message, kind: "fee_due" as const, details: { amount: 500000, due_on: "2027-01-04", overdue: true, has_login: false } };
+const offer = {
+  ...message, kind: "offer" as const,
+  details: { offer: "10% off", text: "Join before Monday.\n\nBring a friend.", ends_on: "2027-01-04", stop: "abc" },
+};
 const missed = { ...message, kind: "missed_class" as const, details: { batch: "Morning", held_on: "2027-01-04", has_login: true } };
 
 test("the words sent to WhatsApp fill exactly the gaps of the registered text", () => {
-  for (const item of [fee, missed]) {
-    const { template, words } = whatsappFor(item);
+  for (const item of [fee, missed, offer]) {
+    const { template, words } = whatsappFor(item, "https://lms.test");
     const { text } = Object.values(templates).find(({ name }) => name === template)!;
     expect(Object.keys(words).sort()).toEqual([...text.matchAll(/{{(\w+)}}/g)].map((gap) => gap[1]).sort());
   }
@@ -42,6 +46,15 @@ test("emails link to the site only for people who can sign in", () => {
   expect(overdue.lines[0]).toBe("The fee of ₹5,000 for Asha at Bright was due on 4 Jan 2027.");
   expect(overdue.action).toBeUndefined();
   expect(emailFor(missed, "https://lms.test").action?.url).toBe("https://lms.test/i/bright/attendance");
+});
+
+test("an offer says until when, and how to get no more of them", () => {
+  const mail = emailFor(offer, "https://lms.test");
+  expect(mail.subject).toBe("10% off at Bright");
+  expect(mail.lines).toContain("Bring a friend.");
+  expect(mail.lines.at(-1)).toContain("4 Jan 2027");
+  expect(mail.stopUrl).toBe("https://lms.test/stop/abc");
+  expect(whatsappFor(offer, "https://lms.test").words.link).toBe("https://lms.test/stop/abc");
 });
 
 test("WhatsApp errors become advice, and only passing ones are tried again", async () => {

@@ -10,12 +10,18 @@ Built so far:
   batches with a timetable, teachers and students, topic progress, and notes shared as links.
 - **Enquiries and admission:** walk-ins, public forms with a link and QR code, follow-up
   calls, and admission that carries the details over and invites the student.
+- **Leads:** filled-in forms from Facebook and Instagram ads, and first messages to the institute's
+  WhatsApp Business number, become enquiries by themselves, due for a call the same day.
+- **Offers:** shown on enquiry forms and beside each enquiry they fit, and sent by email and
+  WhatsApp to people who agreed. Every message has a link to stop them.
 - **Fees:** discounts and instalments, payments by cash, UPI, card, bank or cheque, printable
   receipts that can be cancelled but never edited, a list of who has to pay, and a
   collection report by day and month.
 - **Assignments:** a teacher gives work to a batch with files and a private marking guide.
   Students hand in photos, a PDF or a text, and get marks and comments back, or are asked to do
   it again. The deadline can be strict, or late work can be accepted and shown as late.
+- **AI assistant:** reads handed-in work, also handwriting on photos, and suggests marks and comments.
+  The teacher checks them and returns the work. The owner turns it on, and it needs a Claude API key.
 - **Online classes:** a teacher plans classes with their own Zoom, Google Meet or other link, once or
   every week. Students get the link by joining at class time, ask questions, give feedback and
   watch the recording. The teacher sees who joined and marks attendance from that list.
@@ -32,6 +38,8 @@ Built so far:
 - **Overview and spreadsheets:** this month's figures for each branch, downloads of students,
   fees, receipts, attendance, staff times and enquiries, and an import of up to 500 students
   that shows every row before it saves.
+- **Salaries:** monthly pay with extra money and deductions, salary slips that can be cancelled but
+  never edited, and a split of one salary between branches so that each sees its own cost.
 - **Online payment:** students pay fees by UPI, card or net banking through the institute's own
   Razorpay account, staff send a payment link to a parent, and the receipt writes itself.
 - **Subscriptions:** a free trial, plans with a limit on students, and payment to Inveon. An
@@ -76,12 +84,15 @@ Open http://localhost:3000. Without `SMTP_URL`, emails are not sent. They are sa
 | Give and cancel certificates | All | Their own branch | No | Open and share their own |
 | Student attendance | All | Their own branch | Their batches | Mark and see their own |
 | Staff times | All | Their own branch, not themselves | Record and see their own | No |
+| Set pay, prepare and pay salaries | All | Teachers in their own branch | See their own slips | No |
+| Divide a salary between branches | Yes | See their branch's part | No | No |
+| Make and send offers | All | Their own branch | No | No |
+| Ask the AI assistant to check work | All | Their own branch | Their batches | No |
 | Import students, download reports | All | Their own branch | No | No |
 | See sent messages, try one again | All | Their own branch | No | No |
-| Set up reminders and WhatsApp | Yes | No | No | No |
+| Set up reminders, WhatsApp, Meta leads and the AI assistant | Yes | No | No | No |
 | See the activity record | All | Their own branch | No | No |
 | Change institute settings | Yes | No | No | No |
-
 | Turn on online payment, choose a plan | Yes | No | No | No |
 | Pay fees online, or make a payment link | Make links | Make links in their own branch | No | Pay their own |
 
@@ -101,9 +112,10 @@ PostgreSQL enforces the table above itself, using row-level security in
 - `lms_auth` handles sign-in and cannot see institute data.
 
 The public enquiry form uses `asVisitor(...)`. A visitor can read no table, and reaches the
-data only through the functions `get_enquiry_form` and `submit_enquiry`. The reminder sender
+data only through functions such as `get_enquiry_form` and `submit_enquiry`. The reminder sender
 works the same way, through `queue_messages`, `claim_messages` and `finish_message`, and so do
-online payments, through `claim_online_payments` and `settle_online_payment`.
+online payments, through `claim_online_payments` and `settle_online_payment`,
+leads, through `claim_leads` and `finish_lead`, and AI checks, through `claim_checks` and `finish_check`.
 
 ## How online payments are confirmed
 
@@ -122,6 +134,17 @@ policies, attach the `record_change` trigger, and add tests like those in `tests
 read policies with a set, such as `batch_id in (select app_private.visible_batches())`, because
 a check that runs once per row is slow on large tables. A test fails if a table has no
 row-level security.
+
+## How leads and AI checks work
+
+Meta calls `/api/leads/<code>` for each new lead. The app checks Meta's signature with the institute's
+app secret, saves the call, and fetches the answers from Meta a moment later with the page's token.
+What cannot become an enquiry, such as a form without a phone number, is listed on the Enquiries page.
+`src/lib/meta.ts` is the only file that knows Meta.
+
+A teacher's request for an AI check waits in `work_checks` until the timer sends the work to the Claude
+API, in `src/lib/ai-checks.ts`. The student's name is not sent. The answer is only a suggestion: marks
+are saved when the teacher returns the work.
 
 ## Checks
 
@@ -149,7 +172,7 @@ ports 22, 80 and 443 should be open to the internet.
    bash <(curl -fsSL https://raw.githubusercontent.com/Inveon-Technologies/lms/main/deploy/install.sh)
    ```
 
-3. Keep a copy of `/opt/lms/deploy/.env` in a password manager. The optional Razorpay and Google keys
+3. Keep a copy of `/opt/lms/deploy/.env` in a password manager. The optional Razorpay, Claude and Google keys
    go in that file too.
 4. Sign up on the site, confirm the email, then add yourself as Inveon staff:
    `docker compose -f /opt/lms/deploy/compose.yaml run --rm migrate npm run inveon:staff -- add you@example.com`
@@ -162,10 +185,10 @@ changed first, and the old version keeps running if that fails.
 
 Keep these in mind on any other kind of hosting:
 
-- The app must run all the time, because it looks for reminders to send and payments to check
-  every minute. Several copies can run at once: each takes different ones.
+- The app must run all the time, because it looks for reminders, payments, leads and AI
+  checks every minute. Several copies can run at once: each takes different ones.
 - The proxy in front must set `X-Forwarded-For` itself, because sign-in limits depend on it.
-- Keep `AUTH_SECRET` the same. It protects the saved WhatsApp tokens and Razorpay secrets, so after
+- Keep `AUTH_SECRET` the same. It protects the saved WhatsApp and Facebook tokens and Razorpay secrets, so after
   a change each institute has to enter them again.
 
 Never edit a migration that has already run on a live database. Add a new file instead.

@@ -21,11 +21,11 @@ export default async function InstituteLayout({ children, params }: LayoutProps<
         to("Batches"), ...only(isStaff, "Courses"), to("Classes"), to("Attendance"), to("Assignments"), to("Quizzes"), ...only(isStudent, "Progress"),
       ],
     },
-    { title: "Students and fees", links: only(canManagePeople, "Enquiries", "Admissions", "Fees", "Messages") },
+    { title: "Students and fees", links: only(canManagePeople, "Enquiries", "Offers", "Admissions", "Fees", "Messages") },
     {
       title: "Institute",
       links: [
-        ...only(isStudent && !canManagePeople, "Fees"), to("Branches"), ...only(canManagePeople, "People", "Reports", "Activity"), ...only(isOwner, "Subscription", "Settings"),
+        ...only(isStudent && !canManagePeople, "Fees"), to("Branches"), ...only(canManagePeople, "People"), ...only(isStaff, "Salaries"), ...only(canManagePeople, "Reports", "Activity"), ...only(isOwner, "Subscription", "Settings"),
       ],
     },
   ].filter(({ links }) => links.length > 0);

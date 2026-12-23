@@ -5,7 +5,7 @@ import { Card, Notice, PageTitle } from "@/components/ui";
 import { asUser } from "@/db";
 import { requireManager } from "@/lib/access";
 import { loadChoices } from "@/lib/choices";
-import { manualSources, sourceLabels } from "@/lib/enquiries";
+import { manualSources, sourceLabels, staffOffersLabel } from "@/lib/enquiries";
 import { today } from "@/lib/teaching";
 import { createEnquiry } from "../actions";
 
@@ -24,7 +24,7 @@ export default async function NewEnquiryPage({ params }: PageProps<"/i/[slug]/en
           <Notice tone="info">Add a branch first. Every enquiry belongs to a branch.</Notice>
         ) : (
           <ActionForm action={createEnquiry.bind(null, slug)} submit="Save enquiry">
-            <EnquiryFields courses={courseList} messageLabel="Notes" />
+            <EnquiryFields courses={courseList} messageLabel="Notes" offersLabel={staffOffersLabel} />
             <div className="grid gap-4 sm:grid-cols-3">
               <FormSelect label="How did they reach you?" name="source" required defaultValue="walk_in">
                 {manualSources.map((source) => (

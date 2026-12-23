@@ -91,7 +91,7 @@ export default async function ReminderSettingsPage({ params }: PageProps<"/i/[sl
             <ol className="list-decimal space-y-3 pl-5 text-stone-700">
               <li>Add your number to the WhatsApp Business Platform in your Meta Business account.</li>
               <li>
-                In WhatsApp Manager, create these two texts. Choose the category Utility and named variables, and copy the name
+                In WhatsApp Manager, create these texts with named variables. Choose the category Marketing for the offer and Utility for the others, and copy the name
                 and words exactly:
                 {Object.values(templates).map(({ name, text }) => (
                   <span key={name} className="mt-2 block rounded-md bg-stone-100 p-3 text-sm">
@@ -101,7 +101,7 @@ export default async function ReminderSettingsPage({ params }: PageProps<"/i/[sl
                 ))}
               </li>
               <li>Create a permanent access token for a system user who may send WhatsApp messages.</li>
-              <li>Enter the details here when Meta has approved both texts.</li>
+              <li>Enter the details here when Meta has approved the texts.</li>
             </ol>
           </details>
           <ActionForm action={connectWhatsapp.bind(null, slug)} submit="Save WhatsApp">

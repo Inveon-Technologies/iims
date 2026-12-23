@@ -1,15 +1,16 @@
 import type { Metadata } from "next";
-import { and, desc, eq, ne } from "drizzle-orm";
+import { and, asc, desc, eq, ne } from "drizzle-orm";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ActionForm, FormField, FormSelect, FormTextArea } from "@/components/action-form";
 import { EnquiryFields } from "@/components/enquiry-fields";
 import { Badge, Button, ButtonLink, Card, Notice, PageTitle } from "@/components/ui";
 import { asUser } from "@/db";
-import { admissions, branches, courses, enquiries, enquiryCallLog } from "@/db/schema";
+import { admissions, branches, courses, enquiries, enquiryCallLog, offers } from "@/db/schema";
 import { requireId, requireManager } from "@/lib/access";
 import { loadChoices } from "@/lib/choices";
-import { outcomeLabels, sourceLabels, statusLabels } from "@/lib/enquiries";
+import { outcomeLabels, sourceLabels, staffOffersLabel, statusLabels } from "@/lib/enquiries";
+import { fitsEnquiry, isOpenOffer } from "@/lib/offers";
 import { formatDay, today } from "@/lib/teaching";
 import { recordCall, reopenEnquiry, updateEnquiry } from "../actions";
 
@@ -20,6 +21,7 @@ export default async function EnquiryPage({ params }: PageProps<"/i/[slug]/enqui
   const access = await requireManager(slug);
   const { user, institute } = access;
   requireId(enquiryId);
+  const { date } = today(institute.timezone);
   const data = await asUser(user.id, async (tx) => {
     const [found] = await tx
       .select({ enquiry: enquiries, branch: branches.name, course: courses })
@@ -53,10 +55,15 @@ export default async function EnquiryPage({ params }: PageProps<"/i/[slug]/enqui
           .where(eq(admissions.enquiryId, enquiryId))
       )[0],
       courseList: (await loadChoices(tx, access)).courseList,
+      offerList: await tx
+        .select({ id: offers.id, name: offers.name, endsOn: offers.endsOn })
+        .from(offers)
+        .where(and(eq(offers.instituteId, institute.id), isOpenOffer(date), fitsEnquiry(found.enquiry)))
+        .orderBy(asc(offers.endsOn)),
     };
   });
   if (!data) notFound();
-  const { enquiry, branch, course, calls, samePhone, admission } = data;
+  const { enquiry, branch, course, calls, samePhone, admission, offerList } = data;
   // A closed course stays in the list for the enquiry that already has it.
   const courseList =
     course && !data.courseList.some((entry) => entry.id === course.id) ? [...data.courseList, course] : data.courseList;
@@ -116,13 +123,29 @@ export default async function EnquiryPage({ params }: PageProps<"/i/[slug]/enqui
               </form>
             )}
           </Card>
+          {enquiry.status === "open" && offerList.length > 0 && (
+            <Card>
+              <h2 className="mb-1 text-lg font-bold">Offers to mention</h2>
+              <p className="text-sm text-stone-600">
+                {enquiry.offersOk ? "Agreed to get offers by message." : "Has not agreed to get offers by message, so tell them on the call."}
+              </p>
+              <ul className="mt-2 divide-y divide-stone-200">
+                {offerList.map((offer) => (
+                  <li key={offer.id} className="py-2">
+                    <Link href={`${base}/offers/${offer.id}`} className="font-medium underline">{offer.name}</Link>
+                    <p className="text-sm text-stone-600">Until {formatDay(offer.endsOn)}</p>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          )}
           {enquiry.status === "open" && (
             <Card>
               <details className="-my-2.5">
                 <summary className="cursor-pointer py-2.5 font-semibold">Correct the details</summary>
                 <div className="mt-2">
                   <ActionForm action={updateEnquiry.bind(null, slug, enquiry.id)} submit="Save details">
-                    <EnquiryFields courses={courseList} enquiry={enquiry} messageLabel="Notes" />
+                    <EnquiryFields courses={courseList} enquiry={enquiry} messageLabel="Notes" offersLabel={staffOffersLabel} />
                   </ActionForm>
                 </div>
               </details>
@@ -147,7 +170,7 @@ export default async function EnquiryPage({ params }: PageProps<"/i/[slug]/enqui
                     label="Next call on"
                     name="nextCallOn"
                     type="date"
-                    min={today(institute.timezone).date}
+                    min={date}
                     hint="Not needed if they are not interested"
                   />
                 </div>

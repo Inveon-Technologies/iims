@@ -2,7 +2,9 @@ import "server-only";
 import { sql } from "drizzle-orm";
 import { asVisitor } from "@/db";
 import type { MessageChannel, MessageKind } from "@/db/schema";
+import { checkWork } from "./ai-checks";
 import { env } from "./env";
+import { checkLeads } from "./leads";
 import { logError } from "./log-error";
 import { sendMail } from "./mail";
 import { emailFor, whatsappFor } from "./message-text";
@@ -46,7 +48,7 @@ async function deliver(message: Waiting): Promise<string | null> {
   const to = whatsappNumber(message.recipient);
   if (!to) throw new SendProblem("This is not a full phone number.");
   return sendWhatsapp({
-    apiUrl: WHATSAPP_API_URL, token, phoneId: message.phone_id, language: message.language ?? "en", to, ...whatsappFor(message),
+    apiUrl: WHATSAPP_API_URL, token, phoneId: message.phone_id, language: message.language ?? "en", to, ...whatsappFor(message, APP_URL),
   });
 }
 
@@ -82,17 +84,23 @@ async function runReminders() {
 
 const store = globalThis as typeof globalThis & { lmsReminders?: boolean };
 
+const jobs: [failed: string, run: () => Promise<void>][] = [
+  ["Reminders could not run", runReminders],
+  ["Payments could not be checked", checkOpenPayments],
+  ["Leads could not be fetched", checkLeads],
+  ["Work could not be checked", checkWork],
+];
+
 /** Runs in every copy of the app. The database makes sure that each message goes to one of them. */
 export function startReminders() {
   if (store.lmsReminders) return;
   store.lmsReminders = true;
-  const tick = async () => {
-    // Side by side, so that neither waits for the other or stops with it.
-    await Promise.all([
-      runReminders().catch((error) => logError("Reminders could not run", error)),
-      checkOpenPayments().catch((error) => logError("Payments could not be checked", error)),
-    ]);
-    setTimeout(tick, env().REMINDER_SECONDS * 1000).unref();
-  };
-  void tick();
+  // Each job has its own clock, so that none waits for a slow one or stops with it.
+  for (const [failed, run] of jobs) {
+    const tick = async () => {
+      await run().catch((error) => logError(failed, error));
+      setTimeout(tick, env().REMINDER_SECONDS * 1000).unref();
+    };
+    void tick();
+  }
 }

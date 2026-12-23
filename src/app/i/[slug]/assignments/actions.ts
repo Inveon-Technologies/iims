@@ -5,11 +5,13 @@ import { and, asc, eq, ne, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { notFound, redirect } from "next/navigation";
 import { asUser } from "@/db";
-import type { Transaction } from "@/db/as-user";
+import { databaseError, type Transaction } from "@/db/as-user";
 import { assignmentGuides, assignments, batches, submissions } from "@/db/schema";
 import { requireId, requireInstitute } from "@/lib/access";
+import { env } from "@/lib/env";
 import { refused, splitMoment } from "@/lib/assignments";
 import { answerForm, assignmentForm, formValues, invalid, markForm, redoForm, type FormState } from "@/lib/forms";
+import { rejected } from "@/lib/rejected";
 
 const refresh = (slug: string) => revalidatePath(`/i/${slug}`, "layout");
 const taken: Parameters<typeof refused>[2] = {
@@ -169,4 +171,25 @@ export async function askAgain(
   const parsed = redoForm.safeParse(values);
   if (!parsed.success) return invalid(parsed.error, values);
   return mark(slug, id, membershipId, seen, values, null, parsed.data.feedback);
+}
+
+const checkProblems: Record<string, string> = {
+  ai_off: "The AI assistant is turned off. The owner can turn it on in the settings.",
+  ai_limit: "Your institute has used all checks of this month. You can still give marks yourself.",
+};
+
+/** Asks the assistant to look at one student's work, or at all work that waits for marks. */
+export async function checkWithAi(slug: string, id: string, membershipId: string | null): Promise<FormState> {
+  const { user } = await requireInstitute(slug);
+  requireId(id);
+  if (membershipId !== null) requireId(membershipId);
+  try {
+    await asUser(user.id, (tx) => tx.execute(sql`select request_checks(${id}, ${membershipId}, ${env().AI_CHECKS_PER_MONTH})`));
+  } catch (error) {
+    const problem = checkProblems[databaseError(error)?.message ?? ""];
+    if (problem) return { error: problem };
+    return rejected(error, {});
+  }
+  refresh(slug);
+  return {};
 }

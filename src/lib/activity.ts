@@ -54,6 +54,9 @@ const fieldLabels: Record<string, string> = {
   wrong_marks: "marks for wrong answers",
   shuffle: "order of questions",
   auto_release: "rule about results",
+  offers_ok: "choice about offers",
+  details: "details",
+  on_form: "place on the form",
 };
 
 const feeLabels: Record<string, string> = {
@@ -124,6 +127,14 @@ export function describeChange({ action, entityType, changes, subject, context }
         return `gave ${changes.name} the certificate ${changes.number} for ${changes.course_name}.`;
       case "live_class":
         return `planned the class ${changes.name}.`;
+      case "staff_pay":
+        return `set the salary of ${subject} to ${formatMoney(Number(changes.monthly_paise))} a month.`;
+      case "offer":
+        return `made the offer ${subject}.`;
+      case "lead_account":
+        return `connected ${subject} for leads.`;
+      case "ai_settings":
+        return `turned ${changes.is_on ? "on" : "off"} the AI assistant.`;
       case "batch_note":
         return `shared the note ${changes.title} with the batch ${context}.`;
     }
@@ -141,6 +152,8 @@ export function describeChange({ action, entityType, changes, subject, context }
     if (entityType === "course" || entityType === "batch" || entityType === "enquiry_form") {
       return `${active ? "reopened" : "closed"} the ${entityType.replace("_", " ")} ${subject}.`;
     }
+    if (entityType === "offer") return `${active ? "brought back" : "ended"} the offer ${subject}.`;
+    if (entityType === "lead_account") return `${active ? "turned on" : "turned off"} the leads from ${subject}.`;
     if (entityType === "live_class") return `${active ? "brought back" : "cancelled"} the class ${subject}.`;
     if (entityType === "assignment" || entityType === "quiz") return `${active ? "brought back" : "removed"} the ${entityType} ${subject}.`;
     if (entityType === "chapter" || entityType === "topic") return `removed the ${entityType} ${subject} from ${context}.`;
@@ -173,6 +186,17 @@ export function describeChange({ action, entityType, changes, subject, context }
     const marks = newValue(changes.marks);
     return marks === null ? `took back the marks of ${subject} to ask for the work again.` : `corrected the marks of ${subject} to ${marks}.`;
   }
+  if (entityType === "staff_pay") {
+    const monthly = newValue(changes.monthly_paise);
+    if (monthly === undefined) return `changed how the branches share the salary of ${subject}.`;
+    return `changed the salary of ${subject} to ${formatMoney(Number(monthly))} a month.`;
+  }
+  if (entityType === "salary") {
+    if (newValue(changes.status) === "cancelled") return `cancelled a salary slip of ${subject}. Reason: ${newValue(changes.cancel_reason)}`;
+    return `paid the salary of ${subject}, slip ${newValue(changes.slip_no)}.`;
+  }
+  if (entityType === "ai_settings") return `turned ${newValue(changes.is_on) ? "on" : "off"} the AI assistant.`;
+  if (entityType === "lead_account") return `changed where the leads from ${subject} go.`;
   if (entityType === "certificate") return `cancelled a certificate of ${subject}.`;
   if (entityType === "paper_result") {
     const marks = newValue(changes.marks);
