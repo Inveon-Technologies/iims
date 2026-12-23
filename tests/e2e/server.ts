@@ -56,6 +56,8 @@ const server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "star
     ANTHROPIC_API_URL: `http://127.0.0.1:${claudePort}`,
     ANTHROPIC_API_KEY: "test-key",
     REMINDER_SECONDS: "1",
+    // Any address that answers will do.
+    ANDROID_APP_URL: `http://localhost:${port}/api/health`,
   },
 });
 

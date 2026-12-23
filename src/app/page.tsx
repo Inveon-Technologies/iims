@@ -70,6 +70,7 @@ export default async function HomePage() {
         <span className="flex flex-wrap gap-x-4">
           <Link href="/account" className="inline-flex min-h-11 items-center text-sm text-stone-700 underline">My account</Link>
           <Link href="/account/security" className="inline-flex min-h-11 items-center text-sm text-stone-700 underline">Sign-in and data</Link>
+          {!isApp && <Link href="/app" className="inline-flex min-h-11 items-center text-sm text-stone-700 underline">Android app</Link>}
         </span>
         <SignOutButton />
       </div>

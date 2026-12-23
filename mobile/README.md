@@ -10,6 +10,27 @@ One app for both, made with Expo (React Native). It shows the site of IIMS (Inve
 
 Most changes to the site need no new app. A new app is needed only when something in this folder changes.
 
+## Give teachers and students the Android app, without the Play Store
+
+GitHub builds one app for everybody and the site's page `/app` offers it for download, with the steps to install it.
+Set this up once, when the site is online:
+
+1. In GitHub, open Settings, **Secrets and variables**, Actions, **Variables**. Add `SITE_URL` with the address of the
+   site, such as `https://iims.example.com`.
+2. Run `mobile/create-signing-key.sh` on the server, or on any computer with `openssl`. It shows the secret
+   `APP_SIGNING_KEY` to add on the same page, under **Secrets**. Keep a copy of the key in a password manager.
+3. Open **Actions**, **Android app (APK)**, **Run workflow**. After about ten minutes, the app is on `/app`.
+
+From then on, each change to this folder that reaches `main` publishes a new version by itself. People download it again
+from the same page and stay signed in. If the address of the site changes, change `SITE_URL` and run the workflow again.
+
+- Notifications also need Expo and Firebase, see below. Then add the variable `EXPO_PROJECT_ID` and the secret
+  `GOOGLE_SERVICES_JSON`, which holds the whole text of that file.
+- Google is starting to check who makes the apps that are installed outside the Play Store. It began in four countries in
+  September 2026 and goes worldwide from 2027. Register the company and this app in the
+  [Android Developer Console](https://developer.android.com/developer-verification) before then, or installing gets hard.
+- The Play Store version may have another key. Someone who changes to it then removes this app first.
+
 ## Try a test version
 
 Each pull request that changes this folder builds an Android app. Open the **Phone app** check on GitHub,

@@ -115,3 +115,15 @@ test("the phone app signs in, scans with a fingerprint, gets notifications and d
   await fillSignUp(app, "Tara Again", mail("tara"));
   await expect(app.getByText("You are not part of an institute yet.")).toBeVisible();
 });
+
+test("the page with the Android app offers the download, and the app itself does not", async ({ page }, info) => {
+  await page.goto("/sign-in");
+  await page.getByRole("link", { name: "Get the Android app" }).click();
+  await expect(page.getByRole("link", { name: "Download the app" })).toHaveAttribute("href", /\/api\/health$/);
+  await expectNoOverflow(page);
+  if (process.env.SCREENSHOTS) await page.screenshot({ path: `${process.env.SCREENSHOTS}/app-${info.project.name}.png`, fullPage: true });
+  await asApp(page, `download-${info.project.name}`);
+  await page.goto("/sign-in");
+  await expect(page.getByRole("button", { name: "Sign in" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Get the Android app" })).toHaveCount(0);
+});

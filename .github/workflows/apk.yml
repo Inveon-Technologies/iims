@@ -1,0 +1,94 @@
+# Builds the Android app for teachers and students, and publishes it where the site's page /app downloads it.
+# It needs the variable SITE_URL and the secret APP_SIGNING_KEY. See mobile/README.md.
+name: Android app (APK)
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [mobile/**, .github/workflows/apk.yml]
+  # Only tries it, with a key that is thrown away. Nothing is published.
+  pull_request:
+    paths: [.github/workflows/apk.yml, mobile/create-signing-key.sh]
+permissions:
+  contents: write
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      SITE_URL: ${{ github.event_name == 'pull_request' && 'https://iims.example.com' || vars.SITE_URL }}
+      # Android installs an update only when this number is higher.
+      APP_BUILD: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the settings
+        id: settings
+        env:
+          APP_SIGNING_KEY: ${{ secrets.APP_SIGNING_KEY }}
+        run: |
+          key="$RUNNER_TEMP/signing.pem"
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            mobile/create-signing-key.sh > /dev/null
+            APP_SIGNING_KEY=$(cat mobile/signing-key.txt)
+          fi
+          problem=
+          [[ "$SITE_URL" =~ ^https://[A-Za-z0-9.-]+/?$ ]] || problem="Set the repository variable SITE_URL to the address of the site, such as https://iims.example.com."
+          [ -n "$APP_SIGNING_KEY" ] || problem="$problem Set the secret APP_SIGNING_KEY. mobile/create-signing-key.sh makes it."
+          if [ -n "$problem" ]; then
+            echo "The app was not built. $problem" >> "$GITHUB_STEP_SUMMARY"
+            echo "::warning::The app was not built. $problem"
+            # Until the settings are there, a change to the app is no reason for a red cross.
+            [ "$GITHUB_EVENT_NAME" = push ] && exit 0 || exit 1
+          fi
+          umask 077
+          base64 -d <<< "$APP_SIGNING_KEY" > "$key"
+          openssl pkcs8 -topk8 -nocrypt -outform DER -in "$key" -out "$RUNNER_TEMP/signing.pk8"
+          openssl x509 -in "$key" -out "$RUNNER_TEMP/signing.crt"
+          echo "ready=yes" >> "$GITHUB_OUTPUT"
+      - if: steps.settings.outputs.ready
+        uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: mobile/package-lock.json }
+      - if: steps.settings.outputs.ready
+        uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - if: steps.settings.outputs.ready
+        name: Build the app
+        working-directory: mobile
+        env:
+          # Optional, from Firebase: the whole text of google-services.json, for notifications.
+          GOOGLE_SERVICES: ${{ secrets.GOOGLE_SERVICES_JSON }}
+          EXPO_PROJECT_ID: ${{ vars.EXPO_PROJECT_ID }}
+        run: |
+          [ -z "$GOOGLE_SERVICES" ] || printf %s "$GOOGLE_SERVICES" > google-services.json
+          [ -n "$EXPO_PROJECT_ID" ] || unset EXPO_PROJECT_ID
+          npm ci
+          npx expo prebuild --platform android --no-install
+          cd android && ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=armeabi-v7a,arm64-v8a
+      - if: steps.settings.outputs.ready
+        name: Sign the app
+        run: |
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)
+          "$tools/apksigner" sign --key "$RUNNER_TEMP/signing.pk8" --cert "$RUNNER_TEMP/signing.crt" \
+            --out iims.apk mobile/android/app/build/outputs/apk/release/app-release.apk
+          "$tools/aapt2" dump badging iims.apk | grep -E "^(package|native-code)"
+          "$tools/aapt2" dump xmltree iims.apk --file AndroidManifest.xml | grep -F "$(sed -E 's|https://([^/]+)/?|\1|' <<< "$SITE_URL")" > /dev/null
+          "$tools/apksigner" verify --print-certs iims.apk | tee certificates.txt
+          want=$(openssl x509 -in "$RUNNER_TEMP/signing.crt" -noout -fingerprint -sha256 | cut -d= -f2 | tr -d : | tr A-F a-f)
+          grep -q "$want" certificates.txt
+      - if: steps.settings.outputs.ready && github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v4
+        with: { name: iims-apk-trial, path: iims.apk }
+      - if: steps.settings.outputs.ready && github.event_name != 'pull_request' && github.ref_name == 'main'
+        name: Publish the app
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          notes="The Android app of IIMS for $SITE_URL, build $APP_BUILD. Open $SITE_URL/app on the phone to install it."
+          gh release view android-app > /dev/null 2>&1 ||
+            gh release create android-app --latest=false --title "Android app" --notes "$notes"
+          gh release upload android-app iims.apk --clobber
+          gh release edit android-app --notes "$notes"
+          echo "The app is ready. Send people to $SITE_URL/app" >> "$GITHUB_STEP_SUMMARY"

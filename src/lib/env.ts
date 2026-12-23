@@ -22,6 +22,8 @@ const schema = z.object({
   // Proof for Apple and Google that the phone app belongs to this site, so that links open in it.
   APP_ID: z.string().default("com.inveontechnologies.iims"),
   APPLE_TEAM_ID: optional,
+  // Where the page /app gets the Android app. .github/workflows/apk.yml puts it there.
+  ANDROID_APP_URL: z.url().default("https://github.com/Inveon-Technologies/iims/releases/download/android-app/iims.apk"),
   ANDROID_CERTIFICATES: optional,
   // Facebook and Instagram leads. Each institute saves its own page and token.
   META_API_URL: z.url().default("https://graph.facebook.com/v26.0"),
