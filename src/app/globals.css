@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@source not "../../mobile";
 @import "@fontsource-variable/figtree/index.css";
 
 /* The look of the whole app: deep pine, white, and marigold for what needs attention. */

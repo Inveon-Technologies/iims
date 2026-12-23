@@ -5,12 +5,13 @@ import { AuthShell } from "@/components/auth-shell";
 import { Notice } from "@/components/ui";
 import { getUser } from "@/lib/access";
 import { env } from "@/lib/env";
+import { inApp } from "@/lib/in-app";
 import { safePath } from "@/lib/paths";
 
 export const metadata: Metadata = { title: "Sign in" };
 
 export default async function SignInPage({ searchParams }: PageProps<"/sign-in">) {
-  const { next, reset } = await searchParams;
+  const { next, reset, deleted } = await searchParams;
   const target = safePath(next);
   if (await getUser()) redirect(target);
   return (
@@ -20,7 +21,12 @@ export default async function SignInPage({ searchParams }: PageProps<"/sign-in">
           <Notice tone="success">Your new password is saved. Sign in to continue.</Notice>
         </div>
       )}
-      <SignInForm next={target} google={Boolean(env().GOOGLE_CLIENT_ID)} />
+      {deleted && (
+        <div className="mb-4">
+          <Notice tone="success">Your account is deleted.</Notice>
+        </div>
+      )}
+      <SignInForm next={target} google={Boolean(env().GOOGLE_CLIENT_ID) && !(await inApp())} />
     </AuthShell>
   );
 }

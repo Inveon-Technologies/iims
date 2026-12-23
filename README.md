@@ -51,6 +51,8 @@ Built so far:
   never edited, and a split of one salary between branches so that each sees its own cost.
 - **Online payment:** students pay fees by UPI, card or net banking through the institute's own
   Razorpay account, staff send a payment link to a parent, and the receipt writes itself.
+- **Phone app:** the site as an app for Android and iPhone, with a scanner for attendance codes, the phone's
+  fingerprint or face lock, and notifications about fees, missed classes and calls. See `mobile/README.md`.
 - **Courses on sale:** a public page for each batch on sale at `/learn/<institute>`. Whoever pays joins the batch at once.
 - **Subscriptions:** a free trial, plans with a limit on students, branches and files, and payment to Inveon with an invoice. An
   institute that runs out keeps its data and daily work, and only cannot add students.
@@ -149,6 +151,20 @@ read policies with a set, such as `batch_id in (select app_private.visible_batch
 a check that runs once per row is slow on large tables. A test fails if a table has no
 row-level security.
 
+## How the phone app works
+
+The app in `mobile/` shows this site, so a change here is in the app at once, without a new version in the
+stores. It adds `window.InveonApp` to each page, which `src/lib/phone-app.ts` describes, and pages use it when it
+is there. `inApp()` in `src/lib/in-app.ts` tells the server that a page is open in the app. Use it to hide what
+Apple and Google do not allow there: buying digital things, such as a subscription or an online course, without
+their own payment system. Fees for classes at a branch may be paid in the app.
+
+A reminder that is written down for someone with the app also gets a row for channel `push`, by a database trigger.
+It goes through Expo's notification service, names no amounts and no people, and opens the right page.
+
+Anyone can delete their account at `/account`. The login and personal details go at once, and the institute keeps its
+own records, such as receipts and marks.
+
 ## How leads and AI checks work
 
 Meta calls `/api/leads/<code>` for each new lead. The app checks Meta's signature with the institute's
@@ -176,6 +192,7 @@ code to copy. Without JSON the visitor lands on the thank-you page.
 | --- | --- |
 | `npm run lint` and `npm run typecheck` | Code checks |
 | `npm test` | Unit tests, and tests that try to cross every data boundary |
+| `npm test` in `mobile/` | Rules of the phone app |
 | `npm run build && npm run test:e2e` | Real browser tests, on desktop and phone sizes |
 
 Tests create their own databases and remove them. They need an admin user on the database

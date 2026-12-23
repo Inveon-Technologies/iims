@@ -7,6 +7,7 @@ import { ButtonLink, Card } from "@/components/ui";
 import { asUser } from "@/db";
 import { batchMembers } from "@/db/schema";
 import { getUser } from "@/lib/access";
+import { inApp } from "@/lib/in-app";
 import { findShop, type CourseOnSale } from "@/lib/course-shop";
 import { formatMoney } from "@/lib/money";
 import { formatDay, formatDays, formatTimes } from "@/lib/teaching";
@@ -27,6 +28,8 @@ export default async function CourseForSalePage({ params }: Props) {
   const [course] = shop?.courses ?? [];
   if (!shop || !course) notFound();
   const user = await getUser();
+  // Apple and Google ask that courses are not sold in the app.
+  const isApp = await inApp();
   const isStudent = !!user && (await asUser(user.id, (tx) =>
     tx.select({ id: batchMembers.id }).from(batchMembers).where(and(eq(batchMembers.batchId, course.batch_id), eq(batchMembers.isActive, true))).limit(1),
   )).length > 0;
@@ -59,6 +62,8 @@ export default async function CourseForSalePage({ params }: Props) {
             </>
           ) : course.left === 0 ? (
             <p>This course is full.{shop.phone && ` Call us on ${shop.phone} to hear about the next one.`}</p>
+          ) : isApp ? (
+            <p>Courses cannot be bought in the app.</p>
           ) : (
             <Buy slug={slug} code={code} price={course.price} takesMoney={shop.takes_money} phone={shop.phone} name={user?.name} />
           )}

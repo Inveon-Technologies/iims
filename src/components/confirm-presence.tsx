@@ -3,6 +3,7 @@
 import { startAuthentication, startRegistration } from "@simplewebauthn/browser";
 import { useEffect, useRef, useState } from "react";
 import type { Confirmation } from "@/app/i/[slug]/attendance/actions";
+import { usePhoneApp } from "@/lib/phone-app";
 import type { PhoneLockOptions } from "@/lib/phone-lock";
 import { Button, Card, Notice } from "./ui";
 
@@ -18,6 +19,8 @@ const findLocation = () =>
       () => resolve(null),
       { enableHighAccuracy: true, timeout: 10_000, maximumAge: 0 },
     );
+    // The limit above starts only once the phone has allowed the question, and some phones never answer it.
+    setTimeout(() => resolve(null), 30_000);
   });
 
 /** The last step after scanning: a live selfie, or the fingerprint lock of the phone. */
@@ -32,6 +35,10 @@ export function ConfirmPresence({
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<Result>({});
   const video = useRef<HTMLVideoElement>(null);
+  const app = usePhoneApp();
+  // A fingerprint works only where it was set up: in our app, or in the browser.
+  const isElsewhere = app ? Boolean(lock.known) : Boolean(lock.appKey);
+  const isKnown = Boolean(lock.known ?? lock.appKey);
 
   useEffect(() => {
     if (video.current) video.current.srcObject = camera;
@@ -43,11 +50,11 @@ export function ConfirmPresence({
     try {
       setCamera(await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" }, audio: false }));
     } catch {
-      setResult({ error: "The camera could not be opened. Allow it in the browser, or use your fingerprint." });
+      setResult({ error: "The camera could not be opened. Allow it in the settings, or use your fingerprint." });
     }
   }
 
-  async function send(proof: () => Promise<Pick<Confirmation, "selfie" | "setup" | "known">>, problem: string) {
+  async function send(proof: () => Promise<Omit<Confirmation, "location">>, problem: string) {
     setBusy(true);
     setResult({});
     let ready;
@@ -97,24 +104,32 @@ export function ConfirmPresence({
       ) : (
         <>
           <Button className="w-full" disabled={busy} onClick={openCamera}>Confirm with a selfie</Button>
-          <Button
+          {!isElsewhere && <Button
             className="w-full"
             variant="secondary"
             disabled={busy}
             onClick={() =>
               send(
-                async () =>
-                  lock.known
+                async () => {
+                  if (app) return { app: await app.fingerprint({ challenge: lock.challenge, key: lock.appKey }) };
+                  return lock.known
                     ? { known: await startAuthentication({ optionsJSON: lock.known }) }
-                    : { setup: await startRegistration({ optionsJSON: lock.setup! }) },
-                lock.known
+                    : { setup: await startRegistration({ optionsJSON: lock.setup! }) };
+                },
+                isKnown
                   ? "The fingerprint was not confirmed. Use the phone you set up before, or confirm with a selfie."
                   : "The fingerprint lock could not be set up on this phone. Confirm with a selfie instead.",
               )
             }
           >
-            {busy ? "Please wait…" : lock.known ? "Confirm with your fingerprint" : "Set up fingerprint on this phone"}
-          </Button>
+            {busy ? "Please wait…" : isKnown ? "Confirm with your fingerprint" : "Set up fingerprint on this phone"}
+          </Button>}
+          {isElsewhere && (
+            <p className="text-sm text-stone-600">
+              Your fingerprint is set up {app ? "in the browser of a phone" : "in the Inveon LMS app"}. Confirm with a selfie here, or ask
+              your branch admin to allow a new phone.
+            </p>
+          )}
         </>
       )}
       <p className="text-sm text-stone-600">

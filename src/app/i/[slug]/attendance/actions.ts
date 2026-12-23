@@ -14,7 +14,7 @@ import { requireId, requireArea, requireInstitute, requireManager } from "@/lib/
 import { env } from "@/lib/env";
 import { formValues, invalid, leaveForm, punchForm, type FormState } from "@/lib/forms";
 import { isValidTicket, type Place } from "@/lib/live-code";
-import { checkKnown, checkSetup } from "@/lib/phone-lock";
+import { checkAppKnown, checkAppSetup, checkKnown, checkSetup, type AppSignature } from "@/lib/phone-lock";
 import { rejected } from "@/lib/rejected";
 
 const refresh = (slug: string) => revalidatePath(`/i/${slug}`, "layout");
@@ -41,6 +41,8 @@ export type Confirmation = {
   selfie?: string;
   setup?: RegistrationResponseJSON;
   known?: AuthenticationResponseJSON;
+  /** From the fingerprint lock of our phone app. */
+  app?: AppSignature;
   location: { latitude: number; longitude: number; accuracy: number } | null;
 };
 
@@ -51,7 +53,19 @@ const locationShape = z
     accuracy: z.number().nonnegative().transform((value) => Math.min(Math.round(value), 1_000_000)),
   })
   .nullable();
+const appShape = z.object({
+  id: z.string().regex(/^app:[0-9a-f-]{36}$/),
+  publicKey: z.base64url().length(43).optional(),
+  signature: z.base64url().length(86),
+});
 const selfieShape = z.base64().max(200_000);
+
+const activePhone = async (userId: string, membershipId: string) =>
+  (
+    await asUser(userId, (tx) =>
+      tx.select().from(memberPhones).where(and(eq(memberPhones.membershipId, membershipId), eq(memberPhones.isActive, true))),
+    )
+  )[0];
 
 /** Called from the phone after scanning. `expected` is what a staff member was told they are recording. */
 export async function confirmPresence(
@@ -81,10 +95,23 @@ export async function confirmPresence(
       const [{ id }] = await tx.insert(selfies).values({ ...base, image }).returning({ id: selfies.id });
       return { selfieId: id };
     };
+  } else if (sent.app) {
+    const app = appShape.safeParse(sent.app);
+    if (!app.success) return again;
+    const phone = await activePhone(user.id, membershipId);
+    if (phone) {
+      if (!checkAppKnown(ticket, app.data, phone)) return again;
+      work = async () => ({});
+    } else {
+      const added = checkAppSetup(ticket, app.data);
+      if (!added) return again;
+      work = async (tx, base) => {
+        await tx.insert(memberPhones).values({ ...base, ...added });
+        return {};
+      };
+    }
   } else if (sent.known) {
-    const [phone] = await asUser(user.id, (tx) =>
-      tx.select().from(memberPhones).where(and(eq(memberPhones.membershipId, membershipId), eq(memberPhones.isActive, true))),
-    );
+    const phone = await activePhone(user.id, membershipId);
     const counter = phone ? await checkKnown(ticket, sent.known, phone) : null;
     if (counter === null) return again;
     work = async (tx) => {
@@ -138,7 +165,7 @@ export async function confirmPresence(
   } catch (error) {
     return { error: explain(error) };
   }
-  refresh(slug);
+  // No refresh here: the scanned code is often too old by now, and the page would show that instead of this answer.
   return {
     success: place.kind === "class" ? "You are marked. Your teacher will approve it." : "Your time is recorded and waits for approval.",
   };

@@ -65,7 +65,7 @@ test("a visitor buys a course and starts learning", async ({ browser }, info) =>
   await owner.getByLabel("Places in the batch").fill("1");
   await owner.getByLabel("Text on the page").fill("Ten weeks of practice, from zero to your first program.");
   await owner.getByRole("button", { name: "Start the sale" }).click();
-  await expect(owner.getByText("On sale")).toBeVisible();
+  await expect(owner.getByText("On sale", { exact: true })).toBeVisible();
   await shot(owner, "1-sell");
 
   // The visitor finds the course, makes an account and pays.

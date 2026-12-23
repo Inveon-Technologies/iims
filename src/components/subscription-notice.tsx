@@ -3,6 +3,7 @@ import Link from "next/link";
 import { asUser } from "@/db";
 import { plans, subscriptions } from "@/db/schema";
 import { formatDay } from "@/lib/dates";
+import { inApp } from "@/lib/in-app";
 import { today } from "@/lib/teaching";
 import { Notice } from "./ui";
 
@@ -32,7 +33,7 @@ export async function SubscriptionNotice({ slug, userId, institute, isOwner }: {
         {ended
           ? `The ${what} ended on ${formatDay(row.until)}. New students cannot be added.`
           : `The ${what} ends on ${formatDay(row.until)}.`}{" "}
-        {isOwner ? <Link href={`/i/${slug}/subscription`} className="font-medium underline">See the plans</Link> : "Please tell the owner."}
+        {isOwner ? <Link href={`/i/${slug}/subscription`} className="font-medium underline">{(await inApp()) ? "See the subscription" : "See the plans"}</Link> : "Please tell the owner."}
       </Notice>
     </div>
   );

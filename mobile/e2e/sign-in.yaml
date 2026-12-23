@@ -1,0 +1,50 @@
+appId: com.inveontechnologies.lms
+---
+- launchApp:
+    clearState: true
+    permissions: { all: unset }
+- extendedWaitUntil: { visible: "Test version", timeout: 60000 }
+- takeScreenshot: 1-address
+# The first tap in a page opens the keyboard slowly, and letters typed before that are lost.
+- retry:
+    maxRetries: 2
+    commands:
+      - tapOn: "Site address"
+      - waitForAnimationToEnd: { timeout: 5000 }
+      - eraseText
+      - inputText: "http://localhost:3100"
+      - assertVisible: "http://localhost:3100"
+- pressKey: Enter
+- extendedWaitUntil: { visible: "Forgot your password\\?", timeout: 60000 }
+- takeScreenshot: 2-sign-in
+- retry:
+    maxRetries: 2
+    commands:
+      - tapOn: "Email"
+      - waitForAnimationToEnd: { timeout: 5000 }
+      - eraseText
+      - inputText: "tara@example.com"
+      - assertVisible: "tara@example.com"
+- tapOn: "Password"
+- waitForAnimationToEnd: { timeout: 5000 }
+- inputText: "correct horse battery"
+- takeScreenshot: 3-keyboard
+- pressKey: Enter
+- runFlow:
+    when: { platform: iOS }
+    commands:
+      - tapOn: { text: "Not Now", optional: true }
+- extendedWaitUntil: { visible: "Bright Academy.*", timeout: 60000 }
+- tapOn: "Bright Academy.*"
+- extendedWaitUntil: { visible: "Turn on notifications", timeout: 60000 }
+- takeScreenshot: 4-overview
+- tapOn: "Turn on notifications"
+- tapOn: { text: "Allow", optional: true }
+- extendedWaitUntil: { notVisible: "Turn on notifications", timeout: 20000 }
+- tapOn: "Attendance"
+- extendedWaitUntil: { visible: "Scan the code", timeout: 20000 }
+- takeScreenshot: 5-attendance
+- tapOn: "Scan the code"
+- extendedWaitUntil: { visible: "Allow the camera", timeout: 20000 }
+- tapOn: "Cancel"
+- extendedWaitUntil: { visible: "Scan the code", timeout: 20000 }

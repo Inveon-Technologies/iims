@@ -654,7 +654,7 @@ export const machinePunches = pgTable("machine_punches", {
 
 export const messageKind = pgEnum("message_kind", ["fee_due", "missed_class", "call_list", "test", "invitation", "subscription", "offer", "receipt", "refund", "notice"]);
 export type MessageKind = (typeof messageKind.enumValues)[number];
-export const messageChannel = pgEnum("message_channel", ["email", "whatsapp"]);
+export const messageChannel = pgEnum("message_channel", ["email", "whatsapp", "push"]);
 export type MessageChannel = (typeof messageChannel.enumValues)[number];
 export const messageStatus = pgEnum("message_status", ["queued", "sending", "sent", "failed"]);
 
@@ -686,6 +686,7 @@ export const messages = pgTable("messages", {
   branchId: uuid("branch_id"),
   admissionId: uuid("admission_id"),
   enquiryId: uuid("enquiry_id"),
+  userId: text("user_id"),
   kind: messageKind("kind").notNull(),
   channel: messageChannel("channel").notNull(),
   recipient: text("recipient").notNull(),
@@ -699,6 +700,16 @@ export const messages = pgTable("messages", {
   providerId: text("provider_id"),
   createdAt: createdAt(),
   sentAt: time("sent_at"),
+});
+
+/** The phones that a person's notifications go to. */
+export const pushDevices = pgTable("push_devices", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: text("user_id").notNull(),
+  token: text("token").notNull(),
+  platform: text("platform").$type<"android" | "ios">().notNull(),
+  createdAt: createdAt(),
+  seenAt: time("seen_at").notNull().defaultNow(),
 });
 
 // Online payments and subscriptions ---------------------------------------------------

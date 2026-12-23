@@ -27,8 +27,11 @@ test("notices, holidays, notes as files and text, search, badges and a copied co
   await shot(owner, "1-notices");
   await student.goto(base);
   await expect(student.getByText("You have 1 new notice.")).toBeVisible();
+  // The page tells the server by itself that it was opened.
+  const read = student.waitForResponse((response) => response.request().method() === "POST" && response.url().endsWith("/notices"));
   await student.goto(`${base}/notices`);
   await expect(student.getByText("On Saturday at 5 pm.")).toBeVisible();
+  await read;
   await expect(student.getByRole("button", { name: "Send notice" })).toHaveCount(0);
   await student.goto(base);
   await expect(student.getByText("You have 1 new notice.")).toHaveCount(0);

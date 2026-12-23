@@ -9,6 +9,7 @@ export function PersonCard({ name, note }: { name: string; note?: string }) {
         <p className="truncate font-semibold">{name}</p>
         {note && <p className="truncate text-pine-200">{note}</p>}
         <p className="flex flex-wrap gap-x-4">
+          <Link href="/account" className="inline-flex min-h-11 items-center text-pine-200 underline hover:text-white lg:min-h-7">My account</Link>
           <Link href="/account/security" className="inline-flex min-h-11 items-center text-pine-200 underline hover:text-white lg:min-h-7">Sign-in and data</Link>
           <SignOutButton className="text-pine-200 hover:text-white lg:min-h-7" />
         </p>

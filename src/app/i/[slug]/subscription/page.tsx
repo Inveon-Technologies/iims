@@ -7,6 +7,7 @@ import { asUser } from "@/db";
 import { branches, onlinePayments, plans, subscriptionInvoices, subscriptions } from "@/db/schema";
 import { requireOwner } from "@/lib/access";
 import { formatDay } from "@/lib/dates";
+import { inApp } from "@/lib/in-app";
 import { formatMoney } from "@/lib/money";
 import { inveonAccount } from "@/lib/online-payments";
 import { gigabytes, planLimits } from "@/lib/plans";
@@ -41,6 +42,7 @@ export default async function SubscriptionPage({ params }: PageProps<"/i/[slug]/
   }));
   const { subscription, plan, limits } = current;
   const ended = subscription.until < today(institute.timezone).date;
+  const isApp = await inApp();
   const canPay = inveonAccount() !== null;
   const day = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: institute.timezone });
 
@@ -78,7 +80,8 @@ export default async function SubscriptionPage({ params }: PageProps<"/i/[slug]/
           daily work goes on, but you cannot add students.
         </p>
       </Card>
-      {offers.length > 0 && (
+      {/* Apple and Google do not allow this to be sold in an app without their own payment system. */}
+      {offers.length > 0 && !isApp && (
         <section className="mt-8">
           <h2 className="mb-1 text-lg font-bold">Plans</h2>
           <p className="mb-4 text-stone-700">

@@ -131,6 +131,8 @@ test("a class and a teacher's day are recorded from scan to approval", async ({ 
   await expect(teacher.getByRole("heading", { name: "Start work at Pune" })).toBeVisible();
   await teacher.getByRole("button", { name: "Set up fingerprint on this phone" }).click();
   await expect(teacher.getByText("Your time is recorded and waits for approval.")).toBeVisible();
+  // The page stays as it was: loading it again with a code that is too old would hide the answer.
+  await expect(teacher.getByRole("heading", { name: "Start work at Pune" })).toBeVisible();
   await teacher.goto(await scan(owner, "branch", branchId));
   await expect(teacher.getByRole("heading", { name: "Finish work at Pune" })).toBeVisible();
   await teacher.getByRole("button", { name: "Confirm with your fingerprint" }).click();

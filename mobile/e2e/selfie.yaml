@@ -1,0 +1,11 @@
+appId: com.inveontechnologies.lms
+---
+- extendedWaitUntil: { visible: "Confirm with a selfie", timeout: 60000 }
+- takeScreenshot: 6-confirm
+- tapOn: "Confirm with a selfie"
+- extendedWaitUntil: { visible: "Take photo and send", timeout: 30000 }
+- waitForAnimationToEnd
+- takeScreenshot: 7-selfie
+- tapOn: "Take photo and send"
+- extendedWaitUntil: { visible: "Your time is recorded and waits for approval.", timeout: 40000 }
+- takeScreenshot: 8-recorded
