@@ -6,7 +6,7 @@ import { contains, PAGE_SIZE, Pages, readPage, readText, Search, Tabs } from "@/
 import { Badge, ButtonLink, Card, PageTitle } from "@/components/ui";
 import { asUser } from "@/db";
 import { branches, courses, enquiries, leadAccounts, leadEvents } from "@/db/schema";
-import { requireManager } from "@/lib/access";
+import { requireArea } from "@/lib/access";
 import { phoneSearch, sourceLabels } from "@/lib/enquiries";
 import { formatDay, today } from "@/lib/teaching";
 import { sortLead } from "./actions";
@@ -18,7 +18,7 @@ type View = keyof typeof views;
 
 export default async function EnquiriesPage({ params, searchParams }: PageProps<"/i/[slug]/enquiries">) {
   const { slug } = await params;
-  const { user, institute } = await requireManager(slug);
+  const { user, institute } = await requireArea(slug, "enquiries");
   const query = await searchParams;
   const view: View = typeof query.view === "string" && query.view in views ? (query.view as View) : "call";
   const search = readText(query.q);
@@ -67,6 +67,7 @@ export default async function EnquiriesPage({ params, searchParams }: PageProps<
       <PageTitle title="Enquiries">
         <span className="flex gap-2">
           <ButtonLink href={`${base}/forms`} variant="secondary">Form links</ButtonLink>
+          <ButtonLink href={`${base}/import`} variant="secondary">Import a list</ButtonLink>
           <ButtonLink href={`${base}/new`}>Add an enquiry</ButtonLink>
         </span>
       </PageTitle>

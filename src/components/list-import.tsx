@@ -1,14 +1,10 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import type { ImportState } from "@/app/i/[slug]/admissions/import/actions";
 import type { Choice } from "@/lib/choices";
-import { formatDay } from "@/lib/dates";
-import { headings, MAX_ROWS } from "@/lib/student-import";
+import { MAX_ROWS, type ImportState } from "@/lib/imports";
 import { toCsv } from "@/lib/csv";
 import { Badge, Button, ButtonLink, Card, Field, Notice, SelectField, TextAreaField } from "./ui";
-
-const students = (count: number) => (count === 1 ? "1 student" : `${count} students`);
 
 /** Excel on Windows often saves CSV files in an older alphabet. */
 function decode(bytes: ArrayBuffer) {
@@ -19,20 +15,26 @@ function decode(bytes: ArrayBuffer) {
   }
 }
 
-export function StudentImport({
-  slug, action, branches, courses,
-}: {
-  slug: string;
+/** Adds many people at once from cells of a spreadsheet, after showing what each row would do. */
+export function ListImport({ action, branches, one, many, headings, example, needed, done }: {
   action: (state: ImportState, form: FormData) => Promise<ImportState>;
   branches: Choice[];
-  courses: string[];
+  /** What a row is, such as "student" and "students". */
+  one: string; many: string;
+  headings: string[];
+  /** One made-up row under the headings. */
+  example: string[];
+  /** The columns that cannot be left out, in words. */
+  needed: string;
+  done: { href: string; label: string; text: string };
 }) {
+  const counted = (count: number) => (count === 1 ? `1 ${one}` : `${count} ${many}`);
   const [state, send, pending] = useActionState(action, {});
   const [text, setText] = useState("");
   const [branchId, setBranchId] = useState(branches[0].id);
   const [checked, setChecked] = useState("");
   const [fileError, setFileError] = useState<string>();
-  const sample = [headings, ["Asha Patil", "9876543210", "asha@example.com", "Ravi Patil", "9876500000", courses[0], "", "04/01/2027", "12000", "01/02/2027", "Yes"]];
+  const sample = [headings, example];
   // The result on the screen belongs to one text and branch. After a change, it has to be checked again.
   const current = `${branchId} ${text}`;
   const rows = checked === current ? state.rows : undefined;
@@ -43,11 +45,11 @@ export function StudentImport({
     return (
       <Card>
         <Notice tone="success">
-          {state.added === 0 ? "Nobody new was in the list." : `${students(state.added)} added.`}
-          {state.skipped ? ` ${students(state.skipped)} skipped, because they were already here.` : ""}
+          {state.added === 0 ? "Nobody new was in the list." : `${counted(state.added)} added.`}
+          {state.skipped ? ` ${counted(state.skipped)} skipped, because they were already here.` : ""}
         </Notice>
-        <p className="mt-4 mb-4 text-stone-700">On the Admissions page you can email everyone an invitation to sign in.</p>
-        <ButtonLink href={`/i/${slug}/admissions`}>Open admissions</ButtonLink>
+        <p className="mt-4 mb-4 text-stone-700">{done.text}</p>
+        <ButtonLink href={done.href}>{done.label}</ButtonLink>
       </Card>
     );
   }
@@ -69,14 +71,14 @@ export function StudentImport({
             Download the{" "}
             <a
               href={`data:text/csv;charset=utf-8,${encodeURIComponent(toCsv(sample))}`}
-              download="students.csv"
+              download={`${many}.csv`}
               className="font-medium text-teal-800 underline"
             >
               example file
             </a>{" "}
             and open it in Excel or Google Sheets.
           </li>
-          <li>Fill in up to {MAX_ROWS} students. Name, phone, course and admission date are needed.</li>
+          <li>Fill in up to {MAX_ROWS} {many}. {needed}</li>
           <li>Copy all the cells with their headings and paste them below, or choose the file saved as CSV.</li>
         </ol>
         <div className="space-y-4">
@@ -101,7 +103,7 @@ export function StudentImport({
             />
           </div>
           <TextAreaField
-            label="Students"
+            label={`${many[0].toUpperCase()}${many.slice(1)}`}
             name="rows"
             rows={8}
             spellCheck={false}
@@ -124,12 +126,12 @@ export function StudentImport({
           ) : (
             <div className="space-y-4">
               <p>
-                {students(fresh.length)} will be added.
-                {rows.length > fresh.length && ` ${students(rows.length - fresh.length)} will be skipped, because they are already here.`}
+                {counted(fresh.length)} will be added.
+                {rows.length > fresh.length && ` ${counted(rows.length - fresh.length)} will be skipped, because they are already here.`}
               </p>
               {fresh.length > 0 && (
                 <Button name="intent" value="save" disabled={pending}>
-                  {pending ? "Please wait…" : `Add ${students(fresh.length)}`}
+                  {pending ? "Please wait…" : `Add ${counted(fresh.length)}`}
                 </Button>
               )}
             </div>
@@ -142,7 +144,7 @@ export function StudentImport({
                   <span className="font-medium">{row.name || "No name"}</span> {row.exists && <Badge muted>Already here</Badge>}
                 </p>
                 <p className="text-sm break-words text-stone-600">
-                  {[row.phone, row.course, row.batch, row.admittedOn && `admitted on ${formatDay(row.admittedOn)}`].filter(Boolean).join(", ")}
+                  {row.details}
                 </p>
                 {row.problems.map((problem) => (
                   <p key={problem} className="text-sm break-words text-red-700">{problem}</p>

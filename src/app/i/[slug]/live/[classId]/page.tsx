@@ -34,7 +34,7 @@ async function loadForTeacher(tx: Transaction, { id, batchId }: LiveClass) {
 
 export default async function LiveClassPage({ params }: PageProps<"/i/[slug]/live/[classId]">) {
   const { slug, classId } = await params;
-  const { user, institute, canManageBranch, teacherBranchIds } = await requireInstitute(slug);
+  const { user, institute, canTeachIn, teacherBranchIds } = await requireInstitute(slug);
   requireId(classId);
   const data = await asUser(user.id, async (tx) => {
     const [found] = await tx
@@ -46,7 +46,7 @@ export default async function LiveClassPage({ params }: PageProps<"/i/[slug]/liv
     const { branchId } = found.lesson;
     return {
       ...found,
-      teacher: canManageBranch(branchId) || teacherBranchIds.includes(branchId) ? await loadForTeacher(tx, found.lesson) : null,
+      teacher: canTeachIn(branchId) || teacherBranchIds.includes(branchId) ? await loadForTeacher(tx, found.lesson) : null,
       questions: await tx
         .select({ question: classQuestions, asker: classQuestionAskers.name })
         .from(classQuestions)

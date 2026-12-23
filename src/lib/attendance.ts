@@ -10,6 +10,7 @@ export const confirmLabels: Record<ConfirmMethod, string> = {
   selfie: "Selfie",
   fingerprint: "Fingerprint",
   manual: "Marked by staff",
+  machine: "Fingerprint machine",
 };
 
 export const formatDistance = (metres: number) => (metres < 1000 ? `${metres} m` : `${(metres / 1000).toFixed(1)} km`);

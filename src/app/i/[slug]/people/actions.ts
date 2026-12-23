@@ -5,8 +5,8 @@ import { revalidatePath } from "next/cache";
 import { asUser } from "@/db";
 import { databaseError } from "@/db/as-user";
 import { branches, invitations, memberDirectory, memberships } from "@/db/schema";
-import { requireManager } from "@/lib/access";
-import { formValues, invalid, invitationForm, type FormState } from "@/lib/forms";
+import { requireId, requireManager } from "@/lib/access";
+import { formValues, invalid, areaList, invitationForm, type FormState } from "@/lib/forms";
 import { rejected } from "@/lib/rejected";
 import { createInvitation, mailInvitation } from "@/lib/send-invitation";
 
@@ -14,8 +14,9 @@ const PERMISSION_DENIED = "42501";
 
 export async function invitePerson(slug: string, _state: FormState, form: FormData): Promise<FormState> {
   const { user, institute } = await requireManager(slug);
-  const values = formValues(form);
-  const parsed = invitationForm.safeParse(values);
+  const areas = form.getAll("areas").map(String);
+  const values = { ...formValues(form), areas: areas.join() };
+  const parsed = invitationForm.safeParse({ ...values, areas });
   if (!parsed.success) return invalid(parsed.error, values);
   const { email, role, branchId } = parsed.data;
 
@@ -25,10 +26,13 @@ export async function invitePerson(slug: string, _state: FormState, form: FormDa
       const [member] = await tx
         .select({ id: memberDirectory.id })
         .from(memberDirectory)
-        .where(and(eq(memberDirectory.branchId, branchId), eq(memberDirectory.email, email)));
+        .where(and(
+            eq(memberDirectory.instituteId, institute.id), eq(memberDirectory.email, email),
+            branchId ? eq(memberDirectory.branchId, branchId) : isNull(memberDirectory.branchId),
+          ));
       if (member) return null;
-      const [branch] = await tx.select({ name: branches.name }).from(branches).where(eq(branches.id, branchId));
-      const token = await createInvitation(tx, { instituteId: institute.id, branchId, email, role, invitedBy: user.id });
+      const [branch] = branchId ? await tx.select({ name: branches.name }).from(branches).where(eq(branches.id, branchId)) : [];
+      const token = await createInvitation(tx, { instituteId: institute.id, branchId, email, role, areas: parsed.data.areas, invitedBy: user.id });
       return { token, branch: branch?.name ?? "" };
     });
   } catch (error) {
@@ -41,7 +45,7 @@ export async function invitePerson(slug: string, _state: FormState, form: FormDa
     }
     return rejected(error, values);
   }
-  if (!sent) return { error: "This person is already in this branch.", values };
+  if (!sent) return { error: branchId ? "This person is already in this branch." : "This person already works for the whole institute.", values };
 
   revalidatePath(`/i/${slug}`, "layout");
   return mailInvitation({ ...sent, email, role, sender: user.name, institute: institute.name });
@@ -78,4 +82,24 @@ export async function setMemberStatus(slug: string, membershipId: string, status
   }
   revalidatePath(`/i/${slug}`, "layout");
   return {};
+}
+
+/** What a team member may do, or what a teacher does beside teaching. */
+export async function setAreas(slug: string, membershipId: string, _state: FormState, form: FormData): Promise<FormState> {
+  const { user, institute } = await requireManager(slug);
+  requireId(membershipId);
+  const parsed = areaList.safeParse(form.getAll("areas"));
+  if (!parsed.success) return { error: "Choose from the list." };
+  try {
+    await asUser(user.id, (tx) =>
+      tx
+        .update(memberships)
+        .set({ areas: parsed.data, updatedAt: new Date() })
+        .where(and(eq(memberships.id, membershipId), eq(memberships.instituteId, institute.id))),
+    );
+  } catch (error) {
+    return rejected(error, { areas: "" }, { memberships_areas_check: ["areas", "Choose at least one, or stop their access."] });
+  }
+  revalidatePath(`/i/${slug}`, "layout");
+  return { success: "Saved." };
 }

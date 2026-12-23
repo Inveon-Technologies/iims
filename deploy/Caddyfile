@@ -1,0 +1,14 @@
+{$DOMAIN} {
+	reverse_proxy app:3000
+}
+
+# Many fingerprint machines cannot use https. They send a number and a time, never a print.
+# Everything else goes to the secure address.
+http://{$DOMAIN} {
+	handle /iclock/* {
+		reverse_proxy app:3000
+	}
+	handle {
+		redir https://{host}{uri} permanent
+	}
+}

@@ -3,12 +3,13 @@ import { sql } from "drizzle-orm";
 import { asVisitor } from "@/db";
 import type { MessageChannel, MessageKind } from "@/db/schema";
 import { checkWork } from "./ai-checks";
+import { draftQuestions } from "./ai-questions";
 import { env } from "./env";
 import { checkLeads } from "./leads";
 import { logError } from "./log-error";
 import { sendMail } from "./mail";
 import { emailFor, whatsappFor } from "./message-text";
-import { checkOpenPayments } from "./online-payments";
+import { checkOpenPayments, sendRefunds } from "./online-payments";
 import { unseal } from "./seal";
 import { SendProblem, sendWhatsapp, whatsappNumber } from "./whatsapp";
 
@@ -74,7 +75,7 @@ async function send(message: Waiting) {
 
 /** Writes down what is due, then sends everything that is waiting. */
 async function runReminders() {
-  await asVisitor((tx) => tx.execute(sql`select queue_messages(), queue_subscription_notices(), clear_old_selfies()`));
+  await asVisitor((tx) => tx.execute(sql`select queue_messages(), queue_subscription_notices(), clear_old_selfies(), clear_unused_pictures(), clear_old_punches()`));
   for (;;) {
     const { rows } = await asVisitor((tx) => tx.execute<Waiting>(sql`select * from claim_messages(${AT_ONCE})`));
     await Promise.all(rows.map(send));
@@ -87,8 +88,10 @@ const store = globalThis as typeof globalThis & { lmsReminders?: boolean };
 const jobs: [failed: string, run: () => Promise<void>][] = [
   ["Reminders could not run", runReminders],
   ["Payments could not be checked", checkOpenPayments],
+  ["Refunds could not be sent", sendRefunds],
   ["Leads could not be fetched", checkLeads],
   ["Work could not be checked", checkWork],
+  ["Questions could not be drafted", draftQuestions],
 ];
 
 /** Runs in every copy of the app. The database makes sure that each message goes to one of them. */

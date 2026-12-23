@@ -3,29 +3,17 @@
 import { useRouter } from "next/navigation";
 import { useId, useRef, useState } from "react";
 import { MAX_FILE_BYTES } from "@/lib/file-limits";
+import { shrinkPhoto } from "@/lib/shrink-photo";
 import { Notice } from "./ui";
 
 const LONGEST_SIDE = 2000;
 
-/** Redraws a photo at a readable size. This also drops the place and time that a phone hides in it. */
-async function shrink(file: File): Promise<Blob> {
-  const picture = await createImageBitmap(file);
-  const scale = Math.min(1, LONGEST_SIDE / Math.max(picture.width, picture.height));
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.round(picture.width * scale);
-  canvas.height = Math.round(picture.height * scale);
-  const drawing = canvas.getContext("2d")!;
-  drawing.fillStyle = "white";
-  drawing.fillRect(0, 0, canvas.width, canvas.height);
-  drawing.drawImage(picture, 0, 0, canvas.width, canvas.height);
-  picture.close();
-  const result = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.8));
-  if (!result) throw new Error("The photo could not be redrawn.");
-  return result;
-}
-
 /** Sends chosen photos and PDFs one after another, and says which ones did not arrive. */
-export function FileUpload({ action, label }: { action: string; label: string }) {
+export function FileUpload({ action, label, hint = "Photos or PDF files up to 5 MB, 10 at most.", extra = {} }: {
+  action: string; label: string; hint?: string;
+  /** Sent along with the name of each file. */
+  extra?: Record<string, string>;
+}) {
   const id = useId();
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
@@ -38,7 +26,7 @@ export function FileUpload({ action, label }: { action: string; label: string })
     let name = file.name;
     if (!isPdf) {
       try {
-        body = await shrink(file);
+        body = await shrinkPhoto(file, LONGEST_SIDE);
       } catch {
         return "This is not a photo or a PDF that can be opened here.";
       }
@@ -46,7 +34,7 @@ export function FileUpload({ action, label }: { action: string; label: string })
     }
     if (body.size > MAX_FILE_BYTES) return "This file is larger than 5 MB.";
     try {
-      const response = await fetch(`${action}?${new URLSearchParams({ name })}`, {
+      const response = await fetch(`${action}?${new URLSearchParams({ ...extra, name })}`, {
         method: "POST",
         headers: { "Content-Type": isPdf ? "application/pdf" : "image/jpeg" },
         body,
@@ -94,7 +82,7 @@ export function FileUpload({ action, label }: { action: string; label: string })
           aria-describedby={`${id}-hint`}
           className="block min-h-11 w-full text-sm file:mr-3 file:min-h-11 file:rounded-md file:border file:border-solid file:border-stone-300 file:bg-white file:px-4 file:text-sm file:font-medium"
         />
-        <p id={`${id}-hint`} className="mt-1.5 text-sm text-stone-600">Photos or PDF files up to 5 MB, 10 at most.</p>
+        <p id={`${id}-hint`} className="mt-1.5 text-sm text-stone-600">{hint}</p>
       </div>
       <p role="status" className="text-sm">{progress}</p>
     </div>

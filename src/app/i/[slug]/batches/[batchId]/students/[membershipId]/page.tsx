@@ -12,7 +12,7 @@ export const metadata: Metadata = { title: "Progress of a student" };
 
 export default async function StudentProgressPage({ params }: PageProps<"/i/[slug]/batches/[batchId]/students/[membershipId]">) {
   const { slug, batchId, membershipId } = await params;
-  const { user, institute, canManageBranch, teacherBranchIds } = await requireStaff(slug);
+  const { user, institute, canTeachIn, teacherBranchIds } = await requireStaff(slug);
   requireId(batchId);
   requireId(membershipId);
   const data = await asUser(user.id, async (tx) => {
@@ -25,7 +25,7 @@ export default async function StudentProgressPage({ params }: PageProps<"/i/[slu
           eq(batchRoster.membershipId, membershipId), eq(batchRoster.role, "student"),
         ),
       );
-    if (!student || !(canManageBranch(student.branchId) || teacherBranchIds.includes(student.branchId))) return null;
+    if (!student || !(canTeachIn(student.branchId) || teacherBranchIds.includes(student.branchId))) return null;
     return { student, progress: await loadStudentProgress(tx, institute.id, [membershipId], institute.timezone, batchId) };
   });
   if (!data) notFound();

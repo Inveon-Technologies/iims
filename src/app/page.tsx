@@ -55,10 +55,11 @@ export default async function HomePage() {
         </ul>
       )}
       {staff && <ButtonLink href="/inveon" variant="secondary" className="mb-6">Inveon admin</ButtonLink>}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-x-4">
         <ButtonLink href="/institutes/new" variant={list.length ? "secondary" : "primary"}>
           Create an institute
         </ButtonLink>
+        <Link href="/account/security" className="inline-flex min-h-11 items-center text-sm text-stone-700 underline">Sign-in and data</Link>
         <SignOutButton />
       </div>
     </AuthShell>

@@ -5,14 +5,14 @@ import { LiveCode } from "@/components/live-code";
 import { ButtonLink, Card, PageTitle } from "@/components/ui";
 import { asUser } from "@/db";
 import { branches } from "@/db/schema";
-import { requireId, requireManager } from "@/lib/access";
+import { requireId, requireArea } from "@/lib/access";
 
 export const metadata: Metadata = { title: "Staff code" };
 
 /** Stays open on a screen at the branch, for staff to record when they start and finish. */
 export default async function BranchCodePage({ params }: PageProps<"/i/[slug]/attendance/branch/[branchId]">) {
   const { slug, branchId } = await params;
-  const { user, institute, canManageBranch } = await requireManager(slug);
+  const { user, institute, canManageBranch } = await requireArea(slug, "salaries");
   requireId(branchId);
   const [branch] = await asUser(user.id, (tx) =>
     tx.select().from(branches).where(and(eq(branches.id, branchId), eq(branches.instituteId, institute.id), eq(branches.isActive, true))),

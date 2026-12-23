@@ -8,11 +8,13 @@ import { ButtonLink, Card, Notice, PageTitle } from "@/components/ui";
 import { asUser } from "@/db";
 import { branches, salaries } from "@/db/schema";
 import { requireId, requireStaff } from "@/lib/access";
-import { addMonths, formatMoney, methodLabels, staffMethods } from "@/lib/money";
+import { formatMinutes } from "@/lib/attendance";
+import { logoPath } from "@/lib/logo";
+import { formatMoney, methodLabels, moneyInput, staffMethods } from "@/lib/money";
 import { roleLabels } from "@/lib/roles";
-import { formatMonth, toLineRow } from "@/lib/salaries";
+import { basisLabel, formatMonth, toLineRow } from "@/lib/salaries";
 import { formatDay, today } from "@/lib/teaching";
-import { cancelSalary, paySalary, removeDraft, saveLines } from "../actions";
+import { cancelSalary, paySalary, refreshSalary, removeDraft, saveLines } from "../actions";
 
 export const metadata: Metadata = { title: "Salary" };
 
@@ -20,7 +22,7 @@ type Salary = typeof salaries.$inferSelect;
 
 export default async function SalaryPage({ params }: PageProps<"/i/[slug]/salaries/[salaryId]">) {
   const { slug, salaryId } = await params;
-  const { user, institute, isOwner, adminBranchIds } = await requireStaff(slug);
+  const { user, institute, isOwner, canIn, ownIds } = await requireStaff(slug);
   requireId(salaryId);
   // The database shows a salary only to its own person, once it is paid, and to the people who may pay it.
   const data = await asUser(user.id, async (tx) => {
@@ -30,23 +32,15 @@ export default async function SalaryPage({ params }: PageProps<"/i/[slug]/salari
       .innerJoin(branches, eq(branches.id, salaries.branchId))
       .where(and(eq(salaries.id, salaryId), eq(salaries.instituteId, institute.id)));
     if (!found) return null;
-    const { month, membershipId } = found.salary;
-    const { rows } = await tx.execute<{ days: number; classes: number }>(sql`
-      with person as (select user_id from memberships where id = ${membershipId})
-      select
-        (select count(distinct p.day)::int from staff_punches p join memberships m on m.id = p.membership_id
-         where m.user_id = (select user_id from person) and p.institute_id = ${institute.id} and p.kind = 'in' and p.status = 'approved'
-           and p.day >= ${month} and p.day < ${addMonths(month, 1)}) as days,
-        (select count(*)::int from class_sessions c
-         where c.opened_by = (select user_id from person) and c.institute_id = ${institute.id}
-           and c.held_on >= ${month} and c.held_on < ${addMonths(month, 1)}) as classes`);
-    return { ...found, ...rows[0] };
+    if (found.salary.status !== "draft") return { ...found, facts: null };
+    const { rows } = await tx.execute<{ days: number; minutes: number; classes: number; is_old: boolean }>(sql`select * from get_salary_facts(${salaryId})`);
+    return { ...found, facts: rows[0] };
   });
   if (!data) notFound();
-  const { salary, branch, days, classes } = data;
-  const canPay = isOwner || (!salary.ownerOnly && adminBranchIds.includes(salary.branchId));
+  const { salary, branch, facts: work } = data;
+  const canPay = isOwner || (!salary.ownerOnly && canIn("salaries", salary.branchId) && !ownIds.includes(salary.membershipId));
 
-  if (salary.status === "draft") {
+  if (work) {
     return (
       <>
         <PageTitle title={`${salary.name}, ${formatMonth(salary.month)}`}>
@@ -56,10 +50,17 @@ export default async function SalaryPage({ params }: PageProps<"/i/[slug]/salari
           <Card>
             <h2 className="mb-1 text-lg font-bold">Check the salary</h2>
             <p className="mb-4 text-sm text-stone-600">
-              In this month: {days === 1 ? "1 day" : `${days} days`} at work, {classes === 1 ? "1 class" : `${classes} classes`} taken.
+              In this month: {work.days === 1 ? "1 day" : `${work.days} days`} and {formatMinutes(work.minutes)} at work,{" "}
+              {work.classes === 1 ? "1 class" : `${work.classes} classes`} taken. Only approved times and finished classes count.
             </p>
+            {work.is_old && (
+              <div className="mb-4 space-y-3">
+                <Notice tone="info">Something has changed since this was worked out, such as times, leave, fees or the pay.</Notice>
+                <ActionForm action={refreshSalary.bind(null, slug, salary.id)} submit="Work it out again" />
+              </div>
+            )}
             <ActionForm action={saveLines.bind(null, slug, salary.id)} submit="Save changes" variant="secondary">
-              <SalaryLines monthly={salary.monthlyPaise} lines={salary.lines.map(toLineRow)} />
+              <SalaryLines key={JSON.stringify(salary.basis)} basis={salary.basis.map((item) => ({ label: basisLabel(item), amount: item.amount }))} lines={salary.lines.map(toLineRow)} />
             </ActionForm>
           </Card>
           <div className="space-y-6">
@@ -69,6 +70,10 @@ export default async function SalaryPage({ params }: PageProps<"/i/[slug]/salari
               <h2 className="mb-1 text-lg font-bold">Pay {formatMoney(salary.netPaise)}</h2>
               <p className="mb-4 text-sm text-stone-600">Hand over or transfer the money yourself, then record it here. {salary.name} can open the slip right after.</p>
               <ActionForm action={paySalary.bind(null, slug, salary.id, salary.netPaise)} submit="Mark as paid">
+                <FormField
+                  label="Pay now (₹)" name="now" inputMode="decimal" required defaultValue={moneyInput(salary.netPaise)}
+                  hint="Enter less to pay a part. The rest is added to the next salary"
+                />
                 <div className="grid gap-4 sm:grid-cols-2">
                   <FormSelect label="Paid by" name="method" required defaultValue="bank_transfer">
                     {staffMethods.map((method) => <option key={method} value={method}>{methodLabels[method]}</option>)}
@@ -98,6 +103,8 @@ export default async function SalaryPage({ params }: PageProps<"/i/[slug]/salari
       <Card className="sm:p-8 print:border-0">
         <div className="flex flex-wrap items-start justify-between gap-4 border-b border-stone-200 pb-5">
           <div>
+            {/* eslint-disable-next-line @next/next/no-img-element -- it is already small, and comes from the database */}
+            {institute.logoAt && <img src={logoPath(institute)!} alt="" className="mb-2 size-16 object-contain" />}
             <p className="text-xl font-semibold">{institute.name}</p>
             <p>{branch.name}</p>
             {branch.address && <p className="text-sm whitespace-pre-line text-stone-600">{branch.address}</p>}
@@ -119,7 +126,11 @@ export default async function SalaryPage({ params }: PageProps<"/i/[slug]/salari
         </dl>
         <table className="w-full border-t border-stone-200 tabular-nums">
           <tbody>
-            {[{ label: "Monthly salary", amount: salary.monthlyPaise }, ...salary.lines].map((line, index) => (
+            {[
+              ...salary.basis.map((item) => ({ label: basisLabel(item), amount: item.amount })),
+              ...salary.lines,
+              ...(salary.laterPaise > 0 ? [{ label: "Left for the next salary", amount: -salary.laterPaise }] : []),
+            ].map((line, index) => (
               <tr key={index} className="border-b border-stone-200">
                 <th scope="row" className="py-2.5 text-left font-normal">{line.label}</th>
                 <td className="py-2.5 text-right">{formatMoney(line.amount)}</td>

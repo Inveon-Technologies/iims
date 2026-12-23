@@ -6,6 +6,7 @@ import { asVisitor } from "@/db";
 export type PublicForm = {
   institute_name: string;
   brand_color: string;
+  logo: string | null;
   branch_name: string;
   address: string | null;
   phone: string | null;
@@ -15,6 +16,6 @@ export type PublicForm = {
 };
 
 export const findPublicForm = cache(async (code: string) => {
-  const { rows } = await asVisitor((tx) => tx.execute<PublicForm>(sql`select * from get_enquiry_form(${code})`));
+  const { rows } = await asVisitor((tx) => tx.execute<PublicForm>(sql`select f.*, get_form_logo(${code}) as logo from get_enquiry_form(${code}) f`));
   return rows[0] ?? null;
 });

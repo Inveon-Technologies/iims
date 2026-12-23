@@ -6,7 +6,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { asUser } from "@/db";
 import { enquiries, enquiryCalls, enquiryForms } from "@/db/schema";
-import { requireId, requireManager } from "@/lib/access";
+import { requireId, requireArea } from "@/lib/access";
 import { callForm, enquiryForm, formLinkForm, formValues, invalid, newEnquiryForm, type FormState } from "@/lib/forms";
 import { rejected } from "@/lib/rejected";
 import { today } from "@/lib/teaching";
@@ -14,7 +14,7 @@ import { today } from "@/lib/teaching";
 const refresh = (slug: string) => revalidatePath(`/i/${slug}`, "layout");
 
 export async function createEnquiry(slug: string, _state: FormState, form: FormData): Promise<FormState> {
-  const { user, institute } = await requireManager(slug);
+  const { user, institute } = await requireArea(slug, "enquiries");
   const values = formValues(form);
   const parsed = newEnquiryForm.safeParse(values);
   if (!parsed.success) return invalid(parsed.error, values);
@@ -38,7 +38,7 @@ export async function updateEnquiry(
   _state: FormState,
   form: FormData,
 ): Promise<FormState> {
-  const { user, institute } = await requireManager(slug);
+  const { user, institute } = await requireArea(slug, "enquiries");
   const values = formValues(form);
   const parsed = enquiryForm.safeParse(values);
   if (!parsed.success) return invalid(parsed.error, values);
@@ -59,7 +59,7 @@ export async function recordCall(
   _state: FormState,
   form: FormData,
 ): Promise<FormState> {
-  const { user, institute } = await requireManager(slug);
+  const { user, institute } = await requireArea(slug, "enquiries");
   const values = formValues(form);
   const parsed = callForm.safeParse(values);
   if (!parsed.success) return invalid(parsed.error, values);
@@ -90,7 +90,7 @@ export async function recordCall(
 }
 
 export async function reopenEnquiry(slug: string, enquiryId: string) {
-  const { user, institute } = await requireManager(slug);
+  const { user, institute } = await requireArea(slug, "enquiries");
   await asUser(user.id, (tx) =>
     tx
       .update(enquiries)
@@ -104,7 +104,7 @@ export async function reopenEnquiry(slug: string, enquiryId: string) {
 
 /** Tries a lead that could not be added once more, or takes it off the list. */
 export async function sortLead(slug: string, eventId: string, again: boolean): Promise<FormState> {
-  const { user } = await requireManager(slug);
+  const { user } = await requireArea(slug, "enquiries");
   requireId(eventId);
   await asUser(user.id, (tx) => tx.execute(sql`select sort_lead(${eventId}, ${again === true})`));
   refresh(slug);
@@ -115,7 +115,7 @@ export async function sortLead(slug: string, eventId: string, again: boolean): P
 const CODE_LETTERS = "abcdefghjkmnpqrstuvwxyz23456789";
 
 export async function createFormLink(slug: string, _state: FormState, form: FormData): Promise<FormState> {
-  const { user, institute } = await requireManager(slug);
+  const { user, institute } = await requireArea(slug, "enquiries");
   const values = formValues(form);
   const parsed = formLinkForm.safeParse(values);
   if (!parsed.success) return invalid(parsed.error, values);
@@ -135,7 +135,7 @@ export async function createFormLink(slug: string, _state: FormState, form: Form
 }
 
 export async function setFormActive(slug: string, formId: string, isActive: boolean) {
-  const { user, institute } = await requireManager(slug);
+  const { user, institute } = await requireArea(slug, "enquiries");
   await asUser(user.id, (tx) =>
     tx
       .update(enquiryForms)

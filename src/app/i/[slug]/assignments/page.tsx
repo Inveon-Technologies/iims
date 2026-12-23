@@ -13,7 +13,7 @@ export const metadata: Metadata = { title: "Assignments" };
 
 export default async function AssignmentsPage({ params, searchParams }: PageProps<"/i/[slug]/assignments">) {
   const { slug } = await params;
-  const { user, institute, isStaff, canManageBranch, teacherBranchIds } = await requireInstitute(slug);
+  const { user, institute, isStaff, canTeachIn, teacherBranchIds } = await requireInstitute(slug);
   const query = await searchParams;
   const page = readPage(query.page);
   const onlyToDo = query.show === "todo";
@@ -70,7 +70,7 @@ export default async function AssignmentsPage({ params, searchParams }: PageProp
                 <Link href={`${base}/${assignment.id}`} className="font-medium break-words text-teal-800 underline">{assignment.name}</Link>
                 <p className="text-sm text-stone-600">{batch}. Hand in by {formatMoment(assignment.dueAt, institute.timezone)}</p>
               </div>
-              {canManageBranch(assignment.branchId) || teacherBranchIds.includes(assignment.branchId) ? (
+              {canTeachIn(assignment.branchId) || teacherBranchIds.includes(assignment.branchId) ? (
                 <p className="flex items-center gap-2 text-sm tabular-nums">
                   {waiting > 0 && <Badge tone="alert">{waiting} to mark</Badge>}
                   {returned} marked

@@ -2,7 +2,7 @@ import { Tabs } from "@/components/list-tools";
 import { Button, SelectField } from "@/components/ui";
 import type { Choice } from "@/lib/choices";
 
-export function FeeTabs({ slug, current }: { slug: string; current: "due" | "receipts" | "report" }) {
+export function FeeTabs({ slug, current }: { slug: string; current: "due" | "receipts" | "refunds" | "report" }) {
   const base = `/i/${slug}/fees`;
   return (
     <div className="print:hidden">
@@ -11,6 +11,7 @@ export function FeeTabs({ slug, current }: { slug: string; current: "due" | "rec
         items={[
           { href: base, label: "Who has to pay", current: current === "due" },
           { href: `${base}/receipts`, label: "Receipts", current: current === "receipts" },
+          { href: `${base}/refunds`, label: "Refunds", current: current === "refunds" },
           { href: `${base}/report`, label: "Collection report", current: current === "report" },
         ]}
       />

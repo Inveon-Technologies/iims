@@ -8,8 +8,8 @@ import { Button, Field, Notice } from "./ui";
 
 type Failure = { status: number; code?: string; message?: string };
 
-function describe(error: Failure): string {
-  if (error.status === 429) return "Too many tries. Wait a minute, then try again.";
+export function describe(error: Failure): string {
+  if (error.status === 429 && error.code !== "ACCOUNT_TEMPORARILY_LOCKED") return "Too many tries. Wait a minute, then try again.";
   switch (error.code) {
     case "INVALID_EMAIL_OR_PASSWORD":
       return "The email or password is not correct.";
@@ -17,6 +17,17 @@ function describe(error: Failure): string {
       return "Confirm your email first. We have sent you a new link.";
     case "PASSWORD_TOO_SHORT":
       return "Use a password with at least 10 characters.";
+    case "INVALID_PASSWORD":
+      return "The password is not correct.";
+    case "INVALID_CODE":
+      return "This code is not correct. Check that the time on your phone is right, and use the newest code.";
+    case "INVALID_BACKUP_CODE":
+      return "This spare code is not correct or was already used.";
+    case "INVALID_TWO_FACTOR_COOKIE":
+    case "TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE":
+      return "This took too long or had too many tries. Go back and sign in again.";
+    case "ACCOUNT_TEMPORARILY_LOCKED":
+      return "Too many wrong codes. Wait 15 minutes, then sign in again.";
     case "INVALID_TOKEN":
       return "This link has expired or was already used. Ask for a new one.";
     default:
@@ -25,7 +36,7 @@ function describe(error: Failure): string {
 }
 
 /** Shared behaviour: one request at a time, and one place for errors. */
-function useSubmit(send: (values: Record<string, string>) => Promise<{ error: Failure | null }>, done: () => void) {
+export function useSubmit<T>(send: (values: Record<string, string>) => Promise<{ data?: T; error: Failure | null }>, done: (data?: T) => void) {
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
 
@@ -37,7 +48,7 @@ function useSubmit(send: (values: Record<string, string>) => Promise<{ error: Fa
     try {
       const result = await send(values);
       if (result.error) setError(describe(result.error));
-      else done();
+      else done(result.data);
     } catch {
       setError("We could not reach the server. Check your connection and try again.");
     }
@@ -46,12 +57,12 @@ function useSubmit(send: (values: Record<string, string>) => Promise<{ error: Fa
   return { error, busy, onSubmit };
 }
 
-function Form({
+export function Form({
   state,
   submit,
   children,
 }: {
-  state: ReturnType<typeof useSubmit>;
+  state: Pick<ReturnType<typeof useSubmit>, "error" | "busy" | "onSubmit">;
   submit: string;
   children: ReactNode;
 }) {
@@ -85,7 +96,7 @@ export function SignInForm({ next, google }: { next: string; google: boolean }) 
   const state = useSubmit(
     ({ email, password }) => authClient.signIn.email({ email, password, callbackURL: next }),
     // A full page load makes sure nothing cached from before sign-in is shown.
-    () => window.location.assign(next),
+    (data) => window.location.assign(data && "twoFactorRedirect" in data ? withNext("/sign-in/code", next) : next),
   );
   return (
     <>
@@ -101,6 +112,37 @@ export function SignInForm({ next, google }: { next: string; google: boolean }) 
         <Link href={withNext("/sign-up", next)} className="underline">
           Create an account
         </Link>
+      </p>
+    </>
+  );
+}
+
+/** The second step: a code from the app on the phone, or one of the spare codes. */
+export function CodeForm({ next }: { next: string }) {
+  const [spare, setSpare] = useState(false);
+  const state = useSubmit(
+    ({ code, trust }) => {
+      const trustDevice = trust === "on";
+      return spare
+        ? authClient.twoFactor.verifyBackupCode({ code: code.trim(), trustDevice })
+        : authClient.twoFactor.verifyTotp({ code: code.replace(/\s/g, ""), trustDevice });
+    },
+    () => window.location.assign(next),
+  );
+  return (
+    <>
+      <Form state={state} submit="Continue">
+        {spare
+          ? <Field key="spare" label="Spare code" name="code" autoComplete="off" required maxLength={20} hint="One of the codes you saved. Each works once." />
+          : <Field key="code" label="Code" name="code" inputMode="numeric" autoComplete="one-time-code" required maxLength={8} autoFocus hint="The 6 numbers from the app on your phone." />}
+        <label className="flex min-h-11 items-center gap-2">
+          <input type="checkbox" name="trust" className="size-5 shrink-0 accent-teal-700" />
+          Do not ask for a code on this device for 30 days
+        </label>
+      </Form>
+      <p className="mt-6 flex justify-between text-sm text-teal-800">
+        <button type="button" onClick={() => setSpare(!spare)} className="min-h-11 underline">{spare ? "Use the app on my phone" : "I do not have my phone"}</button>
+        <Link href={withNext("/sign-in", next)} className="inline-flex min-h-11 items-center underline">Back</Link>
       </p>
     </>
   );

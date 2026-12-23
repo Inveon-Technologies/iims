@@ -5,6 +5,9 @@ type Link = { id: string; amount: number; status: string; callback_url: string; 
 
 export function startRazorpay(port: number) {
   const links = new Map<string, Link>();
+  // The answer to a refund by its key, so that a repeated request pays nothing twice.
+  const refunds = new Map<string, { id: string; status: string }>();
+  const refused = new Set<string>();
   createServer(async (request, response) => {
     let text = "";
     for await (const chunk of request) text += chunk;
@@ -31,6 +34,18 @@ export function startRazorpay(port: number) {
 
     const [, secret] = Buffer.from((request.headers.authorization ?? "").slice(6), "base64").toString().split(":");
     if (secret !== "right-secret") return json(401, { error: { code: "BAD_REQUEST_ERROR", description: "Authentication failed" } });
+    if (area === "payments" && action === "refund") {
+      const key = String(request.headers["x-refund-idempotency"]);
+      // The first refund of ₹777 finds an empty account.
+      if (JSON.parse(text).amount === 77_700 && !refused.has(id)) {
+        refused.add(id);
+        return json(400, { error: { description: "Your account does not have enough balance to carry out the refund operation." } });
+      }
+      const refund = refunds.get(key) ?? { id: `rfnd_${refunds.size + 1}`, status: "processed" };
+      refunds.set(key, refund);
+      return json(200, refund);
+    }
+    if (area === "refunds") return json(200, [...refunds.values()].find((refund) => refund.id === id));
     if (area === "payments") return json(200, { items: [] });
     if (request.method === "POST" && !id) {
       const body = JSON.parse(text);

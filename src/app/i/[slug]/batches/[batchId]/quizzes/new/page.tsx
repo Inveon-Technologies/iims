@@ -17,13 +17,13 @@ const tomorrow = (timezone: string) => splitMoment(new Date(Date.now() + DAY_MS)
 
 export default async function NewQuizPage({ params, searchParams }: PageProps<"/i/[slug]/batches/[batchId]/quizzes/new">) {
   const { slug, batchId } = await params;
-  const { user, institute, canManageBranch, teacherBranchIds } = await requireStaff(slug);
+  const { user, institute, canTeachIn, teacherBranchIds } = await requireStaff(slug);
   requireId(batchId);
   const mode = (await searchParams).mode === "paper" ? "paper" : "online";
   const [batch] = await asUser(user.id, (tx) =>
     tx.select().from(batches).where(and(eq(batches.id, batchId), eq(batches.instituteId, institute.id))),
   );
-  if (!batch || !(canManageBranch(batch.branchId) || teacherBranchIds.includes(batch.branchId))) notFound();
+  if (!batch || !(canTeachIn(batch.branchId) || teacherBranchIds.includes(batch.branchId))) notFound();
   const day = tomorrow(institute.timezone);
   return (
     <>

@@ -24,14 +24,14 @@ test("a list of students is checked, imported, invited and downloaded again", as
   await owner.getByRole("link", { name: "example file" }).click();
   const heading = (await readFile(await (await example).path(), "utf8")).replace("\uFEFF", "").split("\r\n")[0];
   expect(heading).toBe(
-    "Student name,Phone,Email,Parent name,Parent phone,Course,Batch,Admission date,Fees to pay,Pay by,Agreed to WhatsApp",
+    "Student name,Phone,Email,Parent name,Parent phone,Course,Batch,Admission date,Fees to pay,Pay by,Date of birth,Agreed to WhatsApp",
   );
 
   // Cells copied from a spreadsheet arrive with tabs between them.
   const rows = (course: string) =>
     [
       heading.split(","),
-      ["Asha Patil", "9876543210", mail("asha"), "Ravi Patil", "9876500000", "Python", "", "04/01/2026", "12,000", "01/02/2026", "Yes"],
+      ["Asha Patil", "9876543210", mail("asha"), "Ravi Patil", "9876500000", "Python", "", "04/01/2026", "12,000", "01/02/2026", "", "Yes"],
       ["Ben Shah", "9876543211", "", "", "", course, "", "05/01/2026"],
     ].map((cells) => cells.join("\t")).join("\n");
   await owner.getByLabel("Students", { exact: true }).fill(rows("Java"));
@@ -82,7 +82,7 @@ test("a list of students is checked, imported, invited and downloaded again", as
   const file = await download;
   expect(file.suggestedFilename()).toMatch(/^students-\d{4}-\d\d-\d\d\.csv$/);
   const lines = (await readFile(await file.path(), "utf8")).split("\r\n");
-  expect(lines[1]).toBe(`PUNE-0001,Asha Patil,9876543210,${mail("asha")},Ravi Patil,9876500000,Python,Pune,2026-01-04,No,12000,0,12000`);
+  expect(lines[1]).toBe(`PUNE-0001,Asha Patil,9876543210,${mail("asha")},Ravi Patil,9876500000,,,Python,Pune,2026-01-04,No,12000,0,12000`);
   await open(owner, "Activity");
   await expect(owner.getByText("downloaded the spreadsheet Students.")).toBeVisible();
 });

@@ -6,7 +6,7 @@ import { ActionForm, RowForm } from "@/components/action-form";
 import { Badge, ButtonLink, Card, PageTitle, Progress } from "@/components/ui";
 import { asUser } from "@/db";
 import { batches, batchRoster, certificates, courses } from "@/db/schema";
-import { requireId, requireManager } from "@/lib/access";
+import { requireId, requireArea } from "@/lib/access";
 import { formatDay, loadProgress } from "@/lib/teaching";
 import { cancelCertificate, giveCertificates } from "./actions";
 
@@ -14,7 +14,7 @@ export const metadata: Metadata = { title: "Certificates" };
 
 export default async function CertificatesPage({ params }: PageProps<"/i/[slug]/batches/[batchId]/certificates">) {
   const { slug, batchId } = await params;
-  const { user, institute, canManageBranch } = await requireManager(slug);
+  const { user, institute, canTeachIn } = await requireArea(slug, "teaching");
   requireId(batchId);
   const data = await asUser(user.id, async (tx) => {
     const [found] = await tx
@@ -33,7 +33,7 @@ export default async function CertificatesPage({ params }: PageProps<"/i/[slug]/
       given: await tx.select().from(certificates).where(eq(certificates.batchId, batchId)).orderBy(desc(certificates.number)),
     };
   });
-  if (!data || !canManageBranch(data.batch.branchId)) notFound();
+  if (!data || !canTeachIn(data.batch.branchId)) notFound();
   const has = new Set(data.given.filter((certificate) => !certificate.cancelledAt).map((certificate) => certificate.membershipId));
   const without = data.students.filter((student) => !has.has(student.id));
   return (

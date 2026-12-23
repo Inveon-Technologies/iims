@@ -14,7 +14,7 @@ export const metadata: Metadata = { title: "Edit class" };
 
 export default async function EditLiveClassPage({ params }: PageProps<"/i/[slug]/live/[classId]/edit">) {
   const { slug, classId } = await params;
-  const { user, institute, canManageBranch, teacherBranchIds } = await requireStaff(slug);
+  const { user, institute, canTeachIn, teacherBranchIds } = await requireStaff(slug);
   requireId(classId);
   const [found] = await asUser(user.id, (tx) =>
     tx
@@ -23,7 +23,7 @@ export default async function EditLiveClassPage({ params }: PageProps<"/i/[slug]
       .leftJoin(liveClassLinks, eq(liveClassLinks.classId, liveClasses.id))
       .where(and(eq(liveClasses.id, classId), eq(liveClasses.instituteId, institute.id))),
   );
-  if (!found || !(canManageBranch(found.lesson.branchId) || teacherBranchIds.includes(found.lesson.branchId))) notFound();
+  if (!found || !(canTeachIn(found.lesson.branchId) || teacherBranchIds.includes(found.lesson.branchId))) notFound();
   const { lesson, link } = found;
   const start = splitMoment(lesson.startsAt, institute.timezone);
   return (

@@ -9,13 +9,14 @@ import { assignmentGuides, assignments, batches } from "@/db/schema";
 import { requireId, requireStaff } from "@/lib/access";
 import { splitMoment } from "@/lib/assignments";
 import { loadSyllabus } from "@/lib/teaching";
+import { hasAssistant } from "@/lib/assistant";
 import { setAssignmentActive, updateAssignment } from "../../actions";
 
 export const metadata: Metadata = { title: "Edit assignment" };
 
 export default async function EditAssignmentPage({ params }: PageProps<"/i/[slug]/assignments/[assignmentId]/edit">) {
   const { slug, assignmentId } = await params;
-  const { user, institute, canManageBranch, teacherBranchIds } = await requireStaff(slug);
+  const { user, institute, canTeachIn, teacherBranchIds } = await requireStaff(slug);
   requireId(assignmentId);
   const found = await asUser(user.id, async (tx) => {
     const [row] = await tx
@@ -24,11 +25,11 @@ export default async function EditAssignmentPage({ params }: PageProps<"/i/[slug
       .innerJoin(batches, eq(batches.id, assignments.batchId))
       .leftJoin(assignmentGuides, eq(assignmentGuides.assignmentId, assignments.id))
       .where(and(eq(assignments.id, assignmentId), eq(assignments.instituteId, institute.id)));
-    return row && { ...row, syllabus: await loadSyllabus(tx, row.courseId) };
+    return row && { ...row, assistant: await hasAssistant(tx, institute.id), syllabus: await loadSyllabus(tx, row.courseId) };
   });
   if (!found) notFound();
   const { assignment, guide, syllabus } = found;
-  if (!(canManageBranch(assignment.branchId) || teacherBranchIds.includes(assignment.branchId))) notFound();
+  if (!(canTeachIn(assignment.branchId) || teacherBranchIds.includes(assignment.branchId))) notFound();
   const due = splitMoment(assignment.dueAt, institute.timezone);
 
   return (
@@ -37,6 +38,7 @@ export default async function EditAssignmentPage({ params }: PageProps<"/i/[slug
       <Card>
         <ActionForm action={updateAssignment.bind(null, slug, assignment.id)} submit="Save assignment">
           <AssignmentFields
+            hasAssistant={found.assistant}
             values={{ ...assignment, guide, dueDay: due.day, dueTime: due.time }}
             topics={syllabus.flatMap((subject) => subject.chapters.flatMap((chapter) => chapter.topics))}
           />

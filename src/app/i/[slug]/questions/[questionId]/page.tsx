@@ -26,7 +26,7 @@ export default async function EditQuestionPage({ params }: PageProps<"/i/[slug]/
       <PageTitle title="Edit question" />
       <Card>
         <ActionForm action={updateQuestion.bind(null, slug, question.id)} submit="Save question">
-          <QuestionFields values={question} places={places} labels={kindLabels} />
+          <QuestionFields slug={slug} values={question} places={places} labels={kindLabels} />
         </ActionForm>
         <p className="mt-4 text-sm text-stone-600">Quizzes that use this question already keep the earlier wording and answer.</p>
       </Card>

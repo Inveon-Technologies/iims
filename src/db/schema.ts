@@ -22,6 +22,7 @@ export const user = auth.table("user", {
   email: text("email").notNull(),
   emailVerified: boolean("email_verified").notNull().default(false),
   image: text("image"),
+  twoFactorEnabled: boolean("two_factor_enabled").notNull().default(false),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });
@@ -53,6 +54,16 @@ export const account = auth.table("account", {
   updatedAt: updatedAt(),
 });
 
+export const twoFactor = auth.table("two_factor", {
+  id: text("id").primaryKey(),
+  secret: text("secret").notNull(),
+  backupCodes: text("backup_codes").notNull(),
+  userId: text("user_id").notNull(),
+  verified: boolean("verified").notNull().default(true),
+  failedVerificationCount: integer("failed_verification_count").notNull().default(0),
+  lockedUntil: time("locked_until"),
+});
+
 export const verification = auth.table("verification", {
   id: text("id").primaryKey(),
   identifier: text("identifier").notNull(),
@@ -71,7 +82,9 @@ export const rateLimit = auth.table("rate_limit", {
 
 // Institutes and people ----------------------------------------------------------
 
-export const memberRole = pgEnum("member_role", ["owner", "branch_admin", "teacher", "student"]);
+export const memberRole = pgEnum("member_role", ["owner", "branch_admin", "teacher", "student", "team"]);
+export const staffArea = pgEnum("staff_area", ["enquiries", "admissions", "fees", "teaching", "salaries"]);
+export type StaffArea = (typeof staffArea.enumValues)[number];
 export const memberStatus = pgEnum("member_status", ["active", "suspended"]);
 export type MemberRole = (typeof memberRole.enumValues)[number];
 
@@ -85,6 +98,11 @@ export const institutes = pgTable("institutes", {
   brandColor: text("brand_color").notNull(),
   timezone: text("timezone").notNull(),
   workingDays: smallint("working_days").array().notNull(),
+  /** When the logo was last changed, or null without one. The picture has its own table and address. */
+  logoAt: time("logo_at"),
+  /** Everyone who works here then signs in with a password and a code. */
+  staffTwoStep: boolean("staff_two_step").notNull().default(false),
+  studentDevices: integer("student_devices"),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });
@@ -99,6 +117,7 @@ export const branches = pgTable("branches", {
   latitude: doublePrecision("latitude"),
   longitude: doublePrecision("longitude"),
   attendanceRadiusM: integer("attendance_radius_m").notNull().default(100),
+  gstin: text("gstin"),
   isActive: boolean("is_active").notNull().default(true),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
@@ -111,6 +130,7 @@ export const memberships = pgTable("memberships", {
   userId: text("user_id").notNull(),
   role: memberRole("role").notNull(),
   status: memberStatus("status").notNull().default("active"),
+  areas: staffArea("areas").array().notNull().default([]),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });
@@ -119,7 +139,7 @@ export const memberships = pgTable("memberships", {
 export const invitations = pgTable("invitations", {
   id: uuid("id").primaryKey().defaultRandom(),
   instituteId: uuid("institute_id").notNull(),
-  branchId: uuid("branch_id").notNull(),
+  branchId: uuid("branch_id"),
   email: text("email").notNull(),
   role: memberRole("role").notNull(),
   tokenHash: text("token_hash").notNull(),
@@ -127,6 +147,7 @@ export const invitations = pgTable("invitations", {
   expiresAt: time("expires_at").notNull(),
   acceptedAt: time("accepted_at"),
   revokedAt: time("revoked_at"),
+  areas: staffArea("areas").array().notNull().default([]),
   createdAt: createdAt(),
 });
 
@@ -140,6 +161,7 @@ export const memberDirectory = pgView("member_directory", {
   createdAt: time("created_at").notNull(),
   name: text("name").notNull(),
   email: text("email").notNull(),
+  areas: staffArea("areas").array().notNull(),
 }).existing();
 
 // Courses and batches -------------------------------------------------------------
@@ -244,7 +266,10 @@ export const batchNotes = pgTable("batch_notes", {
   batchId: uuid("batch_id").notNull(),
   topicId: uuid("topic_id"),
   title: text("title").notNull(),
-  url: text("url").notNull(),
+  /** A note is one of three: a link, written text, or a file in note_files. */
+  url: text("url"),
+  body: text("body"),
+  fileName: text("file_name"),
   isActive: boolean("is_active").notNull().default(true),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
@@ -348,6 +373,11 @@ export const admissions = pgTable("admissions", {
   whatsappOk: boolean("whatsapp_ok").notNull().default(false),
   admittedOn: date("admitted_on").notNull(),
   leftOn: date("left_on"),
+  birthDate: date("birth_date"),
+  /** The parent who agreed for a student under 18, and how. All three are set or none. */
+  consentBy: text("consent_by"),
+  consentHow: text("consent_how"),
+  consentOn: date("consent_on"),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });
@@ -360,6 +390,15 @@ export type PaymentMethod = (typeof paymentMethod.enumValues)[number];
 const paise = (name: string) => bigint(name, { mode: "number" });
 
 /** What one admission costs. The instalments add up to the total less the discount. */
+/** How much of an amount is tax. Empty when no GST was charged. */
+const taxColumns = () => ({
+  gstRate: numeric("gst_rate", { precision: 4, scale: 2, mode: "number" }),
+  taxablePaise: paise("taxable_paise"),
+  cgstPaise: paise("cgst_paise"),
+  sgstPaise: paise("sgst_paise"),
+  igstPaise: paise("igst_paise"),
+});
+
 export const feePlans = pgTable("fee_plans", {
   id: uuid("id").primaryKey().defaultRandom(),
   instituteId: uuid("institute_id").notNull(),
@@ -369,6 +408,8 @@ export const feePlans = pgTable("fee_plans", {
   discountPaise: paise("discount_paise").notNull().default(0),
   discountReason: text("discount_reason"),
   instalments: jsonb("instalments").$type<{ due_on: string; amount: number }[]>().notNull(),
+  /** The first two digits of a GST number, only when the student is in another state than the branch. */
+  taxState: text("tax_state"),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });
@@ -393,6 +434,82 @@ export const payments = pgTable("payments", {
   cancelReason: text("cancel_reason"),
   cancelledBy: text("cancelled_by"),
   cancelledAt: time("cancelled_at"),
+  gstin: text("gstin"),
+  legalName: text("legal_name"),
+  sac: text("sac"),
+  placeOfSupply: text("place_of_supply"),
+  ...taxColumns(),
+  createdAt: createdAt(),
+});
+
+export const refundStatus = pgEnum("refund_status", ["new", "sent", "done", "failed"]);
+
+/** Money given back. Only database functions change it. */
+export const refunds = pgTable("refunds", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  instituteId: uuid("institute_id").notNull(),
+  branchId: uuid("branch_id").notNull(),
+  admissionId: uuid("admission_id").notNull(),
+  paymentId: uuid("payment_id"),
+  onlinePaymentId: uuid("online_payment_id"),
+  amountPaise: paise("amount_paise").notNull(),
+  reason: text("reason").notNull(),
+  lowersFees: boolean("lowers_fees").notNull(),
+  refundedOn: date("refunded_on").notNull(),
+  method: paymentMethod("method").notNull(),
+  reference: text("reference"),
+  number: integer("number").notNull(),
+  refundNo: text("refund_no").notNull(),
+  studentName: text("student_name").notNull(),
+  ...taxColumns(),
+  status: refundStatus("status").notNull(),
+  providerId: text("provider_id"),
+  problem: text("problem"),
+  tries: integer("tries").notNull(),
+  nextTryAt: time("next_try_at").notNull(),
+  madeBy: text("made_by").notNull(),
+  madeByName: text("made_by_name").notNull(),
+  cancelReason: text("cancel_reason"),
+  cancelledAt: time("cancelled_at"),
+  createdAt: createdAt(),
+});
+
+export const taxSettings = pgTable("tax_settings", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  instituteId: uuid("institute_id").notNull(),
+  isOn: boolean("is_on").notNull().default(false),
+  legalName: text("legal_name").notNull(),
+  rate: numeric("rate", { precision: 4, scale: 2, mode: "number" }).notNull().default(18),
+  sac: text("sac").notNull().default("999293"),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+/** What Inveon prints on its own invoices. There is one row. */
+export const inveonDetails = pgTable("inveon_details", {
+  onlyRow: boolean("only_row").primaryKey().default(true),
+  legalName: text("legal_name"),
+  address: text("address"),
+  gstin: text("gstin"),
+  rate: numeric("rate", { precision: 4, scale: 2, mode: "number" }).notNull(),
+  sac: text("sac").notNull(),
+  updatedAt: updatedAt(),
+});
+
+type Party = { name: string; address: string | null; gstin: string | null; sac?: string };
+
+/** Inveon's invoice to an institute, made when a subscription is paid. */
+export const subscriptionInvoices = pgTable("subscription_invoices", {
+  id: uuid("id").primaryKey(),
+  instituteId: uuid("institute_id").notNull(),
+  number: integer("number").notNull(),
+  invoiceNo: text("invoice_no").notNull(),
+  invoicedOn: date("invoiced_on").notNull(),
+  seller: jsonb("seller").$type<Party>().notNull(),
+  buyer: jsonb("buyer").$type<Party>().notNull(),
+  description: text("description").notNull(),
+  amountPaise: paise("amount_paise").notNull(),
+  ...taxColumns(),
   createdAt: createdAt(),
 });
 
@@ -408,7 +525,7 @@ export const feeInstalments = pgView("fee_instalments", {
 
 // Attendance ------------------------------------------------------------------------
 
-export const confirmMethod = pgEnum("confirm_method", ["selfie", "fingerprint", "manual"]);
+export const confirmMethod = pgEnum("confirm_method", ["selfie", "fingerprint", "manual", "machine"]);
 export const attendanceStatus = pgEnum("attendance_status", ["waiting", "present", "absent"]);
 export const punchKind = pgEnum("punch_kind", ["in", "out"]);
 export const punchStatus = pgEnum("punch_status", ["waiting", "approved", "declined"]);
@@ -495,11 +612,47 @@ export const staffPunches = pgTable("staff_punches", {
   ...evidence(),
 });
 
+/** Fingerprint machines. They know a person only by a number. */
+export const machines = pgTable("machines", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  instituteId: uuid("institute_id").notNull(),
+  branchId: uuid("branch_id").notNull(),
+  name: text("name").notNull(),
+  serial: text("serial").notNull(),
+  isActive: boolean("is_active").notNull().default(true),
+  lastSeenAt: time("last_seen_at"),
+  createdAt: createdAt(),
+});
+
+/** Changed only through set_machine_number. */
+export const machineNumbers = pgTable("machine_numbers", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  membershipId: uuid("membership_id").notNull(),
+  instituteId: uuid("institute_id").notNull(),
+  branchId: uuid("branch_id").notNull(),
+  number: text("number").notNull(),
+  name: text("name").notNull(),
+  createdAt: createdAt(),
+});
+
+export type MachineResult = "recorded" | "unknown" | "repeat" | "no_class" | "clock";
+/** Written only by receive_punches. Deleted after 90 days. */
+export const machinePunches = pgTable("machine_punches", {
+  id: bigint("id", { mode: "number" }).primaryKey(),
+  instituteId: uuid("institute_id").notNull(),
+  branchId: uuid("branch_id").notNull(),
+  machineId: uuid("machine_id").notNull(),
+  number: text("number").notNull(),
+  punchedAt: time("punched_at").notNull(),
+  receivedAt: time("received_at").notNull().defaultNow(),
+  result: text("result").$type<MachineResult>().notNull(),
+});
+
 // Change record --------------------------------------------------------------------
 
 // Messages --------------------------------------------------------------------------
 
-export const messageKind = pgEnum("message_kind", ["fee_due", "missed_class", "call_list", "test", "invitation", "subscription", "offer"]);
+export const messageKind = pgEnum("message_kind", ["fee_due", "missed_class", "call_list", "test", "invitation", "subscription", "offer", "receipt", "refund", "notice"]);
 export type MessageKind = (typeof messageKind.enumValues)[number];
 export const messageChannel = pgEnum("message_channel", ["email", "whatsapp"]);
 export type MessageChannel = (typeof messageChannel.enumValues)[number];
@@ -511,6 +664,7 @@ export const messageSettings = pgTable("message_settings", {
   feeDays: smallint("fee_days").array().notNull().default([]),
   missedClass: boolean("missed_class").notNull().default(false),
   callList: boolean("call_list").notNull().default(false),
+  receipts: boolean("receipts").notNull().default(false),
   sendAt: clockTime("send_at").notNull().default("09:00"),
   whatsappPhoneId: text("whatsapp_phone_id"),
   whatsappLanguage: text("whatsapp_language").notNull().default("en"),
@@ -560,6 +714,9 @@ export const plans = pgTable("plans", {
   studentLimit: integer("student_limit").notNull(),
   monthlyPaise: paise("monthly_paise").notNull(),
   yearlyPaise: paise("yearly_paise"),
+  /** Empty for no limit. */
+  branchLimit: integer("branch_limit"),
+  storageGb: integer("storage_gb"),
   isActive: boolean("is_active").notNull().default(true),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
@@ -602,7 +759,7 @@ export const paymentSecrets = pgTable("payment_secrets", {
   updatedAt: updatedAt(),
 });
 
-export const onlinePurpose = pgEnum("online_purpose", ["fee", "subscription"]);
+export const onlinePurpose = pgEnum("online_purpose", ["fee", "subscription", "course"]);
 export const onlineStatus = pgEnum("online_status", ["new", "open", "paid", "closed"]);
 export type OnlineStatus = (typeof onlineStatus.enumValues)[number];
 
@@ -616,6 +773,9 @@ export const onlinePayments = pgTable("online_payments", {
   planId: uuid("plan_id"),
   months: integer("months"),
   studentLimit: integer("student_limit"),
+  batchId: uuid("batch_id"),
+  buyerName: text("buyer_name"),
+  buyerPhone: text("buyer_phone"),
   amountPaise: paise("amount_paise").notNull(),
   keyId: text("key_id"),
   status: onlineStatus("status").notNull(),
@@ -633,12 +793,29 @@ export const onlinePayments = pgTable("online_payments", {
   createdAt: createdAt(),
 });
 
+/** A place in a batch that anyone can buy on the public page. */
+export const courseSales = pgTable("course_sales", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  instituteId: uuid("institute_id").notNull(),
+  branchId: uuid("branch_id").notNull(),
+  batchId: uuid("batch_id").notNull(),
+  code: text("code").notNull().$defaultFn(() => crypto.randomUUID().replaceAll("-", "").slice(0, 10)),
+  pricePaise: paise("price_paise").notNull(),
+  details: text("details"),
+  places: integer("places"),
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
 // Assignments and marks ---------------------------------------------------------------
 
 export const submissionStatus = pgEnum("submission_status", ["draft", "handed_in", "redo", "returned"]);
 export type SubmissionStatus = (typeof submissionStatus.enumValues)[number];
 export const fileKind = pgEnum("file_kind", ["pdf", "jpeg"]);
 export type FileKind = (typeof fileKind.enumValues)[number];
+
+export type Criterion = { name: string; marks: number };
 
 export const assignments = pgTable("assignments", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -651,6 +828,11 @@ export const assignments = pgTable("assignments", {
   maxMarks: integer("max_marks").notNull(),
   dueAt: time("due_at").notNull(),
   allowLate: boolean("allow_late").notNull().default(true),
+  /** Shown to students. Without any, work gets one number. */
+  criteria: jsonb("criteria").$type<Criterion[]>().notNull().default([]),
+  /** What the assistant is sure about goes to the student without the teacher. */
+  autoReturn: boolean("auto_return").notNull().default(false),
+  autoReturnBy: text("auto_return_by"),
   isActive: boolean("is_active").notNull().default(true),
   createdBy: text("created_by").notNull(),
   createdAt: createdAt(),
@@ -680,7 +862,9 @@ export const submissions = pgTable("submissions", {
   isLate: boolean("is_late").notNull(),
   marks: numeric("marks", { mode: "number" }),
   feedback: text("feedback"),
+  scores: numeric("scores", { mode: "number" }).array(),
   markedBy: text("marked_by"),
+  markedByAi: boolean("marked_by_ai").notNull(),
   markedAt: time("marked_at"),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
@@ -707,6 +891,15 @@ export type QuestionKind = (typeof questionKind.enumValues)[number];
 export const quizMode = pgEnum("quiz_mode", ["online", "paper"]);
 export type QuizMode = (typeof quizMode.enumValues)[number];
 
+/** A picture never changes. The bank and the quizzes point to the same one. */
+export const questionPictures = pgTable("question_pictures", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  instituteId: uuid("institute_id").notNull(),
+  content: bytes("content").notNull(),
+  createdBy: text("created_by").notNull(),
+  createdAt: createdAt(),
+});
+
 /** The bank of the institute, which only its staff can read. */
 export const questions = pgTable("questions", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -720,6 +913,7 @@ export const questions = pgTable("questions", {
   answer: numeric("answer", { mode: "number" }),
   tolerance: numeric("tolerance", { mode: "number" }).notNull().default(0),
   explanation: text("explanation"),
+  pictureId: uuid("picture_id"),
   isActive: boolean("is_active").notNull().default(true),
   createdBy: text("created_by").notNull(),
   createdAt: createdAt(),
@@ -740,6 +934,8 @@ export const quizzes = pgTable("quizzes", {
   paperMarks: integer("paper_marks"),
   wrongMarks: numeric("wrong_marks", { mode: "number" }).notNull().default(0),
   shuffle: boolean("shuffle").notNull().default(true),
+  /** How many of the questions each student gets, chosen at random. Empty means all. */
+  draw: integer("draw"),
   autoRelease: boolean("auto_release").notNull().default(true),
   publishedAt: time("published_at"),
   releasedAt: time("released_at"),
@@ -760,6 +956,7 @@ export const quizQuestions = pgTable("quiz_questions", {
   body: text("body").notNull(),
   options: text("options").array().notNull(),
   marks: numeric("marks", { mode: "number" }).notNull(),
+  pictureId: uuid("picture_id"),
 });
 
 /** Right answers. A student can read them only after the results are out. */
@@ -783,6 +980,8 @@ export const attempts = pgTable("attempts", {
   startedAt: time("started_at").notNull(),
   endsAt: time("ends_at").notNull(),
   handedInAt: time("handed_in_at"),
+  /** The questions this student got, when each one gets a different set. */
+  drawn: uuid("drawn").array(),
 });
 
 export const attemptAnswers = pgTable("attempt_answers", {
@@ -920,12 +1119,21 @@ export const staffPay = pgTable("staff_pay", {
   name: text("name").notNull(),
   ownerOnly: boolean("owner_only").notNull(),
   monthlyPaise: paise("monthly_paise").notNull(),
+  hourPaise: paise("hour_paise").notNull(),
+  classPaise: paise("class_paise").notNull(),
+  feePercent: numeric("fee_percent", { mode: "number" }).notNull(),
   shares: jsonb("shares").$type<PayShare[]>().notNull(),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });
 
-/** Changed only through the functions of 0014_salaries.sql. Once paid, it is a slip that never changes. */
+/** One part of what a month is worth. `quantity` is in minutes, classes, days of leave or paise of fees. */
+export type BasisItem = {
+  kind: "monthly" | "leave" | "hours" | "classes" | "fees" | "pending" | "advance";
+  quantity?: number; rate?: number; amount: number;
+};
+
+/** Changed only through the functions of 0021_flexible_pay.sql. Once paid, it is a slip that never changes. */
 export const salaries = pgTable("salaries", {
   id: uuid("id").primaryKey().defaultRandom(),
   instituteId: uuid("institute_id").notNull(),
@@ -936,7 +1144,10 @@ export const salaries = pgTable("salaries", {
   role: memberRole("role").notNull(),
   ownerOnly: boolean("owner_only").notNull(),
   monthlyPaise: paise("monthly_paise").notNull(),
+  basis: jsonb("basis").$type<BasisItem[]>().notNull(),
   lines: jsonb("lines").$type<SalaryLine[]>().notNull(),
+  /** Not paid yet, and part of the next salary. */
+  laterPaise: paise("later_paise").notNull(),
   netPaise: paise("net_paise").notNull(),
   shares: jsonb("shares").$type<SalaryShare[]>().notNull(),
   status: salaryStatus("status").notNull(),
@@ -951,6 +1162,56 @@ export const salaries = pgTable("salaries", {
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });
+
+export const leaveStatus = pgEnum("leave_status", ["waiting", "paid", "unpaid", "declined", "withdrawn"]);
+export type LeaveStatus = (typeof leaveStatus.enumValues)[number];
+
+/** Changed only through ask_leave and decide_leave. */
+export const leaveRequests = pgTable("leave_requests", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  instituteId: uuid("institute_id").notNull(),
+  branchId: uuid("branch_id"),
+  membershipId: uuid("membership_id").notNull(),
+  userId: text("user_id").notNull(),
+  name: text("name").notNull(),
+  ownerOnly: boolean("owner_only").notNull(),
+  fromOn: date("from_on").notNull(),
+  toOn: date("to_on").notNull(),
+  halfDay: boolean("half_day").notNull(),
+  reason: text("reason").notNull(),
+  status: leaveStatus("status").notNull(),
+  decidedByName: text("decided_by_name"),
+  decidedAt: time("decided_at"),
+  createdAt: createdAt(),
+});
+
+/** Changed only through give_advance and cancel_advance. */
+export const staffAdvances = pgTable("staff_advances", {
+  id: uuid("id").primaryKey(),
+  instituteId: uuid("institute_id").notNull(),
+  branchId: uuid("branch_id").notNull(),
+  membershipId: uuid("membership_id").notNull(),
+  name: text("name").notNull(),
+  ownerOnly: boolean("owner_only").notNull(),
+  amountPaise: paise("amount_paise").notNull(),
+  monthlyPaise: paise("monthly_paise"),
+  givenOn: date("given_on").notNull(),
+  method: paymentMethod("method").notNull(),
+  reference: text("reference"),
+  note: text("note"),
+  madeByName: text("made_by_name").notNull(),
+  cancelReason: text("cancel_reason"),
+  cancelledAt: time("cancelled_at"),
+  createdAt: createdAt(),
+});
+
+export const advanceBalances = pgView("advance_balances", {
+  instituteId: uuid("institute_id").notNull(),
+  membershipId: uuid("membership_id").notNull(),
+  name: text("name").notNull(),
+  givenPaise: paise("given_paise").notNull(),
+  openPaise: paise("open_paise").notNull(),
+}).existing();
 
 /** What each branch pays of the salaries that were paid. */
 export const salaryCosts = pgView("salary_costs", {
@@ -1062,6 +1323,7 @@ export const workChecks = pgTable("work_checks", {
   attempts: integer("attempts").notNull(),
   nextTryAt: time("next_try_at").notNull(),
   marks: numeric("marks", { mode: "number" }),
+  scores: numeric("scores", { mode: "number" }).array(),
   feedback: text("feedback"),
   reasons: text("reasons"),
   isSure: boolean("is_sure"),
@@ -1069,6 +1331,77 @@ export const workChecks = pgTable("work_checks", {
   requestedBy: text("requested_by").notNull(),
   createdAt: createdAt(),
   finishedAt: time("finished_at"),
+});
+
+/** One question as the assistant suggested it. */
+export type DraftQuestion = {
+  kind: QuestionKind; body: string; options: string[]; correct: number[]; answer: number | null; tolerance: number; explanation: string | null;
+};
+
+/** Changed only through database functions, apart from closing it. */
+export const questionRequests = pgTable("question_requests", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  instituteId: uuid("institute_id").notNull(),
+  subjectId: uuid("subject_id").notNull(),
+  topicId: uuid("topic_id"),
+  kinds: questionKind("kinds").array().notNull(),
+  wanted: integer("wanted").notNull(),
+  wishes: text("wishes"),
+  status: checkStatus("status").notNull(),
+  attempts: integer("attempts").notNull(),
+  nextTryAt: time("next_try_at").notNull(),
+  drafts: jsonb("drafts").$type<DraftQuestion[]>(),
+  problem: text("problem"),
+  requestedBy: text("requested_by").notNull(),
+  createdAt: createdAt(),
+  closedAt: time("closed_at"),
+});
+
+// Notices, holidays and files of notes --------------------------------------------------
+
+export const noticeAudience = pgEnum("notice_audience", ["everyone", "students", "staff"]);
+export type NoticeAudience = (typeof noticeAudience.enumValues)[number];
+
+export const notices = pgTable("notices", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  instituteId: uuid("institute_id").notNull(),
+  /** Empty for the whole institute. */
+  branchId: uuid("branch_id"),
+  batchId: uuid("batch_id"),
+  audience: noticeAudience("audience").notNull().default("everyone"),
+  title: text("title").notNull(),
+  body: text("body").notNull(),
+  byEmail: boolean("by_email").notNull().default(false),
+  /** The database fills in who wrote it. */
+  createdBy: text("created_by").notNull(),
+  createdByName: text("created_by_name").notNull(),
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: createdAt(),
+});
+
+export const noticeReads = pgTable("notice_reads", {
+  userId: text("user_id").notNull(),
+  instituteId: uuid("institute_id").notNull(),
+  readAt: time("read_at").notNull().defaultNow(),
+});
+
+export const holidays = pgTable("holidays", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  instituteId: uuid("institute_id").notNull(),
+  branchId: uuid("branch_id"),
+  name: text("name").notNull(),
+  fromOn: date("from_on").notNull(),
+  toOn: date("to_on").notNull(),
+  createdAt: createdAt(),
+});
+
+export const noteFiles = pgTable("note_files", {
+  noteId: uuid("note_id").primaryKey(),
+  instituteId: uuid("institute_id").notNull(),
+  batchId: uuid("batch_id").notNull(),
+  kind: fileKind("kind").notNull(),
+  size: integer("size").notNull(),
+  content: bytes("content").notNull(),
 });
 
 export type EntityType =
@@ -1081,7 +1414,8 @@ export type EntityType =
   | "message_settings" | "export"
   | "payment_settings" | "subscription" | "support_visit"
   | "assignment" | "submission" | "quiz" | "paper_result" | "live_class" | "certificate"
-  | "staff_pay" | "salary" | "offer" | "lead_account" | "ai_settings";
+  | "staff_pay" | "salary" | "offer" | "lead_account" | "ai_settings"
+  | "refund" | "tax_settings" | "leave" | "advance" | "machine" | "machine_number" | "course_sale" | "holiday";
 
 export const auditEntries = pgView("audit_entries", {
   id: bigint("id", { mode: "number" }).notNull(),

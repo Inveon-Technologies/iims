@@ -11,10 +11,10 @@ export const metadata: Metadata = { title: "Batches" };
 
 export default async function BatchesPage({ params }: PageProps<"/i/[slug]/batches">) {
   const { slug } = await params;
-  const { user, institute, isStaff, canManagePeople, canManageBranch } = await requireInstitute(slug);
+  const { user, institute, isStaff, can, roles, canTeachIn } = await requireInstitute(slug);
   const { list, roster, teachers } = await asUser(user.id, async (tx) => ({
     ...(await loadBatches(tx, institute.id)),
-    teachers: canManagePeople
+    teachers: can("teaching")
       ? await tx
           .select({ id: memberDirectory.id, name: memberDirectory.name, branchId: branches.id, branch: branches.name })
           .from(memberDirectory)
@@ -32,7 +32,7 @@ export default async function BatchesPage({ params }: PageProps<"/i/[slug]/batch
 
   const open = new Set(list.filter(({ batch }) => batch.isActive).map(({ batch }) => batch.id));
   const workload = teachers
-    .filter((teacher) => canManageBranch(teacher.branchId))
+    .filter((teacher) => canTeachIn(teacher.branchId))
     .map((teacher) => {
       const own = new Set(roster.filter((row) => row.membershipId === teacher.id && open.has(row.batchId)).map((row) => row.batchId));
       const students = new Set(
@@ -44,7 +44,7 @@ export default async function BatchesPage({ params }: PageProps<"/i/[slug]/batch
   return (
     <>
       <PageTitle title="Batches">
-        {isStaff && <ButtonLink href={`/i/${slug}/batches/new`}>Add a batch</ButtonLink>}
+        {(can("teaching") || roles.includes("teacher")) && <ButtonLink href={`/i/${slug}/batches/new`}>Add a batch</ButtonLink>}
       </PageTitle>
       {list.length === 0 && (
         <Card>
@@ -57,7 +57,7 @@ export default async function BatchesPage({ params }: PageProps<"/i/[slug]/batch
             <BatchCard
               slug={slug}
               batch={batch}
-              branch={canManagePeople ? branch : undefined}
+              branch={can("teaching") ? branch : undefined}
               students={isStaff ? students : undefined}
               {...rest}
             />

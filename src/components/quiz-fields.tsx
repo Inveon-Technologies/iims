@@ -5,7 +5,7 @@ export function QuizFields({ mode, values }: {
   mode: QuizMode;
   values: {
     name?: string; instructions?: string | null; openDay: string; openTime: string; closeDay?: string; closeTime?: string;
-    minutes?: number | null; wrongMarks?: number; paperMarks?: number | null; shuffle?: boolean; autoRelease?: boolean;
+    minutes?: number | null; wrongMarks?: number; paperMarks?: number | null; shuffle?: boolean; autoRelease?: boolean; draw?: number | null;
   };
 }) {
   const isOnline = mode === "online";
@@ -27,6 +27,10 @@ export function QuizFields({ mode, values }: {
             <FormField
               label="Marks taken away for a wrong answer" name="wrongMarks" inputMode="decimal" defaultValue={values.wrongMarks || ""}
               hint="Leave empty for none. Empty and written answers never lose marks."
+            />
+            <FormField
+              label="Questions for each student" name="draw" type="number" min={1} max={200} defaultValue={values.draw ?? ""}
+              hint="For example 20 out of 50, different for each student. Leave empty to give everyone all questions."
             />
           </>
         ) : (

@@ -1,7 +1,7 @@
 import "server-only";
 import { asc, desc, eq, sql } from "drizzle-orm";
 import type { Transaction } from "@/db/as-user";
-import { feeInstalments, feePlans, payments } from "@/db/schema";
+import { feeInstalments, feePlans, payments, refunds } from "@/db/schema";
 
 /** The fee plan of one admission, how much of each instalment is paid, and the receipts. */
 export async function loadFees(tx: Transaction, admissionId: string) {
@@ -17,9 +17,10 @@ export async function loadFees(tx: Transaction, admissionId: string) {
     .from(payments)
     .where(eq(payments.admissionId, admissionId))
     .orderBy(desc(payments.number));
+  const refundList = await tx.select().from(refunds).where(eq(refunds.admissionId, admissionId)).orderBy(desc(refunds.number));
   const net = plan.totalPaise - plan.discountPaise;
   const paid = instalments.reduce((sum, item) => sum + item.paidPaise, 0);
-  return { plan, instalments, receipts, net, paid, balance: net - paid };
+  return { plan, instalments, receipts, refunds: refundList, net, paid, balance: net - paid };
 }
 
 export type Fees = NonNullable<Awaited<ReturnType<typeof loadFees>>>;

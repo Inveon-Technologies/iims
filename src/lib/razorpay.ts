@@ -11,12 +11,13 @@ export type Link =
   | { state: "open" | "closed" }
   | { state: "paid"; amount: number; reference: string; method: string; paidAt: Date };
 
-async function call({ apiUrl, keyId, secret }: Account, path: string, body?: object) {
+async function call({ apiUrl, keyId, secret }: Account, path: string, body?: object, headers?: Record<string, string>) {
   const response = await fetch(apiUrl + path, {
     method: body ? "POST" : "GET",
     headers: {
       Authorization: `Basic ${Buffer.from(`${keyId}:${secret}`).toString("base64")}`,
       "Content-Type": "application/json",
+      ...headers,
     },
     signal: AbortSignal.timeout(15_000),
     body: body && JSON.stringify(body),
@@ -26,7 +27,8 @@ async function call({ apiUrl, keyId, secret }: Account, path: string, body?: obj
   const answer = await response.json().catch(() => null);
   if (response.ok && answer) return answer;
   if (response.status === 401) throw new PaymentProblem("Razorpay did not accept the keys.");
-  if (response.ok || response.status >= 500 || response.status === 429) {
+  // 409 means that the same request is still being worked on.
+  if (response.ok || response.status >= 500 || response.status === 429 || response.status === 409) {
     throw new PaymentProblem("Razorpay is busy. Try again in a minute.", true);
   }
   throw new PaymentProblem(`Razorpay refused this: ${answer?.error?.description ?? response.status}`);
@@ -73,3 +75,19 @@ export async function getLink(account: Account, linkId: string): Promise<Link> {
 /** Razorpay refuses this for a link that has just been paid. */
 export const cancelLink = (account: Account, linkId: string) =>
   call(account, `/payment_links/${encodeURIComponent(linkId)}/cancel`, {});
+
+export type Refund = { id: string; state: "sent" | "done" | "failed" };
+
+const toRefund = (answer: { id: string; status: string }): Refund => ({
+  id: String(answer.id),
+  state: answer.status === "processed" ? "done" : answer.status === "failed" ? "failed" : "sent",
+});
+
+/** The key makes Razorpay give the same answer when a request is repeated, instead of paying twice. */
+export const sendRefund = async (account: Account, paymentId: string, { key, amount, receipt }: { key: string; amount: number; receipt: string }) =>
+  toRefund(
+    await call(account, `/payments/${encodeURIComponent(paymentId)}/refund`, { amount, speed: "normal", receipt }, { "X-Refund-Idempotency": key }),
+  );
+
+export const getRefund = async (account: Account, refundId: string) =>
+  toRefund(await call(account, `/refunds/${encodeURIComponent(refundId)}`));

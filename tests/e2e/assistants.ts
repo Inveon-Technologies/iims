@@ -33,7 +33,16 @@ export function startMeta(port: number) {
   }).listen(port, "127.0.0.1");
 }
 
-/** Saves each request, and suggests the same marks for all work. */
+/** Two questions, with one that the app has to throw away because its right option does not exist. */
+const drafts = {
+  questions: [
+    { kind: "one", question: "What is $x$ in $2x = 10$?", options: ["2", "5", "8", "20"], right: [2], answer: null, tolerance: 0, explanation: "Divide both sides by $2$." },
+    { kind: "one", question: "This one has no right option.", options: ["a", "b"], right: [7], answer: null, tolerance: 0, explanation: "" },
+    { kind: "number", question: "What is $\\sqrt{81}$?", options: [], right: [], answer: 9, tolerance: 0, explanation: "$9^2 = 81$." },
+  ],
+};
+
+/** Saves each request, and suggests the same marks for all work. With criteria it is sure, and gives full marks. */
 export function startClaude(port: number) {
   createServer(async (request, response) => {
     const body = JSON.parse(await readBody(request));
@@ -48,9 +57,15 @@ export function startClaude(port: number) {
       marks: 14.5, is_sure: false, look_at: "The second line on the photo is hard to read.",
       feedback: "Your loops are clear and easy to read. Look again at step 3 of question 2.",
     };
+    const criteria = /<criteria>\\n(.+?)\\n<\/criteria>/.exec(text)?.[1].split("\\n").map((line) => ({ part: line.split(": ")[0], marks: Number(line.split(": ")[1]) }));
+    const sure = criteria && {
+      ...suggestion, is_sure: true, look_at: "", marks: criteria.reduce((sum, { marks }) => sum + marks, 0),
+      points: criteria.map((item) => ({ ...item, out_of: item.marks, reason: "Complete." })),
+    };
+    const result = text.includes("<how_many>") ? drafts : (sure ?? suggestion);
     answer(response, 200, {
       id: "msg_test", type: "message", role: "assistant", model: body.model, stop_reason: "end_turn", stop_sequence: null,
-      content: [{ type: "text", text: JSON.stringify(suggestion) }], usage: { input_tokens: 100, output_tokens: 50 },
+      content: [{ type: "text", text: JSON.stringify(result) }], usage: { input_tokens: 100, output_tokens: 50 },
     });
   }).listen(port, "127.0.0.1");
 }

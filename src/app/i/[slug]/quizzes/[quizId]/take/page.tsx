@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { createHash } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { notFound, redirect } from "next/navigation";
+import { Formulas } from "@/components/formulas";
+import { QuestionPicture } from "@/components/question-picture";
 import { QuizPaper } from "@/components/quiz-paper";
 import { PageTitle } from "@/components/ui";
 import { asUser } from "@/db";
@@ -33,7 +35,9 @@ export default async function TakeQuizPage({ params }: PageProps<"/i/[slug]/quiz
       <QuizPaper
         slug={slug} quizId={quiz.id} secondsLeft={secondsUntil(attempt.endsAt)}
         questions={ordered.map(({ question, answer }) => ({
-          id: question.id, kind: question.kind, body: question.body, options: question.options, marks: question.marks,
+          id: question.id, kind: question.kind, marks: question.marks,
+          body: <Formulas text={question.body} />, options: question.options.map((option, index) => <Formulas key={index} text={option} />),
+          picture: <QuestionPicture slug={slug} id={question.pictureId} />,
           answer: { chosen: answer?.chosen ?? null, number: answer?.number ?? null, written: answer?.written ?? null },
         }))}
       />

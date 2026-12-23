@@ -23,7 +23,7 @@ export default async function NewQuestionPage({ params }: PageProps<"/i/[slug]/q
           <Notice tone="info">Questions belong to a subject. The institute owner can add subjects on the Courses page.</Notice>
         ) : (
           <ActionForm action={addQuestion.bind(null, slug)} submit="Add question">
-            <QuestionFields values={{ kind: "one" }} places={places} labels={kindLabels} />
+            <QuestionFields slug={slug} values={{ kind: "one" }} places={places} labels={kindLabels} />
           </ActionForm>
         )}
       </Card>

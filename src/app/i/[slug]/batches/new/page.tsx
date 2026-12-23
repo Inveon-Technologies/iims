@@ -13,7 +13,7 @@ export const metadata: Metadata = { title: "Add a batch" };
 
 export default async function NewBatchPage({ params }: PageProps<"/i/[slug]/batches/new">) {
   const { slug } = await params;
-  const { user, institute, canManageBranch, teacherBranchIds } = await requireStaff(slug);
+  const { user, institute, canTeachIn, teacherBranchIds } = await requireStaff(slug);
   const { branchList, courseList } = await asUser(user.id, async (tx) => ({
     branchList: await tx
       .select({ id: branches.id, name: branches.name })
@@ -26,7 +26,7 @@ export default async function NewBatchPage({ params }: PageProps<"/i/[slug]/batc
       .where(and(eq(courses.instituteId, institute.id), eq(courses.isActive, true)))
       .orderBy(asc(courses.name)),
   }));
-  const allowed = branchList.filter((branch) => canManageBranch(branch.id) || teacherBranchIds.includes(branch.id));
+  const allowed = branchList.filter((branch) => canTeachIn(branch.id) || teacherBranchIds.includes(branch.id));
 
   return (
     <>

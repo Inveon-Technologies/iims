@@ -1,10 +1,11 @@
 import type { ReactNode } from "react";
 import { formatMarks } from "@/lib/assignments";
 import type { AnsweredQuestion } from "@/lib/quizzes";
+import { Formulas } from "./formulas";
 import { QuestionText } from "./question-text";
 
 /** One student's answers beside the right ones. */
-export function AnsweredQuestions({ rows, marking }: { rows: AnsweredQuestion[]; marking?: (row: AnsweredQuestion) => ReactNode }) {
+export function AnsweredQuestions({ slug, rows, marking }: { slug: string; rows: AnsweredQuestion[]; marking?: (row: AnsweredQuestion) => ReactNode }) {
   return (
     <ol className="divide-y divide-stone-200">
       {rows.map((row, index) => {
@@ -18,12 +19,12 @@ export function AnsweredQuestions({ rows, marking }: { rows: AnsweredQuestion[];
               </span>
             </div>
             <QuestionText
-              body={question.body} options={question.options} correct={key?.correct} chosen={answer?.chosen ?? []}
+              slug={slug} body={question.body} pictureId={question.pictureId} options={question.options} correct={key?.correct} chosen={answer?.chosen ?? []}
               answer={key?.answer} tolerance={key?.tolerance}
             />
             {answer?.number != null && <p>Answer given: {answer.number}</p>}
             {answer?.written && <p className="rounded bg-stone-100 px-3 py-2 break-words whitespace-pre-wrap">{answer.written}</p>}
-            {key?.explanation && <p className="text-sm break-words whitespace-pre-wrap text-stone-600">{key.explanation}</p>}
+            {key?.explanation && <p className="text-sm break-words whitespace-pre-wrap text-stone-600"><Formulas text={key.explanation} /></p>}
             {marking?.(row)}
           </li>
         );

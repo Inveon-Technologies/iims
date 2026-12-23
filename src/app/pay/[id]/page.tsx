@@ -12,7 +12,7 @@ import { CheckAgain } from "./check-again";
 
 export const metadata: Metadata = { title: "Payment", robots: { index: false }, referrer: "no-referrer" };
 
-type Result = { status: OnlineStatus; purpose: "fee" | "subscription"; amount: string; institute: string; slug: string; url: string | null };
+type Result = { status: OnlineStatus; purpose: "fee" | "subscription" | "course"; amount: string; institute: string; slug: string; url: string | null };
 
 /**
  * Where Razorpay sends people after they pay. It also adds details to the address, which are not
@@ -27,17 +27,26 @@ export default async function PayPage({ params }: PageProps<"/pay/[id]">) {
   );
   if (!result) notFound();
   const amount = formatMoney(Number(result.amount));
+  const paid = result.status === "paid";
+  const [path, label] = {
+    fee: ["/fees", "Go to fees"],
+    subscription: ["/subscription", "Go to the subscription"],
+    course: ["", "Start learning"],
+  }[result.purpose];
+  // Who buys a course gets into the institute only once it is paid.
   const back = (await getUser()) && (
-    <ButtonLink href={`/i/${result.slug}/${result.purpose === "fee" ? "fees" : "subscription"}`} variant="secondary">
-      {result.purpose === "fee" ? "Go to fees" : "Go to the subscription"}
-    </ButtonLink>
+    result.purpose === "course" && !paid
+      ? <ButtonLink href={`/learn/${result.slug}`} variant="secondary">Back to the courses</ButtonLink>
+      : <ButtonLink href={`/i/${result.slug}${path}`} variant={result.purpose === "course" ? "primary" : "secondary"}>{label}</ButtonLink>
   );
 
-  if (result.status === "paid") {
+  if (paid) {
     return (
       <AuthShell title="Payment received">
         <p className="mb-6">
-          {result.purpose === "fee"
+          {result.purpose === "course"
+            ? `Thank you. ${result.institute} has received your payment of ${amount}, and your place is ready. The receipt is on the Fees page. If you cannot open the course, call the institute.`
+            : result.purpose === "fee"
             ? `Thank you. ${result.institute} has received your payment of ${amount}.`
             : `Thank you. Your payment of ${amount} is received, and the subscription of ${result.institute} is active.`}
         </p>
