@@ -2,8 +2,9 @@
 # Tries the app on a running Android emulator. The site must be running. Run from the main folder.
 set -euxo pipefail
 app=com.inveontechnologies.lms
-# A slow emulator says that its own home screen is not responding, on top of our app.
+# The home screen of a slow emulator stops responding, and a window about that covers our app. The test does not need it.
 adb shell settings put global hide_error_dialogs 1
+adb shell pm disable-user --user 0 com.google.android.apps.nexuslauncher
 adb reverse tcp:3100 tcp:3100
 adb install mobile/android/app/build/outputs/apk/release/app-release.apk
 mkdir -p screens && cd screens
