@@ -40,6 +40,8 @@ const config: ExpoConfig = {
   },
   android: {
     package: APP_ID,
+    // For the file that people download from the site. Expo counts by itself for the stores.
+    versionCode: Number(process.env.APP_BUILD ?? 1),
     permissions: ["android.permission.CAMERA", "android.permission.ACCESS_FINE_LOCATION", "android.permission.ACCESS_COARSE_LOCATION"],
     // Only the developer menu needs this one.
     blockedPermissions: ["android.permission.SYSTEM_ALERT_WINDOW"],
