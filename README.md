@@ -218,7 +218,9 @@ first set-up, GitHub tests, builds and installs every change that is merged into
    ```
 
    When another website already uses ports 80 and 443, the script leaves it and the firewall alone, and shows
-   what to add to nginx so that the address leads to IIMS.
+   how to make the address lead to IIMS. If that website's nginx runs in a container, with certbot in another one,
+   `/opt/iims/deploy/deploy.sh nginx` connects them and gets the certificate. It tests the settings before nginx
+   takes them. Run it again after that container is built again.
 3. **GitHub.** The script ends with a key. Save it as the
    [repository secret](https://github.com/Inveon-Technologies/iims/settings/secrets/actions/new) `DEPLOY_KEY`.
    The key can start an update on this server and nothing else. `/opt/iims/deploy/deploy.sh key` shows it again.

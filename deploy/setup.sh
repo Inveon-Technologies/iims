@@ -12,8 +12,9 @@ secret() { openssl rand -hex 24; }
 cat > "$file" <<ENV
 DOMAIN=$domain
 
-# "web" serves the site on ports 80 and 443. Empty when another web server passes the address on to APP_PORT.
+# "web" serves the site on ports 80 and 443. Empty when another web server passes the address on to APP_ADDRESS and APP_PORT.
 COMPOSE_PROFILES=${COMPOSE_PROFILES-web}
+APP_ADDRESS=${APP_ADDRESS:-127.0.0.1}
 APP_PORT=${APP_PORT:-3000}
 
 # GitHub sets the version with every deploy. "local" means the site is built on this server.
