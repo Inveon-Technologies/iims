@@ -59,7 +59,7 @@ function signedByApp(ticket: string, signature: string, publicKey: Uint8Array) {
     const key = createPublicKey({
       key: { kty: "OKP", crv: "Ed25519", x: Buffer.from(publicKey).toString("base64url") }, format: "jwk",
     });
-    return verify(null, Buffer.from(`inveon-lms:${challengeFor(ticket)}`), key, Buffer.from(signature, "base64url"));
+    return verify(null, Buffer.from(`iims:${challengeFor(ticket)}`), key, Buffer.from(signature, "base64url"));
   } catch {
     return false;
   }

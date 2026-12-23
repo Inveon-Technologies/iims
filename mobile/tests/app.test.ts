@@ -6,12 +6,12 @@ import { fromBase64Url, signedText, toBase64Url } from "../src/encoding";
 import { answerScript, pageScript } from "../src/page-script";
 import { destinationOf, isBareFile, pathOn, safePath, scannedPath, siteFrom } from "../src/site";
 
-const SITE = "https://lms.example.com";
+const SITE = "https://iims.example.com";
 
 test("a typed address becomes the site, and only with https", () => {
-  expect(siteFrom(" lms.example.com/sign-in ")).toBe(SITE);
-  expect(siteFrom("https://lms.example.com")).toBe(SITE);
-  expect(siteFrom("http://lms.example.com")).toBeNull();
+  expect(siteFrom(" iims.example.com/sign-in ")).toBe(SITE);
+  expect(siteFrom("https://iims.example.com")).toBe(SITE);
+  expect(siteFrom("http://iims.example.com")).toBeNull();
   expect(siteFrom("http://localhost:3100", true)).toBe("http://localhost:3100");
   expect(siteFrom("javascript:alert(1)")).toBeNull();
   expect(siteFrom("")).toBeNull();
@@ -19,7 +19,7 @@ test("a typed address becomes the site, and only with https", () => {
 
 test("look-alike addresses are not our site", () => {
   expect(pathOn(SITE, `${SITE}/i/a?x=1#y`)).toBe("/i/a?x=1#y");
-  for (const other of ["https://lms.example.com.evil.test/i/a", "https://lms.example.com@evil.test/", "http://lms.example.com/", "nonsense"]) {
+  for (const other of ["https://iims.example.com.evil.test/i/a", "https://iims.example.com@evil.test/", "http://iims.example.com/", "nonsense"]) {
     expect(pathOn(SITE, other)).toBeNull();
   }
   expect(safePath(SITE, "/i/a/fees")).toBe("/i/a/fees");
@@ -72,6 +72,6 @@ test("the website can check what the app signs", () => {
   const key = createPublicKey({ key: { kty: "OKP", crv: "Ed25519", x: toBase64Url(ed25519.getPublicKey(secret)) }, format: "jwk" });
   const signature = toBase64Url(ed25519.sign(signedText("question"), secret));
   expect(signature).toHaveLength(86);
-  expect(verify(null, Buffer.from("inveon-lms:question"), key, Buffer.from(signature, "base64url"))).toBe(true);
+  expect(verify(null, Buffer.from("iims:question"), key, Buffer.from(signature, "base64url"))).toBe(true);
   expect(fromBase64Url(toBase64Url(secret))).toEqual(secret);
 });

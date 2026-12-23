@@ -204,21 +204,21 @@ tests need `npx playwright install chromium` once. All of this runs on every pul
 The whole site fits on one Linux server with Docker, 2 processors and 4 GB of memory or more. Only
 ports 22, 80 and 443 should be open to the internet.
 
-1. Point the site's address, such as `lms.example.com`, at the server's IP address. For a first try,
+1. Point the site's address, such as `iims.example.com`, at the server's IP address. For a first try,
    the free address that comes with a Hostinger server works too.
 2. Sign in to a new Ubuntu 24.04 server as root and run this line. It asks for the address and the
    email account, then installs everything, closes the other ports and starts a daily backup.
 
    ```bash
-   bash <(curl -fsSL https://raw.githubusercontent.com/Inveon-Technologies/lms/main/deploy/install.sh)
+   bash <(curl -fsSL https://raw.githubusercontent.com/Inveon-Technologies/iims/main/deploy/install.sh)
    ```
 
-3. Keep a copy of `/opt/lms/deploy/.env` in a password manager. The optional Razorpay, Claude and Google keys
+3. Keep a copy of `/opt/iims/deploy/.env` in a password manager. The optional Razorpay, Claude and Google keys
    go in that file too.
 4. Sign up on the site, confirm the email, then add yourself as Inveon staff:
-   `docker compose -f /opt/lms/deploy/compose.yaml run --rm migrate npm run inveon:staff -- add you@example.com`
+   `docker compose -f /opt/iims/deploy/compose.yaml run --rm migrate npm run inveon:staff -- add you@example.com`
 5. Open the first plan at `/inveon/plans` when you want limits to start. None apply before that.
-6. Copy `/opt/lms/deploy/backups` to storage in another place every day, and point an uptime monitor at
+6. Copy `/opt/iims/deploy/backups` to storage in another place every day, and point an uptime monitor at
    `/api/health`. Set `ERROR_WEBHOOK_URL` for error alerts.
 
 For a new version, or after a change in `.env`, run the line of step 2 again. The database is

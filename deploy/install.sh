@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Installs the whole site on a new Ubuntu 24.04 server. Run it again later to update the site.
-# As root: bash <(curl -fsSL https://raw.githubusercontent.com/Inveon-Technologies/lms/main/deploy/install.sh)
+# As root: bash <(curl -fsSL https://raw.githubusercontent.com/Inveon-Technologies/iims/main/deploy/install.sh)
 set -euo pipefail
-repository="${LMS_REPOSITORY:-https://github.com/Inveon-Technologies/lms.git}"
-folder=/opt/lms
+repository="${IIMS_REPOSITORY:-https://github.com/Inveon-Technologies/iims.git}"
+folder=/opt/iims
 say() { printf '\n%s\n' "$*"; }
 stop() { say "$*" >&2; exit 1; }
 [ "$(id -u)" = 0 ] || stop "Run this as root."
@@ -39,7 +39,7 @@ settings="$folder/deploy/.env"
 if [ ! -e "$settings" ]; then
   say "A few questions. Press Enter to take the answer in [brackets]."
   ask DOMAIN "Web address of the site" "$(hostname -f)"
-  [[ "$DOMAIN" =~ ^[A-Za-z0-9.-]+$ ]] || stop "Write only the address, such as lms.example.com."
+  [[ "$DOMAIN" =~ ^[A-Za-z0-9.-]+$ ]] || stop "Write only the address, such as iims.example.com."
   # A new server often lists its own name under a local address, which is fine too.
   here="$(hostname -I | tr ' ' '\n' | grep .)"
   if ! getent ahostsv4 "$DOMAIN" | awk '{ print $1 }' | grep -qxF -e 127.0.0.1 -e 127.0.1.1 -e "$here"; then

@@ -58,7 +58,7 @@ test("reminders are set up, sent, and shown when they fail", async ({ browser },
     const received = JSON.parse(await readFile(file, "utf8"));
     expect(received).toMatchObject({
       path: "/106540352242922/messages", authorization: "Bearer secret-token",
-      message: { messaging_product: "whatsapp", type: "template", template: { name: "lms_fee_due", language: { code: "en" } } },
+      message: { messaging_product: "whatsapp", type: "template", template: { name: "iims_fee_due", language: { code: "en" } } },
     });
   }).toPass({ timeout: 10_000 });
   await owner.reload();
