@@ -27,6 +27,11 @@ const refusals: Record<string, string> = {
   time_over: "The time is over.",
   still_writing: "This student is still writing.",
   marks_too_high: "These marks are more than the highest marks.",
+  too_few_questions: "Each student gets more questions than the quiz has. Add more questions, or lower the number.",
+  marks_differ: "Give every question the same marks, because students get different ones.",
+  ai_off: "The owner has not turned on the AI assistant.",
+  ai_limit: "Your institute has used the assistant as often as it can this month.",
+  still_drafting: "Your last questions are still being written.",
   too_many_questions: "A quiz can have at most 200 questions.",
 };
 
@@ -43,7 +48,7 @@ export const isFinished = (attempt: Attempt, now = new Date()) => attempt.handed
 
 /** Needs a query that joins another table, or the column names lose their table. */
 const highestMarks = sql<number | null>`coalesce(${quizzes.paperMarks}, (
-  select sum(x.marks) from quiz_questions x where x.quiz_id = ${quizzes.id}
+  select case when ${quizzes.draw} is null then sum(x.marks) else min(x.marks) * ${quizzes.draw} end from quiz_questions x where x.quiz_id = ${quizzes.id}
 ))::float8`;
 
 /** An online quiz that a person can still take now. */
@@ -144,7 +149,13 @@ export async function loadPaper(tx: Transaction, quizId: string, attemptId: stri
     .leftJoin(quizKeys, eq(quizKeys.quizQuestionId, quizQuestions.id))
     .leftJoin(attemptAnswers, and(eq(attemptAnswers.quizQuestionId, quizQuestions.id), eq(attemptAnswers.attemptId, attemptId)))
     .leftJoin(answerMarks, eq(answerMarks.answerId, attemptAnswers.id))
-    .where(eq(quizQuestions.quizId, quizId))
+    .where(
+      and(
+        eq(quizQuestions.quizId, quizId),
+        // Leaves out what this student did not get.
+        sql`exists (select 1 from attempts a where a.id = ${attemptId} and (a.drawn is null or ${quizQuestions.id} = any(a.drawn)))`,
+      ),
+    )
     .orderBy(asc(quizQuestions.position));
 }
 export type AnsweredQuestion = Awaited<ReturnType<typeof loadPaper>>[number];

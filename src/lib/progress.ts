@@ -39,7 +39,9 @@ async function loadEvents(tx: Transaction, memberIds: string[], batchId?: string
         (5 + greatest(0, round(15 * m.marks / nullif(h.marks, 0))))::float8, m.marks::float8, h.marks::float8
       from attempts a join quizzes q on q.id = a.quiz_id
       cross join lateral (select coalesce(sum(x.marks), 0) as marks from answer_marks x where x.attempt_id = a.id) m
-      cross join lateral (select coalesce(sum(x.marks), 0) as marks from quiz_questions x where x.quiz_id = q.id) h
+      cross join lateral (
+        select coalesce(case when q.draw is null then sum(x.marks) else min(x.marks) * q.draw end, 0) as marks from quiz_questions x where x.quiz_id = q.id
+      ) h
       where a.${mine} and q.is_active and (q.released_at is not null or (q.auto_release and q.closes_at < now())) ${here("a")}
     union all
     select 'exam', q.id, q.name, p.batch_id, q.opens_at,

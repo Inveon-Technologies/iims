@@ -73,6 +73,7 @@ export default async function QuizPage({ params }: PageProps<"/i/[slug]/quizzes/
               <li>Opens {at(quiz.opensAt)} and closes {at(quiz.closesAt!)}.</li>
               <li>{quiz.minutes ? `${quiz.minutes === 1 ? "1 minute" : `${quiz.minutes} minutes`} from the moment you start.` : "No time limit before it closes."}</li>
               <li>{quiz.wrongMarks ? `A wrong answer costs ${quiz.wrongMarks} marks. An empty one costs nothing.` : "Wrong answers cost nothing."}</li>
+              {quiz.draw && <li>{teacher ? `Each student gets ${quiz.draw} of the questions at random.` : `You get ${quiz.draw === 1 ? "1 question" : `${quiz.draw} questions`}.`}</li>}
               {highest !== null && <li>Highest marks: {highest}.</li>}
             </>
           )}
@@ -90,7 +91,7 @@ export default async function QuizPage({ params }: PageProps<"/i/[slug]/quizzes/
       {paper.length > 0 && (
         <Card>
           <h2 className="mb-4 text-lg font-bold">Your answers</h2>
-          <AnsweredQuestions rows={paper} />
+          <AnsweredQuestions slug={slug} rows={paper} />
         </Card>
       )}
     </>
@@ -150,7 +151,7 @@ function Questions({ slug, row: { quiz }, questions }: { slug: string; row: Quiz
         {questions.map(({ question, key }, index) => (
           <li key={question.id} className="py-4 first:pt-0 last:pb-0">
             <p className="mb-1 text-sm text-stone-600">Question {index + 1}, {question.marks} {question.marks === 1 ? "mark" : "marks"}</p>
-            <QuestionText body={question.body} options={question.options} correct={key.correct} answer={key.answer} tolerance={key.tolerance} />
+            <QuestionText slug={slug} body={question.body} pictureId={question.pictureId} options={question.options} correct={key.correct} answer={key.answer} tolerance={key.tolerance} />
             {canEdit && (
               <div className="mt-2 flex flex-wrap items-start gap-x-6">
                 <RowForm action={removeFromQuiz.bind(null, slug, question.id)} submit="Take out" label={`Take out question ${index + 1}`} />

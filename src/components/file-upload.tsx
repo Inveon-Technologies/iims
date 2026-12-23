@@ -3,26 +3,10 @@
 import { useRouter } from "next/navigation";
 import { useId, useRef, useState } from "react";
 import { MAX_FILE_BYTES } from "@/lib/file-limits";
+import { shrinkPhoto } from "@/lib/shrink-photo";
 import { Notice } from "./ui";
 
 const LONGEST_SIDE = 2000;
-
-/** Redraws a photo at a readable size. This also drops the place and time that a phone hides in it. */
-async function shrink(file: File): Promise<Blob> {
-  const picture = await createImageBitmap(file);
-  const scale = Math.min(1, LONGEST_SIDE / Math.max(picture.width, picture.height));
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.round(picture.width * scale);
-  canvas.height = Math.round(picture.height * scale);
-  const drawing = canvas.getContext("2d")!;
-  drawing.fillStyle = "white";
-  drawing.fillRect(0, 0, canvas.width, canvas.height);
-  drawing.drawImage(picture, 0, 0, canvas.width, canvas.height);
-  picture.close();
-  const result = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.8));
-  if (!result) throw new Error("The photo could not be redrawn.");
-  return result;
-}
 
 /** Sends chosen photos and PDFs one after another, and says which ones did not arrive. */
 export function FileUpload({ action, label }: { action: string; label: string }) {
@@ -38,7 +22,7 @@ export function FileUpload({ action, label }: { action: string; label: string })
     let name = file.name;
     if (!isPdf) {
       try {
-        body = await shrink(file);
+        body = await shrinkPhoto(file, LONGEST_SIDE);
       } catch {
         return "This is not a photo or a PDF that can be opened here.";
       }

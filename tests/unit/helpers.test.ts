@@ -88,7 +88,7 @@ test("the parts of a salary must add up to exactly 100 percent", () => {
   const [one, two] = [crypto.randomUUID(), crypto.randomUUID()];
   const parse = (first: string, second: string) => payForm.safeParse({ monthly: "30,000", [`share_${one}`]: first, [`share_${two}`]: second });
   expect(parse("66.67", "33.33").data).toEqual({
-    monthly: 3_000_000, shares: [{ branch_id: one, percent: 66.67 }, { branch_id: two, percent: 33.33 }],
+    monthly: 3_000_000, hour: 0, perClass: 0, fees: 0, shares: [{ branch_id: one, percent: 66.67 }, { branch_id: two, percent: 33.33 }],
   });
   expect(parse("100", "").data?.shares).toEqual([{ branch_id: one, percent: 100 }]);
   for (const [first, second] of [["60", "30"], ["", ""], ["110", "-10"], ["half", "50"]]) expect(parse(first, second).success, `${first} ${second}`).toBe(false);

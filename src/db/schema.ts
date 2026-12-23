@@ -803,6 +803,15 @@ export type QuestionKind = (typeof questionKind.enumValues)[number];
 export const quizMode = pgEnum("quiz_mode", ["online", "paper"]);
 export type QuizMode = (typeof quizMode.enumValues)[number];
 
+/** A picture never changes. The bank and the quizzes point to the same one. */
+export const questionPictures = pgTable("question_pictures", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  instituteId: uuid("institute_id").notNull(),
+  content: bytes("content").notNull(),
+  createdBy: text("created_by").notNull(),
+  createdAt: createdAt(),
+});
+
 /** The bank of the institute, which only its staff can read. */
 export const questions = pgTable("questions", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -816,6 +825,7 @@ export const questions = pgTable("questions", {
   answer: numeric("answer", { mode: "number" }),
   tolerance: numeric("tolerance", { mode: "number" }).notNull().default(0),
   explanation: text("explanation"),
+  pictureId: uuid("picture_id"),
   isActive: boolean("is_active").notNull().default(true),
   createdBy: text("created_by").notNull(),
   createdAt: createdAt(),
@@ -836,6 +846,8 @@ export const quizzes = pgTable("quizzes", {
   paperMarks: integer("paper_marks"),
   wrongMarks: numeric("wrong_marks", { mode: "number" }).notNull().default(0),
   shuffle: boolean("shuffle").notNull().default(true),
+  /** How many of the questions each student gets, chosen at random. Empty means all. */
+  draw: integer("draw"),
   autoRelease: boolean("auto_release").notNull().default(true),
   publishedAt: time("published_at"),
   releasedAt: time("released_at"),
@@ -856,6 +868,7 @@ export const quizQuestions = pgTable("quiz_questions", {
   body: text("body").notNull(),
   options: text("options").array().notNull(),
   marks: numeric("marks", { mode: "number" }).notNull(),
+  pictureId: uuid("picture_id"),
 });
 
 /** Right answers. A student can read them only after the results are out. */
@@ -879,6 +892,8 @@ export const attempts = pgTable("attempts", {
   startedAt: time("started_at").notNull(),
   endsAt: time("ends_at").notNull(),
   handedInAt: time("handed_in_at"),
+  /** The questions this student got, when each one gets a different set. */
+  drawn: uuid("drawn").array(),
 });
 
 export const attemptAnswers = pgTable("attempt_answers", {
@@ -1227,6 +1242,30 @@ export const workChecks = pgTable("work_checks", {
   requestedBy: text("requested_by").notNull(),
   createdAt: createdAt(),
   finishedAt: time("finished_at"),
+});
+
+/** One question as the assistant suggested it. */
+export type DraftQuestion = {
+  kind: QuestionKind; body: string; options: string[]; correct: number[]; answer: number | null; tolerance: number; explanation: string | null;
+};
+
+/** Changed only through database functions, apart from closing it. */
+export const questionRequests = pgTable("question_requests", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  instituteId: uuid("institute_id").notNull(),
+  subjectId: uuid("subject_id").notNull(),
+  topicId: uuid("topic_id"),
+  kinds: questionKind("kinds").array().notNull(),
+  wanted: integer("wanted").notNull(),
+  wishes: text("wishes"),
+  status: checkStatus("status").notNull(),
+  attempts: integer("attempts").notNull(),
+  nextTryAt: time("next_try_at").notNull(),
+  drafts: jsonb("drafts").$type<DraftQuestion[]>(),
+  problem: text("problem"),
+  requestedBy: text("requested_by").notNull(),
+  createdAt: createdAt(),
+  closedAt: time("closed_at"),
 });
 
 export type EntityType =

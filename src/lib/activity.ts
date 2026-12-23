@@ -56,6 +56,7 @@ const fieldLabels: Record<string, string> = {
   paper_marks: "highest marks",
   wrong_marks: "marks for wrong answers",
   shuffle: "order of questions",
+  draw: "questions for each student",
   auto_release: "rule about results",
   offers_ok: "choice about offers",
   details: "details",

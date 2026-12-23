@@ -497,22 +497,30 @@ export const answerForm = z.object({ answer: optionalText(5000) });
 
 const decimal = z.string().trim().regex(/^-?\d{1,12}(\.\d{1,6})?$/, "Enter a number.").transform(Number);
 const emptyAs = <T>(value: T) => z.literal("").transform(() => value);
+const place = z
+  .string("Choose a subject.")
+  .regex(/^[0-9a-f-]{36}(\/[0-9a-f-]{36})?$/, "Choose a subject.")
+  .transform((value) => {
+    const [subjectId, topicId = null] = value.split("/");
+    return { subjectId, topicId };
+  });
+const questionKinds = ["one", "many", "number", "written"] as const;
 
 /** The options arrive as option1 and right1, option2 and right2, and so on. Empty ones are left out. */
 export const questionForm = z
   .object({
-    kind: z.enum(["one", "many", "number", "written"], "Choose a kind."),
+    kind: z.enum(questionKinds, "Choose a kind."),
     // A subject, or a subject and one of its topics.
-    place: z.string().regex(/^[0-9a-f-]{36}(\/[0-9a-f-]{36})?$/, "Choose a subject."),
+    place,
+    pictureId: z.union([emptyAs(null), z.uuid()]).default(null),
     body: z.string().trim().min(2, "Write the question.").max(2000, "Use at most 2000 characters."),
     explanation: optionalText(2000),
     answer: z.union([emptyAs(null), decimal], "Enter a number.").default(null),
     tolerance: z.union([emptyAs(0), decimal.refine((value) => value >= 0)], "Enter zero or more.").default(0),
   })
   .loose()
-  .transform(({ kind, place, body, explanation, answer, tolerance, ...rest }, context) => {
-    const [subjectId, topicId = null] = place.split("/");
-    const base = { kind, subjectId, topicId, body, explanation, options: [] as string[], correct: [] as number[], answer: null as number | null, tolerance: 0 };
+  .transform(({ kind, place, pictureId, body, explanation, answer, tolerance, ...rest }, context) => {
+    const base = { kind, ...place, pictureId, body, explanation, options: [] as string[], correct: [] as number[], answer: null as number | null, tolerance: 0 };
     const problem = (path: string, message: string) => context.addIssue({ code: "custom", path: [path], message });
     if (kind === "number") {
       if (answer === null) problem("answer", "Enter the right answer.");
@@ -534,6 +542,20 @@ export const questionForm = z
     return base;
   });
 
+/** What the assistant shall write. */
+export const draftForm = z
+  .object({
+    place,
+    wanted: z.coerce.number("Enter a number.").int().min(1, "Enter at least 1.").max(20, "Ask for at most 20 at once."),
+    wishes: optionalText(5000),
+  })
+  .loose()
+  .transform(({ place, wanted, wishes, ...rest }, context) => {
+    const kinds = questionKinds.filter((kind) => rest[`kind_${kind}`] === "on");
+    if (kinds.length === 0) context.addIssue({ code: "custom", path: ["kinds"], message: "Tick at least one kind of question." });
+    return { ...place, wanted, wishes, kinds };
+  });
+
 const quizName = z.string().trim().min(2, "Enter at least 2 characters.").max(200, "Use at most 200 characters.");
 
 export const quizForm = z
@@ -543,6 +565,7 @@ export const quizForm = z
     openDay: day, openTime: clock, closeDay: day, closeTime: clock,
     minutes: z.union([emptyAs(null), z.coerce.number().int().min(1).max(600)], "Use 1 to 600 minutes, or leave it empty.").default(null),
     wrongMarks: z.union([emptyAs(0), decimal.refine((value) => value >= 0 && value <= 100)], "Use a number from 0 to 100.").default(0),
+    draw: z.union([emptyAs(null), z.coerce.number().int().min(1).max(200)], "Use 1 to 200, or leave it empty.").default(null),
     shuffle: ticked,
     autoRelease: ticked,
   })
@@ -558,6 +581,9 @@ export const examForm = z.object({
 });
 
 export const questionMarks = decimal.refine((value) => value > 0 && value <= 100, "Use a number up to 100.");
+export const randomForm = z.object({
+  place, marks: questionMarks, count: z.coerce.number("Enter a number.").int("Enter a whole number.").min(1, "Enter at least 1.").max(200, "Use at most 200."),
+});
 export const givenMarks = decimal.refine((value) => value >= 0, "Enter zero or more.");
 
 const link = z

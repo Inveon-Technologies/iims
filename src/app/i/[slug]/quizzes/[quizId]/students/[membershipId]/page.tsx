@@ -46,6 +46,7 @@ export default async function StudentAnswersPage({ params }: PageProps<"/i/[slug
       {!finished && <div className="mb-6"><Notice tone="info">This student is still writing.</Notice></div>}
       <Card>
         <AnsweredQuestions
+          slug={slug}
           rows={rows}
           marking={({ question, answer, marks }) =>
             finished && answer && question.kind === "written" && (
