@@ -88,7 +88,7 @@ export default async function FeesPage({ params, searchParams }: PageProps<"/i/[
     const problems = await tx
       .select({ payment: onlinePayments, name: admissions.name })
       .from(onlinePayments)
-      .innerJoin(admissions, eq(admissions.id, onlinePayments.admissionId))
+      .leftJoin(admissions, eq(admissions.id, onlinePayments.admissionId))
       .where(and(eq(onlinePayments.instituteId, institute.id), isNotNull(onlinePayments.problem), isNull(onlinePayments.sortedAt)))
       .orderBy(desc(onlinePayments.createdAt))
       .limit(PAGE_SIZE);
@@ -107,17 +107,21 @@ export default async function FeesPage({ params, searchParams }: PageProps<"/i/[
               <li key={payment.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3">
                 <div className="max-w-xl">
                   <p>
-                    <Link href={`/i/${slug}/admissions/${payment.admissionId}/fees`} className="font-medium underline">{name}</Link>,{" "}
+                    {payment.admissionId
+                      ? <Link href={`/i/${slug}/admissions/${payment.admissionId}/fees`} className="font-medium underline">{name}</Link>
+                      : <span className="font-medium">{payment.buyerName}, {payment.buyerPhone}</span>},{" "}
                     <span className="tabular-nums">{formatMoney(payment.amountPaise)}</span>
                   </p>
                   <p className="text-sm text-stone-700">
-                    {payment.status === "paid"
+                    {payment.status === "paid" && !payment.admissionId
+                      ? `This person bought a course online, but could not be added to it, because they have another role in the branch or their access is stopped. Add them yourself, or send the money back in Razorpay. Razorpay's number is ${payment.reference}.`
+                      : payment.status === "paid"
                       ? `This was paid online, but the fees no longer had room for it, so there is no receipt. Send it back, or change the fees and record it. Razorpay's number is ${payment.reference}.`
                       : `We could not find out whether this was paid. Look for the link ${payment.linkId} in Razorpay. If it was paid, record the payment yourself.`}
                   </p>
                 </div>
                 <div className="flex flex-wrap items-start gap-3">
-                  {payment.status === "paid" && (
+                  {payment.status === "paid" && payment.admissionId && (
                     <ActionForm action={refundExtra.bind(null, slug, payment.id)} submit={`Send ${formatMoney(payment.amountPaise)} back`} />
                   )}
                   <ActionForm action={sortPayment.bind(null, slug, payment.id)} submit="Done" variant="secondary" />

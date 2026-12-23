@@ -11,7 +11,7 @@ const DAY = 86_400_000;
 
 type Keys = { key_id: string | null; sealed: string | null };
 type Open = Keys & {
-  id: string; purpose: "fee" | "subscription"; link_id: string; expires_at: string; unwanted: boolean; old_key: string | null;
+  id: string; purpose: "fee" | "subscription" | "course"; link_id: string; expires_at: string; unwanted: boolean; old_key: string | null;
 };
 type Started = Partial<Keys> & {
   id: string; status: "new" | "open"; amount: string; url: string | null; description: string; expires_at: string; same: boolean;
@@ -38,7 +38,7 @@ const close = (id: string, problem: string | null = null) =>
 
 /** Asks the provider about one link and writes down what it says. */
 async function check(payment: Open) {
-  const account = payment.purpose === "fee" ? instituteAccount(payment) : inveonAccount();
+  const account = payment.purpose === "subscription" ? inveonAccount() : instituteAccount(payment);
   try {
     if (!account) throw new PaymentProblem("The keys are missing.");
     let link = await getLink(account, payment.link_id);
@@ -153,3 +153,6 @@ export const feePaymentUrl = (userId: string, admissionId: string, everything: b
 
 export const subscriptionPaymentUrl = (userId: string, instituteId: string, planId: string, months: number) =>
   payAt(userId, sql`select * from start_subscription_payment(${instituteId}, ${planId}, ${months})`, inveonAccount);
+
+export const coursePaymentUrl = (userId: string, code: string, name: string, phone: string) =>
+  payAt(userId, sql`select * from start_course_payment(${code}, ${name}, ${phone})`, instituteAccount);

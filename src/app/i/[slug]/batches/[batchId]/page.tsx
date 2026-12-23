@@ -20,7 +20,7 @@ export const metadata: Metadata = { title: "Batch" };
 
 export default async function BatchPage({ params }: PageProps<"/i/[slug]/batches/[batchId]">) {
   const { slug, batchId } = await params;
-  const { user, institute, canTeachIn, teacherBranchIds } = await requireInstitute(slug);
+  const { user, institute, canTeachIn, teacherBranchIds, isOwner, adminBranchIds } = await requireInstitute(slug);
   requireId(batchId);
 
   const data = await asUser(user.id, async (tx) => {
@@ -105,6 +105,9 @@ export default async function BatchPage({ params }: PageProps<"/i/[slug]/batches
             <ButtonLink href={`/i/${slug}/batches/${batch.id}/edit`} variant="secondary">
               Edit batch
             </ButtonLink>
+            {(isOwner || adminBranchIds.includes(batch.branchId)) && (
+              <ButtonLink href={`/i/${slug}/batches/${batch.id}/sell`} variant="secondary">Sell online</ButtonLink>
+            )}
           </div>
         )}
       </PageTitle>

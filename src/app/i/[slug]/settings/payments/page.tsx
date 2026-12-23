@@ -17,7 +17,7 @@ export default async function PaymentSettingsPage({ params }: PageProps<"/i/[slu
     const [settings] = await tx.select().from(paymentSettings).where(eq(paymentSettings.instituteId, institute.id));
     const { rows } = await tx.execute<{ open: number }>(sql`
       select count(*)::int as open from online_payments
-      where institute_id = ${institute.id} and purpose = 'fee' and status = 'open' and expires_at > now()`);
+      where institute_id = ${institute.id} and purpose <> 'subscription' and status = 'open' and expires_at > now()`);
     return { keyId: settings?.keyId ?? null, open: rows[0].open };
   });
 

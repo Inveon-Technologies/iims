@@ -748,6 +748,9 @@ export const onlinePayments = pgTable("online_payments", {
   planId: uuid("plan_id"),
   months: integer("months"),
   studentLimit: integer("student_limit"),
+  batchId: uuid("batch_id"),
+  buyerName: text("buyer_name"),
+  buyerPhone: text("buyer_phone"),
   amountPaise: paise("amount_paise").notNull(),
   keyId: text("key_id"),
   status: onlineStatus("status").notNull(),
@@ -763,6 +766,21 @@ export const onlinePayments = pgTable("online_payments", {
   sortedBy: text("sorted_by"),
   createdBy: text("created_by").notNull(),
   createdAt: createdAt(),
+});
+
+/** A place in a batch that anyone can buy on the public page. */
+export const courseSales = pgTable("course_sales", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  instituteId: uuid("institute_id").notNull(),
+  branchId: uuid("branch_id").notNull(),
+  batchId: uuid("batch_id").notNull(),
+  code: text("code").notNull().$defaultFn(() => crypto.randomUUID().replaceAll("-", "").slice(0, 10)),
+  pricePaise: paise("price_paise").notNull(),
+  details: text("details"),
+  places: integer("places"),
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
 });
 
 // Assignments and marks ---------------------------------------------------------------
@@ -1325,7 +1343,7 @@ export type EntityType =
   | "payment_settings" | "subscription" | "support_visit"
   | "assignment" | "submission" | "quiz" | "paper_result" | "live_class" | "certificate"
   | "staff_pay" | "salary" | "offer" | "lead_account" | "ai_settings"
-  | "refund" | "tax_settings" | "leave" | "advance" | "machine" | "machine_number";
+  | "refund" | "tax_settings" | "leave" | "advance" | "machine" | "machine_number" | "course_sale";
 
 export const auditEntries = pgView("audit_entries", {
   id: bigint("id", { mode: "number" }).notNull(),

@@ -436,6 +436,19 @@ export const leaveForm = z
     if (leave.halfDay && leave.toOn !== leave.fromOn) context.addIssue({ code: "custom", path: ["toOn"], message: "Half a day is only for one day." });
   });
 
+export const courseSaleForm = z.object({
+  price: rupees.refine((value) => value >= 100, "Enter at least ₹1.").refine((value) => value <= 50_000_000, "Razorpay takes at most ₹5,00,000 at once."),
+  places: z.string().trim().refine((value) => /^\d{0,6}$/.test(value) && value !== "0", "Enter a whole number, or leave it empty.")
+    .transform((value) => (value ? Number(value) : null)).refine((value) => value === null || value <= 100_000, "Enter at most 1,00,000."),
+  details: z.string().trim().max(3000, "Use at most 3000 characters.").transform((value) => value || null),
+});
+
+export const buyCourseForm = z.object({
+  name: z.string().trim().min(2, "Enter the name of the student.").max(120, "Use at most 120 letters."),
+  phone: enquiryForm.shape.phone,
+  agree: z.literal("on", "Tick this to go on."),
+});
+
 export const machineForm = z.object({
   branchId: z.uuid("Choose a branch."),
   name: z.string().trim().min(2, "Enter at least 2 letters.").max(60, "Use at most 60 letters."),
