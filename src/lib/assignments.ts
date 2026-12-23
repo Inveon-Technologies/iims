@@ -15,6 +15,8 @@ const refusals: Record<string, string> = {
   already_marked: "Your teacher has marked this already.",
   nothing_to_hand_in: "Add a photo or a PDF, or write an answer.",
   too_many_files: "There is room for 10 files. Remove one first.",
+  criteria_used: "Some students already have marks, so the criteria cannot change.",
+  scores_wrong: "The criteria have changed. Open this page again before you mark.",
   work_changed: "The student changed this work while you were looking at it. Open it again before you mark it.",
 };
 

@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { ActionForm, FormTextArea, RowForm } from "@/components/action-form";
 import { CheckAll } from "@/components/ai-check";
+import { Criteria } from "@/components/criteria";
 import { FileList } from "@/components/file-list";
 import { FileUpload } from "@/components/file-upload";
 import { Badge, ButtonLink, Card, Notice, PageTitle } from "@/components/ui";
@@ -81,8 +82,14 @@ export default async function AssignmentPage({ params }: PageProps<"/i/[slug]/as
             </p>
           </div>
           {assignment.instructions && <p className="break-words whitespace-pre-wrap">{assignment.instructions}</p>}
+          <Criteria criteria={assignment.criteria} />
           <FileList slug={slug} files={questions} canRemove={data.leads} />
           {data.leads && <FileUpload action={`${base}/files`} label="Add files for the students" />}
+          {data.leads && assignment.autoReturn && (
+            <Notice tone="info">
+              {data.assistant ? "The AI assistant returns work by itself when it is sure. The rest waits for you." : "The AI assistant is off, so all work waits for you."}
+            </Notice>
+          )}
           {guide && (
             <div className="border-t border-stone-200 pt-4">
               <h2 className="text-sm font-semibold">Marking guide, not shown to students</h2>
@@ -127,6 +134,7 @@ function StudentTable({ base, assignment, works, checks, students, children }: {
           <li key={person.membershipId} className="flex min-h-11 items-center justify-between gap-3 py-2">
             <Link href={`${base}/students/${person.membershipId}`} className="text-teal-800 underline">{person.name}</Link>
             <span className="flex flex-wrap justify-end gap-1">
+              {byStudent.get(person.membershipId)?.markedByAi && <Badge>Marked by AI</Badge>}
               {suggested.has(person.membershipId) && <Badge>Checked by AI</Badge>}
               <WorkBadge work={byStudent.get(person.membershipId)} assignment={assignment} />
             </span>
@@ -153,9 +161,13 @@ function OwnWork({ slug, base, assignment, work, files, timezone }: {
       {work?.status === "returned" && (
         <p className="text-2xl font-semibold tabular-nums">{formatMarks(work.marks!, assignment.maxMarks)} marks</p>
       )}
+      {work?.status === "returned" && work.scores && <Criteria criteria={assignment.criteria} scores={work.scores} />}
+      {work?.status === "returned" && work.markedByAi && (
+        <p className="text-sm text-stone-600">Marked by an AI assistant, as your teacher chose for this assignment. It can be wrong. Ask your teacher if something does not look right.</p>
+      )}
       {work?.feedback && (
         <Notice tone="info">
-          <p className="font-medium">{work.status === "returned" ? "Your teacher's comments" : "Your teacher asked for this again"}</p>
+          <p className="font-medium">{work.status === "returned" ? work.markedByAi ? "Comments" : "Your teacher's comments" : "Your teacher asked for this again"}</p>
           <p className="break-words whitespace-pre-wrap">{work.feedback}</p>
         </Notice>
       )}

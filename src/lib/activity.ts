@@ -46,6 +46,8 @@ const fieldLabels: Record<string, string> = {
   topic_id: "topic",
   instructions: "instructions",
   max_marks: "highest marks",
+  criteria: "marks by criteria",
+  auto_return: "marking by the AI assistant",
   due_at: "deadline",
   allow_late: "rule about late work",
   opens_at: "start",

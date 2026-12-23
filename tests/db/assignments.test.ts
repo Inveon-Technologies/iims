@@ -228,3 +228,26 @@ describe("marking", () => {
     expect(await recorded()).toBe(1);
   });
 });
+
+describe("marks by criteria", () => {
+  const criteria = [{ name: "Method", marks: 12 }, { name: "Answer", marks: 8 }];
+  const score = async (scores: (number | null)[] | null, marks: number | null = 1) =>
+    run("teacherA1", "select mark_work($1, $2, $3, 'Fine', $4, $5)", [assignment, member.studentA1, marks, (await work())?.handed_in_at, scores]);
+
+  test("they add up to the highest marks, and the student's marks add up from them", async () => {
+    for (const wrong of [[{ name: "Method", marks: 12 }], [{ name: "", marks: 20 }], [{ name: "a", marks: 20 }, { name: "b", marks: 0 }]]) {
+      await expect(give("teacherA1", { criteria: JSON.stringify(wrong) })).rejects.toThrow("criteria_wrong");
+    }
+    assignment = await give("teacherA1", { criteria: JSON.stringify(criteria) });
+    await handIn("studentA1", "Mine");
+    for (const wrong of [null, [], [5], [5, 9], [5, -1], [5, null], [1, 2, 3]]) await expect(score(wrong), String(wrong)).rejects.toThrow("scores_wrong");
+    await score([10.5, 8]);
+    expect(await run("studentA1", "select marks::float, scores::float[], status from submissions where assignment_id = $1", [assignment]))
+      .toEqual([{ marks: 18.5, scores: [10.5, 8], status: "returned" }]);
+    await expect(run("teacherA1", "update assignments set criteria = '[]' where id = $1", [assignment])).rejects.toThrow("criteria_used");
+    // Asking for it again takes the marks away.
+    await score(null, null);
+    expect(await work()).toMatchObject({ status: "redo", marks: null, scores: null });
+  });
+});
+

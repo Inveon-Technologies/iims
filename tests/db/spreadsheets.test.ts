@@ -73,7 +73,7 @@ test("sheets hold the right rows, and only of branches the person manages", asyn
     ["2026-03-10", 10, 250], ["2026-04-10", 0, 400],
   ]);
   const receipts = (await sheet("ownerA", "receipts")).slice(1);
-  expect(receipts.map((row) => row.slice(-3))).toEqual([[250, null, null], [0, 50, "Typed twice"]]);
+  expect(receipts.map((row) => row.slice(8, 11))).toEqual([[250, null, null], [0, 50, "Typed twice"]]);
   expect((await sheet("ownerA", "enquiries")).slice(1).map((row) => row.slice(0, 2))).toEqual([["2026-03-01", "Late on the 28th"]]);
 
   expect(await sheet("adminA2", "students")).toHaveLength(2);

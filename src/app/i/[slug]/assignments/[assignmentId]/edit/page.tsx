@@ -9,6 +9,7 @@ import { assignmentGuides, assignments, batches } from "@/db/schema";
 import { requireId, requireStaff } from "@/lib/access";
 import { splitMoment } from "@/lib/assignments";
 import { loadSyllabus } from "@/lib/teaching";
+import { hasAssistant } from "@/lib/assistant";
 import { setAssignmentActive, updateAssignment } from "../../actions";
 
 export const metadata: Metadata = { title: "Edit assignment" };
@@ -24,7 +25,7 @@ export default async function EditAssignmentPage({ params }: PageProps<"/i/[slug
       .innerJoin(batches, eq(batches.id, assignments.batchId))
       .leftJoin(assignmentGuides, eq(assignmentGuides.assignmentId, assignments.id))
       .where(and(eq(assignments.id, assignmentId), eq(assignments.instituteId, institute.id)));
-    return row && { ...row, syllabus: await loadSyllabus(tx, row.courseId) };
+    return row && { ...row, assistant: await hasAssistant(tx, institute.id), syllabus: await loadSyllabus(tx, row.courseId) };
   });
   if (!found) notFound();
   const { assignment, guide, syllabus } = found;
@@ -37,6 +38,7 @@ export default async function EditAssignmentPage({ params }: PageProps<"/i/[slug
       <Card>
         <ActionForm action={updateAssignment.bind(null, slug, assignment.id)} submit="Save assignment">
           <AssignmentFields
+            hasAssistant={found.assistant}
             values={{ ...assignment, guide, dueDay: due.day, dueTime: due.time }}
             topics={syllabus.flatMap((subject) => subject.chapters.flatMap((chapter) => chapter.topics))}
           />

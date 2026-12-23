@@ -2,6 +2,7 @@ import "server-only";
 import { sql } from "drizzle-orm";
 import { z } from "zod";
 import { asVisitor } from "@/db";
+import type { Criterion } from "@/db/schema";
 import { askAssistant, AssistantProblem, attempt, tagged, type Block } from "./claude";
 import { env } from "./env";
 
@@ -11,7 +12,7 @@ const MAX_FILE_BYTES = 20_000_000;
 
 type Waiting = {
   id: string; attempts: number; title: string; instructions: string | null; guide: string | null; topic: string | null;
-  max_marks: number; answer: string | null; is_current: boolean; work_bytes: string;
+  max_marks: number; criteria: Criterion[]; answer: string | null; is_current: boolean; work_bytes: string;
 };
 type File = { is_work: boolean; kind: "pdf" | "jpeg"; content: Buffer };
 
@@ -30,6 +31,7 @@ const system = `You help a teacher at a coaching institute in India to mark assi
 
 Read the task, the teacher's marking guide and files if there are any, and then the student's work, including handwriting on photos.
 - Follow the marking guide. Without one, judge how correct and complete the work is for the task.
+- If criteria are given, give one entry in points for each of them, in the same order, and never more than its marks.
 - Work out the right answer yourself before you judge the student's. Accept every correct method.
 - Give part marks when a method is right and only a step is wrong. Marks can have halves.
 - Give no marks for something you cannot read or find. Name it in look_at and set is_sure to false.
@@ -49,7 +51,8 @@ function buildContent(check: Waiting, files: File[]): Block[] {
     {
       type: "text",
       text: `${questions.length > 0 ? "The files above are the teacher's.\n" : ""}${tagged("task", check.title)}${tagged("topic", check.topic)}${
-        tagged("instructions", check.instructions)}${tagged("marking_guide", check.guide)}<highest_marks>${check.max_marks}</highest_marks>`,
+        tagged("instructions", check.instructions)}${tagged("marking_guide", check.guide)}<highest_marks>${check.max_marks}</highest_marks>\n${
+        tagged("criteria", check.criteria.map(({ name, marks }) => `${name}: ${marks}`).join("\n"))}`,
       // The same for the whole class, so the next student's check is cheaper.
       cache_control: { type: "ephemeral" },
     },
@@ -80,16 +83,19 @@ async function checkOne(check: Waiting) {
       },
     });
   });
+  // The database keeps these only if they fit the criteria.
+  const scores = answer && check.criteria.length > 0 ? answer.points.map((point) => Math.round(point.marks * 100) / 100) : null;
   const marks = answer && Math.round(answer.marks * 100) / 100;
   await asVisitor((tx) =>
     tx.execute(sql`select finish_check(
-      ${check.id}, ${marks}, ${answer?.feedback ?? null}, ${answer && reasonsFor(answer)}, ${answer?.is_sure ?? null}, ${problem}, ${retryAt})`),
+      ${check.id}, ${marks}, ${answer?.feedback ?? null}, ${answer && reasonsFor(answer)}, ${answer?.is_sure ?? null}, ${problem}, ${retryAt}, ${sql.param(scores)}::numeric[])`),
   );
 }
 
-/** Checks the work that teachers have asked about. */
+/** Checks the work that teachers have asked about, or that shall be marked by itself. */
 export async function checkWork() {
   if (!env().ANTHROPIC_API_KEY) return;
+  await asVisitor((tx) => tx.execute(sql`select request_auto_checks(${env().AI_CHECKS_PER_MONTH})`));
   for (;;) {
     const { rows } = await asVisitor((tx) => tx.execute<Waiting>(sql`select * from claim_checks(${AT_ONCE})`));
     await Promise.all(rows.map(checkOne));

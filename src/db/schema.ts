@@ -736,6 +736,8 @@ export type SubmissionStatus = (typeof submissionStatus.enumValues)[number];
 export const fileKind = pgEnum("file_kind", ["pdf", "jpeg"]);
 export type FileKind = (typeof fileKind.enumValues)[number];
 
+export type Criterion = { name: string; marks: number };
+
 export const assignments = pgTable("assignments", {
   id: uuid("id").primaryKey().defaultRandom(),
   instituteId: uuid("institute_id").notNull(),
@@ -747,6 +749,11 @@ export const assignments = pgTable("assignments", {
   maxMarks: integer("max_marks").notNull(),
   dueAt: time("due_at").notNull(),
   allowLate: boolean("allow_late").notNull().default(true),
+  /** Shown to students. Without any, work gets one number. */
+  criteria: jsonb("criteria").$type<Criterion[]>().notNull().default([]),
+  /** What the assistant is sure about goes to the student without the teacher. */
+  autoReturn: boolean("auto_return").notNull().default(false),
+  autoReturnBy: text("auto_return_by"),
   isActive: boolean("is_active").notNull().default(true),
   createdBy: text("created_by").notNull(),
   createdAt: createdAt(),
@@ -776,7 +783,9 @@ export const submissions = pgTable("submissions", {
   isLate: boolean("is_late").notNull(),
   marks: numeric("marks", { mode: "number" }),
   feedback: text("feedback"),
+  scores: numeric("scores", { mode: "number" }).array(),
   markedBy: text("marked_by"),
+  markedByAi: boolean("marked_by_ai").notNull(),
   markedAt: time("marked_at"),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
@@ -1235,6 +1244,7 @@ export const workChecks = pgTable("work_checks", {
   attempts: integer("attempts").notNull(),
   nextTryAt: time("next_try_at").notNull(),
   marks: numeric("marks", { mode: "number" }),
+  scores: numeric("scores", { mode: "number" }).array(),
   feedback: text("feedback"),
   reasons: text("reasons"),
   isSure: boolean("is_sure"),

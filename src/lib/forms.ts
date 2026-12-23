@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { staffArea } from "@/db/schema";
 import { manualSources } from "./enquiries";
+import { MAX_CRITERIA } from "./file-limits";
 import { formatMoney, parseMoney, staffMethods } from "./money";
 import { states } from "./tax";
 
@@ -469,7 +470,9 @@ export const subscriptionForm = z.object({
   note: optionalText(200),
 });
 
-export const assignmentForm = z.object({
+/** Criteria arrive as criterion1 and points1, criterion2 and points2, and so on. */
+export const assignmentForm = z
+  .object({
   name: z.string().trim().min(2, "Enter at least 2 characters.").max(200, "Use at most 200 characters."),
   topicId: optionalId,
   instructions: optionalText(5000),
@@ -478,18 +481,36 @@ export const assignmentForm = z.object({
   dueDay: day,
   dueTime: clock,
   allowLate: ticked,
-});
+  autoReturn: ticked,
+})
+  .loose()
+  .transform(({ name, topicId, instructions, guide, maxMarks, dueDay, dueTime, allowLate, autoReturn, ...rest }, context) => {
+    const criteria: { name: string; marks: number }[] = [];
+    for (let place = 1; place <= MAX_CRITERIA; place++) {
+      const text = String(rest[`criterion${place}`] ?? "").trim();
+      const points = String(rest[`points${place}`] ?? "").trim();
+      if (!text && !points) continue;
+      if (!text || text.length > 200) context.addIssue({ code: "custom", path: [`criterion${place}`], message: "Name this in at most 200 characters." });
+      if (!/^\d{1,4}$/.test(points) || Number(points) < 1) context.addIssue({ code: "custom", path: [`points${place}`], message: "Enter a whole number." });
+      criteria.push({ name: text, marks: Number(points) });
+    }
+    const total = criteria.reduce((sum, criterion) => sum + criterion.marks, 0);
+    if (total > 1000) context.addIssue({ code: "custom", path: ["criteria"], message: "Use at most 1,000 marks together." });
+    return { name, topicId, instructions, guide, maxMarks: criteria.length > 0 ? total : maxMarks, dueDay, dueTime, allowLate, autoReturn, criteria };
+  });
 
 const feedback = optionalText(2000);
 
-export const markForm = z.object({
-  marks: z
-    .string()
-    .trim()
-    .regex(/^\d{1,4}(\.\d{1,2})?$/, "Enter the marks as a number.")
-    .transform(Number),
-  feedback,
-});
+const givenPoints = z.string().trim().regex(/^\d{1,4}(\.\d{1,2})?$/, "Enter the marks as a number.").transform(Number);
+
+export const markForm = z.object({ marks: givenPoints, feedback });
+
+/** Marks for each criterion, as score1, score2 and so on. */
+export const scoresForm = (count: number) =>
+  z.object({ feedback, ...Object.fromEntries(Array.from({ length: count }, (_, index) => [`score${index + 1}`, givenPoints])) }).transform((form) => {
+    const values = form as Record<string, unknown>;
+    return { feedback: form.feedback, scores: Array.from({ length: count }, (_, index) => values[`score${index + 1}`] as number) };
+  });
 
 export const redoForm = z.object({ feedback: feedback.refine((text) => text !== null, "Say what to change.") });
 
