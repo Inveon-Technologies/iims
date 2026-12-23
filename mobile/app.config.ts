@@ -45,7 +45,7 @@ const config: ExpoConfig = {
     blockedPermissions: ["android.permission.SYSTEM_ALERT_WINDOW"],
     adaptiveIcon: { backgroundColor: PINE, foregroundImage: "./assets/icon-front.png", monochromeImage: "./assets/icon-front.png" },
     // From Firebase. Without it the app works, but gets no notifications on Android.
-    googleServicesFile: existsSync("./google-services.json") ? "./google-services.json" : undefined,
+    googleServicesFile: process.env.GOOGLE_SERVICES_JSON ?? (existsSync("./google-services.json") ? "./google-services.json" : undefined),
     intentFilters: host
       ? [
           {

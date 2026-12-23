@@ -39,7 +39,7 @@ Run these in this folder, on any computer with Node.js 22. An iPhone app does no
 2. Create a project on expo.dev. Put its ID and the site's address in `app-settings.json`:
    `{ "siteUrl": "https://lms.example.com", "expoProjectId": "..." }`
 3. In Firebase, add an Android app with the package `com.inveontechnologies.lms`. Save its `google-services.json`
-   in Expo as a file variable, or in this folder for a build on your own computer. In Firebase, make a service
+   on expo.dev as a file variable named `GOOGLE_SERVICES_JSON`, for the production environment. In Firebase, make a service
    account key and upload it with `npx eas-cli@latest credentials`, under Android, push notifications.
 4. `npx eas-cli@latest build --platform all --profile production`. Let it create the signing keys. It asks for the
    Apple login and sets up iPhone notifications too.
