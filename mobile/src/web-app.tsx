@@ -26,6 +26,7 @@ export function WebApp({ site, version, onChangeSite }: { site: string; version:
   const [path, setPath] = useState("/");
   const [progress, setProgress] = useState(1);
   const [problem, setProblem] = useState<"offline" | "server" | null>(null);
+  const [reason, setReason] = useState("");
   const [isScanning, setIsScanning] = useState(false);
   const response = Notifications.useLastNotificationResponse();
 
@@ -135,7 +136,10 @@ export function WebApp({ site, version, onChangeSite }: { site: string; version:
               setCanGoBack(state.canGoBack);
               setPath(pathOn(site, state.url) ?? "/");
             }}
-            onError={() => setProblem("offline")}
+            onError={({ nativeEvent }) => {
+              setReason(`${nativeEvent.url || first}: ${nativeEvent.description} (${nativeEvent.code})`);
+              setProblem("offline");
+            }}
             onHttpError={({ nativeEvent }) => {
               // While the site is being updated, the server in front answers with 502 or 503.
               if (nativeEvent.statusCode >= 502 && pathOn(site, nativeEvent.url) !== null) setProblem("server");
@@ -160,6 +164,7 @@ export function WebApp({ site, version, onChangeSite }: { site: string; version:
             title={problem === "offline" ? "No connection" : "Back in a moment"}
             text={problem === "offline" ? "Check your internet connection, then try again." : "Inveon LMS is being updated. Try again in a few minutes."}
           >
+            {onChangeSite && problem === "offline" && <Text style={styles.reason}>{reason}</Text>}
             <Button onPress={retry}>Try again</Button>
             {onChangeSite && <Button quiet onPress={onChangeSite}>Change the address</Button>}
           </Message>
@@ -182,6 +187,7 @@ const styles = StyleSheet.create({
   frame: { flex: 1, backgroundColor: colors.pine },
   page: { flex: 1, backgroundColor: colors.page },
   progress: { position: "absolute", top: 0, left: 0, height: 3, backgroundColor: colors.marigold },
+  reason: { color: colors.text, fontSize: 13 },
   back: { minHeight: 48, justifyContent: "center", paddingHorizontal: 16, backgroundColor: colors.pine },
   backText: { color: "white", fontSize: 17, fontWeight: "600" },
 });

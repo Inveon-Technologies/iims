@@ -5,12 +5,18 @@ appId: com.inveontechnologies.lms
     permissions: { all: unset }
 - extendedWaitUntil: { visible: "Test version", timeout: 60000 }
 - takeScreenshot: 1-address
-- tapOn: "Site address"
-- inputText: "http://localhost:3100"
+# The first tap in a page opens the keyboard slowly, and letters typed before that are lost.
+- retry:
+    maxRetries: 2
+    commands:
+      - tapOn: "Site address"
+      - waitForAnimationToEnd: { timeout: 5000 }
+      - eraseText
+      - inputText: "http://localhost:3100"
+      - assertVisible: "http://localhost:3100"
 - pressKey: Enter
 - extendedWaitUntil: { visible: "Forgot your password\\?", timeout: 60000 }
 - takeScreenshot: 2-sign-in
-# The first tap in a page opens the keyboard slowly, and letters typed before that are lost.
 - retry:
     maxRetries: 2
     commands:
